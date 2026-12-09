@@ -72,6 +72,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.mode != 'none'
     runs-on: ubuntu-latest
+    environment: production
     env:
       MODE: ${{ needs.plan.outputs.mode }}
       BUILD_TAG: ${{ needs.plan.outputs.tag }}
