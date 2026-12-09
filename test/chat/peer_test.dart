@@ -1,0 +1,415 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:nullpeer/core/realtime/peer_link.dart';
+import 'package:nullpeer/core/realtime/realtime_client.dart';
+import 'package:nullpeer/core/storage/blob_store.dart';
+import 'package:nullpeer/core/storage/media_vault.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:nullpeer/features/chat/models/chat_message.dart';
+import 'package:nullpeer/features/chat/services/blob_exchange.dart';
+import 'package:nullpeer/features/chat/services/chat_history.dart';
+import 'package:nullpeer/features/chat/services/chat_service.dart';
+import 'package:nullpeer/features/chat/services/key_directory.dart';
+import 'package:nullpeer/features/chat/services/media_service.dart';
+import 'package:nullpeer/features/chat/services/message_cipher.dart';
+import 'package:nullpeer/features/chat/services/peer_transport.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:nullpeer/core/platform/network_cost.dart';
+
+import 'package:nullpeer/features/chat/providers/chat_providers.dart' show ChatController;
+import 'package:nullpeer/features/chat/services/sticker_sync.dart';
+import 'package:nullpeer/features/saved_notes/notes_sync.dart';
+import 'package:nullpeer/features/servers/services/server_node.dart' show ServerFrames;
+import 'package:nullpeer/features/servers/services/servers_hub.dart';
+
+import '../support/loopback.dart';
+import 'chat_test.dart' show Directory, TestUser, settle;
+
+class FlippingSource implements BlobSource {
+  FlippingSource(this.inner);
+
+  final BlobSource inner;
+  bool flip = false;
+  int reads = 0;
+
+  @override
+  Future<Uint8List?> get(String id) async {
+    reads++;
+    final bytes = await inner.get(id);
+    if (bytes == null || !flip) return bytes;
+    return Uint8List.fromList(bytes)..[40] ^= 1;
+  }
+}
+
+class Peer {
+  Peer(this.user, this.relay, this.transport, this.connector, this.store, this.source, this.exchange, this.media);
+
+  final TestUser user;
+  final RelayEndpoint relay;
+  final PeerTransport transport;
+  final LoopbackConnector connector;
+  final MediaVault store;
+  final FlippingSource source;
+  final BlobExchange exchange;
+  final MediaService media;
+  final received = <RealtimeEvent>[];
+}
+
+void main() {
+  test('every frame the app registers is allowed through direct links', () {
+    final frames = [
+      ...NotesSync.frames,
+      ...StickerSync.frames,
+      ...ServerFrames.all,
+      ServersHub.syncFrame,
+      ChatController.ownProfileFrame,
+      for (final story in ['story_post', 'story_delete', 'story_view', 'story_like', 'story_sync_request']) ...[story, '${story}_copy'],
+    ];
+    expect(frames.where((frame) => !PeerTransport.contentTypes.contains(frame)), isEmpty);
+  });
+
+  late TestUser alice;
+  late TestUser bob;
+  late Directory directory;
+  late RelayHub hub;
+  late LoopbackNetwork network;
+
+  Peer peer(TestUser user, {bool metered = false}) {
+    final relay = hub.join(user.id, user.identity.deviceId);
+    final connector = LoopbackConnector(network);
+    final transport = PeerTransport(
+      userId: user.id,
+      relay: relay,
+      keys: KeyDirectory(directory.client(), ownerId: user.id),
+      cipher: MessageCipher(userId: user.id, identity: user.identity),
+      connector: connector,
+      ice: () async => const IceConfig(urls: ['turn:relay.test']),
+    );
+    final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
+    final source = FlippingSource(store);
+    final exchange = BlobExchange(transport, source, metered: () async => metered);
+    final created = Peer(user, relay, transport, connector, store, source, exchange, MediaService(store)..attach(exchange));
+    transport.events.listen(created.received.add);
+    return created;
+  }
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    alice = await TestUser.create('alice');
+    bob = await TestUser.create('bob');
+    directory = Directory()
+      ..keys['alice'] = await alice.keysJson()
+      ..keys['bob'] = await bob.keysJson();
+    hub = RelayHub();
+    network = LoopbackNetwork();
+  });
+
+  test('content travels only over the direct channel and the relay carries sealed signaling', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    expect(a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'secret': 'hello'}), isFalse);
+    expect(a.relay.hints, ['bob']);
+    await settle();
+    expect(a.received.map((event) => event.type), contains('peer_ready'));
+    expect(b.received.map((event) => event.type), contains('peer_ready'));
+
+    expect(a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'secret': 'hello'}), isTrue);
+    await settle();
+    final delivered = b.received.singleWhere((event) => event.type == 'message');
+    expect(delivered.senderId, 'alice');
+    expect(delivered.senderDeviceId, alice.identity.deviceId);
+    expect(delivered.data['secret'], 'hello');
+    expect(hub.relayed.map((event) => event.type).toSet(), {'p2p_signal'});
+    expect(jsonEncode([for (final event in hub.relayed) event.payload]), isNot(contains('offer-')));
+    expect(a.transport.send('friend_request', targetId: 'bob', payload: const {}), isFalse);
+  });
+
+  test('content injected through the relay and forged signaling are ignored', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    b.relay.inject(RealtimeEvent(type: 'message', senderId: 'alice', senderDeviceId: alice.identity.deviceId, payload: const {'id': 'x'}));
+    b.relay.inject(const RealtimeEvent(type: 'presence', payload: {'user_id': 'alice', 'status': 'online'}));
+    final mallory = await TestUser.create('mallory');
+    final forged = await MessageCipher(userId: 'alice', identity: mallory.identity).encrypt(
+      'bob',
+      (await KeyDirectory(directory.client(), ownerId: 'x').keysFor('bob')).devices.single,
+      {'kind': 'offer', 'sid': 's', 'sdp': 'offer-0', 'at': DateTime.now().millisecondsSinceEpoch},
+    );
+    b.relay.inject(RealtimeEvent(type: 'p2p_signal', senderId: 'alice', senderDeviceId: alice.identity.deviceId, payload: forged));
+    await settle();
+    expect(b.received.map((event) => event.type), ['presence']);
+    expect(b.connector.opened, isEmpty);
+    expect(a.transport.openDevices('bob'), isEmpty);
+  });
+
+  test('messages wait for the direct link and are delivered once it opens', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+    );
+    final aliceChat = chat(a);
+    final bobChat = chat(b);
+    await aliceChat.start();
+    await bobChat.start();
+    await aliceChat.send('bob', 'direct hello');
+    expect(aliceChat.conversations['bob']!.single.status, DeliveryStatus.pending);
+    await settle();
+    await settle();
+    expect(bobChat.conversations['alice']!.single.text, 'direct hello');
+    expect(aliceChat.conversations['bob']!.single.status, DeliveryStatus.delivered);
+  });
+
+  test('in the background idle links close, and a new message opens them again', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+    );
+    final aliceChat = chat(a);
+    final bobChat = chat(b);
+    await aliceChat.start();
+    await bobChat.start();
+    await aliceChat.send('bob', 'first');
+    await settle();
+    await settle();
+    expect(a.transport.openLinks, greaterThan(0));
+
+    a.transport.background = true;
+    b.transport.background = true;
+    await a.transport.closeIdle();
+    expect(a.transport.openLinks, greaterThan(0));
+    await a.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 2)));
+    await b.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 2)));
+    await settle();
+    expect(a.transport.openLinks, 0);
+    expect(b.transport.openLinks, 0);
+
+    await aliceChat.send('bob', 'second');
+    await settle();
+    await settle();
+    expect(bobChat.conversations['alice']!.map((message) => message.text), contains('second'));
+    a.transport.background = false;
+    b.transport.background = false;
+  });
+
+  test('every device of the recipient and of the sender gets the message, even when it comes online later', () async {
+    final bobLaptop = await bob.addDevice('lin_bob_laptop');
+    final aliceLaptop = await alice.addDevice('lin_alice_laptop');
+    directory.keys['bob'] = await bob.keysJson();
+    directory.keys['alice'] = await alice.keysJson();
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+    );
+    final aliceChat = chat(peer(alice));
+    final bobChat = chat(peer(bob));
+    await aliceChat.start();
+    await bobChat.start();
+    await aliceChat.send('bob', 'to every device');
+    await settle();
+    await settle();
+    expect(bobChat.conversations['alice']!.single.text, 'to every device');
+    expect(aliceChat.conversations['bob']!.single.status, DeliveryStatus.delivered);
+    expect(bobChat.unread['alice'], 1);
+
+    final laptop = peer(bobLaptop);
+    final laptopChat = chat(laptop);
+    await laptopChat.start();
+    final aliceSecond = peer(aliceLaptop);
+    final aliceSecondChat = chat(aliceSecond);
+    await aliceSecondChat.start();
+    laptop.transport.reach('alice');
+    aliceSecond.transport.reach('alice');
+    await settle();
+    await settle();
+    await settle();
+    expect(laptopChat.conversations['alice']!.single.text, 'to every device');
+    expect(aliceSecondChat.conversations['bob']!.single.text, 'to every device');
+    expect(bobChat.conversations['alice'], hasLength(1));
+    expect(bobChat.unread['alice'], 1);
+  });
+
+  test('a new device receives the existing history from the other devices of the same account', () async {
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+      backlog: owner.transport.bufferedAmount,
+    );
+    final alicePeer = peer(alice);
+    final aliceChat = chat(alicePeer);
+    final bobChat = chat(peer(bob));
+    await aliceChat.start();
+    await bobChat.start();
+    for (var index = 0; index < 3; index++) {
+      await aliceChat.send('bob', 'old $index');
+    }
+    await aliceChat.send('bob', 'see once', viewOnce: true);
+    await settle();
+    await settle();
+    await bobChat.send('alice', 'reply');
+    await settle();
+    await settle();
+    expect(aliceChat.conversations['bob'], hasLength(5));
+
+    final laptopUser = await alice.addDevice('lin_alice_laptop');
+    directory.keys['alice'] = await alice.keysJson();
+    final laptop = peer(laptopUser);
+    final laptopChat = chat(laptop);
+    await laptopChat.start();
+    final alerts = <String>[];
+    laptopChat.incoming.listen((event) => alerts.add(event.$2.text));
+    laptop.transport.reach('alice');
+    for (var round = 0; round < 6; round++) {
+      await settle();
+    }
+    final synced = laptopChat.conversations['bob']!;
+    expect(synced.map((message) => message.text), ['old 0', 'old 1', 'old 2', 'reply']);
+    expect(synced.any((message) => message.viewOnce), isFalse);
+    expect(laptopChat.unread, isEmpty);
+    expect(alerts, isEmpty);
+    expect(laptop.received.where((event) => event.type == 'message'), isEmpty);
+
+    alicePeer.transport.reach('alice');
+    for (var round = 0; round < 4; round++) {
+      await settle();
+    }
+    expect(laptopChat.conversations['bob'], hasLength(4));
+    expect(aliceChat.conversations['bob'], hasLength(5));
+  });
+
+  test('history pushed by another account or with foreign senders is ignored', () async {
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+    );
+    final aliceChat = chat(peer(alice));
+    await aliceChat.start();
+    final bobPeer = peer(bob);
+    final aliceDevice = (await KeyDirectory(directory.client(), ownerId: 'bob').keysFor('alice')).devices.single;
+    Map<String, dynamic> forged(String sender) => {
+      'peer': 'carol',
+      'messages': [ChatMessage(id: 'x$sender', text: 'fake', sentAt: 1, senderId: sender).toJson()],
+    };
+    final cipher = MessageCipher(userId: 'bob', identity: bob.identity);
+    bobPeer.transport.reach('alice');
+    await settle();
+    await settle();
+    bobPeer.transport.send(
+      'sync_messages',
+      targetId: 'alice',
+      targetDeviceId: alice.identity.deviceId,
+      payload: await cipher.encrypt('alice', aliceDevice, forged('carol')),
+    );
+    await settle();
+    expect(aliceChat.conversations['carol'], isNull);
+  });
+
+  test('attachments are fetched from the sender device, verified and kept locally', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    final bytes = Uint8List.fromList(List.generate(70000, (index) => index % 251));
+    final attachment = await a.media.upload(await PreparedFile.prepare(bytes, 'data.bin'));
+    expect((await a.store.get(attachment.blobId))!.length, greaterThan(70000));
+
+    expect(await b.media.download(attachment, holders: ['alice']), bytes);
+    expect(await b.store.get(attachment.blobId), isNotNull);
+
+    final missing = await b.exchange.fetch('f' * 32, ['alice']);
+    expect(missing, isNull);
+
+    final other = peer(await TestUser.create('carol'));
+    directory.keys['carol'] = await other.user.keysJson();
+    a.source.flip = true;
+    await expectLater(
+      other.media.download(attachment, holders: ['alice']),
+      throwsA(isA<MediaException>().having((error) => error.code, 'code', 'ERR_MEDIA_TAMPERED')),
+    );
+    await expectLater(
+      MediaService(MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, 9)))).download(attachment),
+      throwsA(isA<MediaException>().having((error) => error.code, 'code', 'ERR_MEDIA_UNAVAILABLE')),
+    );
+  });
+
+  test('a device on mobile data sends media only when nobody else has it', () async {
+    final a = peer(alice, metered: true);
+    final b = peer(bob);
+    final bytes = Uint8List.fromList(List.generate(50000, (index) => index % 241));
+    final attachment = await a.media.upload(await PreparedFile.prepare(bytes, 'photo.bin'));
+
+    expect(await b.media.download(attachment, holders: ['alice']), bytes);
+    final served = a.source.reads;
+    expect(served, greaterThan(0));
+
+    final c = peer(await TestUser.create('carol'));
+    directory.keys['carol'] = await c.user.keysJson();
+    expect(await c.media.download(attachment, holders: ['alice', 'bob']), bytes);
+    expect(a.source.reads, served);
+    expect(b.source.reads, greaterThan(0));
+  });
+
+  test('automatic downloads wait for Wi-Fi unless mobile data is allowed', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    final bytes = Uint8List.fromList(List.generate(20000, (index) => index % 199));
+    final attachment = await a.media.upload(await PreparedFile.prepare(bytes, 'photo.bin'));
+    NetworkCost.probe = () async => true;
+    addTearDown(() => NetworkCost.probe = () async => false);
+    b.media.setAutoDownloadPolicy(mode: 'all', categories: const [], limitMb: 25);
+    await b.media.autoDownload(attachment, holders: ['alice']);
+    expect(b.media.cached(attachment), isNull);
+    b.media.setAutoDownloadPolicy(mode: 'all', categories: const [], limitMb: 25, onMobileData: true);
+    await b.media.autoDownload(attachment, holders: ['alice']);
+    expect(b.media.cached(attachment), bytes);
+  });
+
+  test('downloads report progress, can be cancelled and retried', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    final bytes = Uint8List.fromList(List.generate(900000, (index) => (index * 7) % 256));
+    final attachment = await a.media.upload(await PreparedFile.prepare(bytes, 'movie.bin'));
+    final progress = <int>[];
+    final subscription = b.exchange.progress.listen((event) => progress.add(event.received));
+    expect(await b.media.download(attachment, holders: ['alice']), bytes);
+    await subscription.cancel();
+    expect(progress.last, greaterThan(900000));
+    final entry = b.media.downloads.single;
+    expect(entry.state, DownloadState.done);
+    expect(entry.progress, 1);
+
+    await b.store.delete(attachment.blobId);
+    b.media.clearMemory();
+    final cancelling = b.exchange.progress.listen((event) {
+      if (event.received > 0) b.media.cancelDownload(attachment.blobId);
+    });
+    final pending = b.media.download(attachment, holders: ['alice']);
+    await expectLater(pending, throwsA(isA<MediaException>().having((error) => error.code, 'code', 'ERR_MEDIA_CANCELLED')));
+    expect(b.media.downloads.single.state, DownloadState.cancelled);
+    await cancelling.cancel();
+
+    await b.media.retryDownload(attachment.blobId);
+    expect(b.media.downloads.single.state, DownloadState.done);
+    b.media.clearFinishedDownloads();
+    expect(b.media.downloads, isEmpty);
+  });
+}

@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme.dart';
+import '../models/chat_message.dart';
+import '../models/attachment.dart';
+import '../models/photo_grouping.dart';
+import '../providers/chat_providers.dart';
+import 'attachments.dart';
+import 'fullscreen_media_viewer.dart';
+
+class PhotoGrid extends ConsumerWidget {
+  const PhotoGrid({required this.messages, super.key});
+
+  final List<ChatMessage> messages;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final total = messages.length;
+    final visible = total > maxPhotosInClosedGrid ? maxPhotosInClosedGrid : total;
+    final overflow = total - visible;
+    final columns = visible == 1 ? 1 : 2;
+    final rows = ((visible + (overflow > 0 ? 1 : 0)) / columns).ceil();
+    final tile = 120.0;
+    final gap = 4.0;
+    final width = columns * tile + (columns - 1) * gap;
+    final height = rows * tile + (rows - 1) * gap;
+
+    return SizedBox(
+      width: width,
+      height: height,
+      child: GridView.count(
+        crossAxisCount: columns,
+        mainAxisSpacing: gap,
+        crossAxisSpacing: gap,
+        childAspectRatio: 1,
+        padding: EdgeInsets.zero,
+        children: [
+          for (var i = 0; i < visible; i++) _PhotoTile(message: messages[i], allMessages: messages, index: i),
+          if (overflow > 0) _OverflowTile(count: overflow),
+        ],
+      ),
+    );
+  }
+}
+
+class _OverflowTile extends StatelessWidget {
+  const _OverflowTile({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.bubbleFriend,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Center(
+        child: Text(
+          '+$count',
+          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+}
+
+class _PhotoTile extends ConsumerWidget {
+  const _PhotoTile({required this.message, required this.allMessages, required this.index});
+
+  final ChatMessage message;
+  final List<ChatMessage> allMessages;
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final attachment = message.attachment;
+    if (attachment == null) {
+      return const SizedBox.shrink();
+    }
+    final bytes = ref.watch(attachmentBytesProvider(BlobRequest(attachment, BlobHolders.of(context))));
+    final preview = attachment.previewBytes;
+    final Widget image = switch (bytes) {
+      AsyncData(:final value) => Image.memory(value, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 480),
+      AsyncError() => const Icon(Icons.broken_image_rounded, color: Colors.white38, size: 40),
+      _ =>
+        preview != null ? Image.memory(preview, fit: BoxFit.cover) : const Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
+    };
+    final photos = allMessages.map((m) => m.attachment).whereType<Attachment>().toList();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          onTap: bytes.hasValue ? () => FullScreenMediaViewer.open(context, photos: photos, initialIndex: index) : null,
+          child: image,
+        ),
+      ),
+    );
+  }
+}

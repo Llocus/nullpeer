@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_channel_name">Conexão em segundo plano</string>
+    <string name="background_channel_description">Mantém o NullPeer conectado para receber mensagens e chamadas com o app fechado</string>
+    <string name="background_notification_text">Conectado: recebendo mensagens e chamadas</string>
+    <string name="call_channel_name">Chamadas recebidas</string>
+    <string name="call_channel_description">Toca e mostra Atender e Recusar, inclusive com o celular bloqueado</string>
+    <string name="call_voice">Chamada de voz recebida</string>
+    <string name="call_video">Videochamada recebida</string>
+    <string name="call_answer">Atender</string>
+    <string name="call_decline">Recusar</string>
+    <string name="call_group">Chamada em grupo</string>
+    <string name="call_ongoing_channel">Chamada em andamento</string>
+    <string name="call_ongoing">Chamada em andamento · toque para voltar</string>
+</resources>

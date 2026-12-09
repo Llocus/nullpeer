@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_channel_name">Background connection</string>
+    <string name="background_channel_description">Keeps NullPeer connected to receive messages and calls while the app is closed</string>
+    <string name="background_notification_text">Connected: receiving messages and calls</string>
+    <string name="call_channel_name">Incoming calls</string>
+    <string name="call_channel_description">Rings and shows Answer and Decline, even with the phone locked</string>
+    <string name="call_voice">Incoming voice call</string>
+    <string name="call_video">Incoming video call</string>
+    <string name="call_answer">Answer</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_group">Group call</string>
+    <string name="call_ongoing_channel">Ongoing call</string>
+    <string name="call_ongoing">Call in progress · tap to return</string>
+</resources>

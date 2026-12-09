@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="background_channel_name">Conexión en segundo plano</string>
+    <string name="background_channel_description">Mantiene NullPeer conectado para recibir mensajes y llamadas con la app cerrada</string>
+    <string name="background_notification_text">Conectado: recibiendo mensajes y llamadas</string>
+    <string name="call_channel_name">Llamadas entrantes</string>
+    <string name="call_channel_description">Suena y muestra Contestar y Rechazar, incluso con el teléfono bloqueado</string>
+    <string name="call_voice">Llamada de voz entrante</string>
+    <string name="call_video">Videollamada entrante</string>
+    <string name="call_answer">Contestar</string>
+    <string name="call_decline">Rechazar</string>
+    <string name="call_group">Llamada grupal</string>
+    <string name="call_ongoing_channel">Llamada en curso</string>
+    <string name="call_ongoing">Llamada en curso · toca para volver</string>
+</resources>

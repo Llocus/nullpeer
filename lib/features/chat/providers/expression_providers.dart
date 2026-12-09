@@ -1,0 +1,62 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../auth/providers/auth_providers.dart';
+import '../models/attachment.dart';
+import '../services/gif_service.dart';
+import '../services/sticker_library.dart';
+import 'chat_providers.dart';
+
+final gifServiceProvider = Provider<GifService>((ref) => GifService(ref.watch(apiClientProvider)));
+
+final stickerLibraryProvider = Provider<StickerLibrary?>((ref) {
+  final userId = ref.watch(authControllerProvider.select((auth) => auth.session?.userId));
+  if (userId == null) return null;
+  final library = StickerLibrary(userId);
+  ref.onDispose(library.close);
+  return library;
+});
+
+final savedStickersProvider = AsyncNotifierProvider<SavedStickers, List<SavedSticker>>(SavedStickers.new);
+
+class SavedStickers extends AsyncNotifier<List<SavedSticker>> {
+  StickerLibrary get _library => ref.read(stickerLibraryProvider) ?? (throw const StickerFailure('ERR_UNAUTHORIZED'));
+
+  @override
+  Future<List<SavedSticker>> build() async {
+    final library = ref.watch(stickerLibraryProvider);
+    if (library == null) return const [];
+    final remote = library.remoteChanges.listen((_) async => state = AsyncData(await library.load()));
+    ref.onDispose(remote.cancel);
+    return library.load();
+  }
+
+  Future<SavedSticker> create(Uint8List bytes, {String words = ''}) async {
+    final prepared = await StickerLibrary.prepare(bytes);
+    final attachment = await ref.read(mediaServiceProvider).upload(prepared);
+    final sticker = await _library.add(attachment, words: words);
+    state = AsyncData(await _library.load());
+    return sticker;
+  }
+
+  Future<SavedSticker> save(Attachment attachment, List<String> holders) async {
+    await ref.read(mediaServiceProvider).download(attachment, holders: holders);
+    final sticker = await _library.add(attachment);
+    state = AsyncData(await _library.load());
+    return sticker;
+  }
+
+  Future<void> setWords(String id, String words) async {
+    await _library.setWords(id, words);
+    state = AsyncData(await _library.load());
+  }
+
+  Future<void> remove(String id) async {
+    final removed = await _library.remove(id);
+    state = AsyncData(await _library.load());
+    if (removed != null && !ref.read(chatControllerProvider.notifier).references(removed.id)) {
+      await ref.read(mediaServiceProvider).release(removed.attachment);
+    }
+  }
+}

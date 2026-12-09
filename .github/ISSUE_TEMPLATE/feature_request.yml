@@ -1,0 +1,22 @@
+name: Idea or improvement
+description: Suggest something that would make NullPeer better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the problem or the situation, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could NullPeer help?
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This idea doesn't need the server to store messages, files, contacts or profiles.
+          required: true
