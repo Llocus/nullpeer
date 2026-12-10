@@ -91,7 +91,6 @@ class LoopbackChannel implements PeerChannel {
   @override
   bool get isOpen => !_closed.isCompleted && _peer != null;
 
-  @override
   int buffered = 0;
 
   @override
