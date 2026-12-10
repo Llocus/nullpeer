@@ -145,11 +145,16 @@ jobs:
           sudo apt-get remove -y libunwind-14-dev || true
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev \
             libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libpulse-dev \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev patchelf
       - run: flutter pub get
       - run: >
           flutter build linux --release $(bash tool/ci_defines.sh)
           --build-name ${{ needs.plan.outputs.version }} --build-number ${{ needs.plan.outputs.native_build }}
+      - name: look up libraries next to the plugins
+        run: |
+          for library in build/linux/x64/release/bundle/lib/*.so; do
+            if readelf -d "$library" | grep -q RUNPATH; then patchelf --set-rpath '$ORIGIN' "$library"; fi
+          done
       - name: package
         run: |
           mkdir -p dist

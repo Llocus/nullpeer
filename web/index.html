@@ -16,6 +16,7 @@
   <link rel="manifest" href="manifest.json">
   <title>NullPeer</title>
   <style>
+    html,body{background:#0d1117}
     #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0d1117}
     #loading img{width:96px;height:96px}
     #loading span{color:#00e5ff;font-family:system-ui,sans-serif;font-size:14px;letter-spacing:2px}
@@ -28,6 +29,25 @@
       var loading = document.getElementById('loading');
       if (loading) loading.remove();
     });
+  </script>
+  <script>
+    (function () {
+      var viewport = window.visualViewport;
+      if (!viewport) return;
+      var healing = false;
+      function heal() {
+        var view = document.querySelector('flutter-view');
+        if (healing || !view || view.getBoundingClientRect().height + 1 >= viewport.height) return;
+        var focused = document.activeElement;
+        if (focused && (focused.tagName === 'INPUT' || focused.tagName === 'TEXTAREA')) focused.blur();
+        healing = true;
+        setTimeout(function () {
+          viewport.dispatchEvent(new Event('resize'));
+          healing = false;
+        }, 60);
+      }
+      viewport.addEventListener('resize', function () { setTimeout(heal, 200); });
+    })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
