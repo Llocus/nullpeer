@@ -129,7 +129,12 @@ Future<AttachmentSource?> showAttachmentMenu(
                   children: [
                     if (!viewOnce)
                       item(AttachmentSource.document, Icons.description_rounded, const Color(0xFF9D65FF), tx(en: 'Document', pt: 'Documento', es: 'Documento')),
-                    item(AttachmentSource.gallery, Icons.photo_library_rounded, const Color(0xFF2196F3), tx(en: 'Photos', pt: 'Fotos', es: 'Fotos')),
+                    item(
+                      AttachmentSource.gallery,
+                      Icons.photo_library_rounded,
+                      const Color(0xFF2196F3),
+                      tx(en: 'Photos and videos', pt: 'Fotos e vídeos', es: 'Fotos y videos'),
+                    ),
                     if (cameraAvailable)
                       item(AttachmentSource.camera, Icons.camera_alt_rounded, const Color(0xFFFF2A6D), tx(en: 'Camera', pt: 'Câmera', es: 'Cámara')),
                     if (!viewOnce && mediaEffectsKnownAvailable)

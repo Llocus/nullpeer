@@ -13,11 +13,14 @@ import '../../auth/providers/auth_providers.dart';
 import '../providers/expression_providers.dart';
 import '../services/emoji_kitchen.dart';
 import '../services/gif_service.dart';
+import '../services/folder_stickers.dart';
 import '../services/sticker_library.dart';
+import '../services/sticker_pack.dart';
 import 'attachments.dart';
 import 'builtin_stickers.dart';
 import 'expressive_messages.dart';
 import 'sticker_editor_dialog.dart';
+import 'video_sticker_dialog.dart';
 
 enum ExpressiveTab { emoji, gif, sticker }
 
@@ -479,6 +482,7 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
   bool _creating = false;
 
   static const _custom = 'custom';
+  static const _whatsapp = 'whatsapp';
 
   @override
   void dispose() {
@@ -487,26 +491,95 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
   }
 
   Future<void> _create() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final file = await openFile(
+    final video = await videoStickersAvailable();
+    if (!mounted) return;
+    final source = video ? await _chooseSource() : 'images';
+    if (source == null || !mounted) return;
+    if (source == 'video') return _fromVideo();
+    final files = await openFiles(
       acceptedTypeGroups: const [
         XTypeGroup(
-          label: 'images',
-          extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
-          mimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
-          uniformTypeIdentifiers: ['public.image'],
+          label: 'stickers',
+          extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'wastickers', 'zip'],
+          mimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/zip', 'application/octet-stream'],
+          uniformTypeIdentifiers: ['public.image', 'public.zip-archive', 'public.data'],
         ),
       ],
     );
-    if (file == null || !mounted) return;
-    final rawBytes = await file.readAsBytes();
+    if (files.isEmpty || !mounted) return;
+    if (files.length == 1 && !StickerPack.isPack(files.single.name)) return _createOne(await files.single.readAsBytes());
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _creating = true);
+    try {
+      final items = <Uint8List>[];
+      var title = '';
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
+        if (StickerPack.isPack(file.name)) {
+          final pack = await StickerPack.read(bytes);
+          items.addAll(pack.stickers);
+          if (title.isEmpty) title = pack.title;
+        } else {
+          items.add(bytes);
+        }
+      }
+      final result = await ref.read(savedStickersProvider.notifier).createMany(items, words: title);
+      messenger.showSnackBar(SnackBar(content: Text(importSummary(result))));
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(stickerError(error)), backgroundColor: AppColors.neonRed));
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  Future<String?> _chooseSource() => showDialog<String>(
+    context: context,
+    builder: (dialogContext) => SimpleDialog(
+      key: const ValueKey('sticker_source'),
+      backgroundColor: AppColors.surface,
+      title: Text(tx(en: 'New sticker', pt: 'Nova figurinha', es: 'Nuevo sticker')),
+      children: [
+        SimpleDialogOption(
+          key: const ValueKey('sticker_source_images'),
+          onPressed: () => Navigator.pop(dialogContext, 'images'),
+          child: ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(tx(en: 'Images or sticker pack', pt: 'Imagens ou pacote de figurinhas', es: 'Imágenes o paquete de stickers')),
+            subtitle: Text(tx(en: 'PNG, WebP, GIF, .wastickers or .zip', pt: 'PNG, WebP, GIF, .wastickers ou .zip', es: 'PNG, WebP, GIF, .wastickers o .zip')),
+          ),
+        ),
+        SimpleDialogOption(
+          key: const ValueKey('sticker_source_video'),
+          onPressed: () => Navigator.pop(dialogContext, 'video'),
+          child: ListTile(
+            leading: const Icon(Icons.movie_creation_outlined),
+            title: Text(tx(en: 'Part of a video', pt: 'Trecho de um vídeo', es: 'Parte de un video')),
+            subtitle: Text(tx(en: 'Becomes an animated sticker', pt: 'Vira uma figurinha animada', es: 'Se convierte en un sticker animado')),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _fromVideo() async {
+    final bytes = await showVideoStickerDialog(context);
+    if (bytes == null || !mounted) return;
+    await _save(bytes);
+  }
+
+  Future<void> _createOne(Uint8List rawBytes) async {
     if (!mounted) return;
     final editedBytes = await showStickerEditorDialog(context, imageBytes: rawBytes);
     if (editedBytes == null || !mounted) return;
+    await _save(editedBytes);
+  }
+
+  Future<void> _save(Uint8List bytes) async {
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _creating = true);
     try {
-      if (editedBytes.length > StickerLibrary.maxSourceBytes) throw const StickerFailure('ERR_FILE_TOO_LARGE');
-      final sticker = await ref.read(savedStickersProvider.notifier).create(editedBytes);
+      if (bytes.length > StickerLibrary.maxSourceBytes) throw const StickerFailure('ERR_FILE_TOO_LARGE');
+      final sticker = await ref.read(savedStickersProvider.notifier).create(bytes);
       if (!mounted) return;
       final words = await showStickerWords(context);
       if (words != null && words.isNotEmpty) await ref.read(savedStickersProvider.notifier).setWords(sticker.id, words);
@@ -581,6 +654,8 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
       ]);
     } else if (_pack == _custom) {
       grid = _grid([_createCell(), for (final sticker in saved) _savedCell(sticker)]);
+    } else if (_pack == _whatsapp) {
+      grid = _FolderStickerGrid(onPick: widget.onPick);
     } else {
       final pack = packs.where((pack) => pack.id == _pack).firstOrNull ?? packs.first;
       grid = _grid([for (final sticker in pack.stickers) _builtinCell(sticker)]);
@@ -601,6 +676,7 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
             children: [
               for (final (id, label) in [
                 (_custom, '⭐ ${tx(en: 'My stickers', pt: 'Minhas Figurinhas', es: 'Mis stickers')}'),
+                if (FolderStickers.available) (_whatsapp, '💬 WhatsApp'),
                 for (final pack in packs) (pack.id, '${pack.icon} ${pack.name}'),
               ])
                 Padding(
@@ -698,11 +774,188 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
   );
 }
 
+class _FolderStickerGrid extends ConsumerStatefulWidget {
+  const _FolderStickerGrid({required this.onPick});
+
+  final ValueChanged<StickerPick> onPick;
+
+  @override
+  ConsumerState<_FolderStickerGrid> createState() => _FolderStickerGridState();
+}
+
+class _FolderStickerGridState extends ConsumerState<_FolderStickerGrid> {
+  final Map<String, Future<Uint8List?>> _bytes = {};
+  final Map<String, SavedSticker> _made = {};
+  String? _working;
+
+  Future<Uint8List?> _read(FolderSticker sticker) => _bytes.putIfAbsent(sticker.ref, () => ref.read(folderStickersProvider).read(sticker));
+
+  Future<void> _pick(FolderSticker sticker) async {
+    final made = _made[sticker.ref];
+    if (made != null) return widget.onPick(SavedPick(made));
+    if (_working != null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _working = sticker.ref);
+    try {
+      final bytes = await _read(sticker);
+      if (bytes == null) throw const StickerFailure('ERR_STICKER_NOT_IMAGE');
+      final saved = await ref.read(savedStickersProvider.notifier).create(bytes);
+      _made[sticker.ref] = saved;
+      widget.onPick(SavedPick(saved));
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(stickerError(error)), backgroundColor: AppColors.neonRed));
+    } finally {
+      if (mounted) setState(() => _working = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final folder = ref.watch(stickerFolderProvider);
+    if (folder.isLoading) return Center(child: CircularProgressIndicator(color: AppColors.neonCyan));
+    if (folder.value == null) return _setup();
+    final list = ref.watch(folderStickerListProvider);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tx(
+                    en: 'Tap a sticker to send it. It is also kept in My stickers.',
+                    pt: 'Toque numa figurinha para enviar. Ela também fica em Minhas Figurinhas.',
+                    es: 'Toca un sticker para enviarlo. También se guarda en Mis stickers.',
+                  ),
+                  style: TextStyle(color: AppColors.ink(0.5), fontSize: 11),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('folder_stickers_refresh'),
+                tooltip: tx(en: 'Refresh', pt: 'Atualizar', es: 'Actualizar'),
+                icon: const Icon(Icons.refresh, size: 18),
+                onPressed: () => ref.invalidate(folderStickerListProvider),
+              ),
+              IconButton(
+                key: const ValueKey('folder_stickers_change'),
+                tooltip: tx(en: 'Choose another folder', pt: 'Escolher outra pasta', es: 'Elegir otra carpeta'),
+                icon: const Icon(Icons.folder_open_outlined, size: 18),
+                onPressed: () => ref.read(stickerFolderProvider.notifier).choose(),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: list.when(
+            loading: () => Center(child: CircularProgressIndicator(color: AppColors.neonCyan)),
+            error: (_, _) => _setup(),
+            data: (stickers) => stickers.isEmpty
+                ? Center(
+                    child: Text(
+                      tx(en: 'No stickers in this folder yet.', pt: 'Nenhuma figurinha nesta pasta ainda.', es: 'Todavía no hay stickers en esta carpeta.'),
+                      style: TextStyle(color: AppColors.ink(0.38), fontSize: 13),
+                    ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.all(10),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 8, mainAxisSpacing: 8),
+                    itemCount: stickers.length,
+                    itemBuilder: (context, index) => _cell(stickers[index]),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _cell(FolderSticker sticker) => InkWell(
+    key: ValueKey('folder_sticker_${sticker.name}'),
+    onTap: () => _pick(sticker),
+    borderRadius: BorderRadius.circular(10),
+    child: Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.textPrimary.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.ink(0.1)),
+      ),
+      child: _working == sticker.ref
+          ? Center(
+              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
+            )
+          : FutureBuilder<Uint8List?>(
+              future: _read(sticker),
+              builder: (context, snapshot) {
+                final bytes = snapshot.data;
+                if (bytes == null) return const SizedBox.shrink();
+                return Image.memory(bytes, fit: BoxFit.contain, cacheWidth: 160, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink());
+              },
+            ),
+    ),
+  );
+
+  Widget _setup() {
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.chat_bubble_outline, size: 36, color: AppColors.ink(0.4)),
+            const SizedBox(height: 10),
+            Text(
+              android
+                  ? tx(
+                      en: 'Show the stickers you have on WhatsApp. Allow access to the WhatsApp Stickers folder once and they show up here.',
+                      pt: 'Mostre aqui as figurinhas que você tem no WhatsApp. Permita o acesso à pasta WhatsApp Stickers uma vez e elas aparecem aqui.',
+                      es: 'Muestra aquí los stickers que tienes en WhatsApp. Permite el acceso a la carpeta WhatsApp Stickers una vez y aparecerán aquí.',
+                    )
+                  : tx(
+                      en: 'Choose a folder with stickers, for example a copy of the WhatsApp Stickers folder from your phone.',
+                      pt: 'Escolha uma pasta com figurinhas, por exemplo uma cópia da pasta WhatsApp Stickers do seu celular.',
+                      es: 'Elige una carpeta con stickers, por ejemplo una copia de la carpeta WhatsApp Stickers de tu teléfono.',
+                    ),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.ink(0.6), fontSize: 13),
+            ),
+            if (android) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.ink(0.4), fontSize: 11),
+              ),
+            ],
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              key: const ValueKey('folder_stickers_choose'),
+              onPressed: () => ref.read(stickerFolderProvider.notifier).choose(),
+              icon: const Icon(Icons.folder_open_outlined),
+              label: Text(
+                android
+                    ? tx(en: 'Allow WhatsApp folder', pt: 'Permitir pasta do WhatsApp', es: 'Permitir carpeta de WhatsApp')
+                    : tx(en: 'Choose folder', pt: 'Escolher pasta', es: 'Elegir carpeta'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 String stickerError(Object error) => switch (error) {
   StickerFailure(code: 'ERR_STICKER_LIMIT') => tx(
     en: 'You reached the limit of ${StickerLibrary.maxStickers} stickers.',
     pt: 'Você chegou ao limite de ${StickerLibrary.maxStickers} figurinhas.',
     es: 'Llegaste al límite de ${StickerLibrary.maxStickers} stickers.',
+  ),
+  StickerFailure(code: 'ERR_STICKER_PACK') => tx(
+    en: 'No stickers were found in this pack.',
+    pt: 'Nenhuma figurinha foi encontrada neste pacote.',
+    es: 'No se encontraron stickers en este paquete.',
   ),
   StickerFailure(code: 'ERR_FILE_TOO_LARGE') => tx(en: 'The image is too large.', pt: 'A imagem é grande demais.', es: 'La imagen es demasiado grande.'),
   StickerFailure() => tx(
@@ -779,4 +1032,17 @@ class EmojiNoRecents extends StatelessWidget {
       style: TextStyle(color: AppColors.textMuted, fontSize: 14),
     ),
   );
+}
+
+String importSummary(({int added, int failed, bool full}) result) {
+  final added = tx(
+    en: result.added == 1 ? '1 sticker added.' : '${result.added} stickers added.',
+    pt: result.added == 1 ? '1 figurinha adicionada.' : '${result.added} figurinhas adicionadas.',
+    es: result.added == 1 ? '1 sticker añadido.' : '${result.added} stickers añadidos.',
+  );
+  if (result.full) {
+    return '$added ${tx(en: 'The limit of ${StickerLibrary.maxStickers} stickers was reached.', pt: 'O limite de ${StickerLibrary.maxStickers} figurinhas foi atingido.', es: 'Se alcanzó el límite de ${StickerLibrary.maxStickers} stickers.')}';
+  }
+  if (result.failed == 0) return added;
+  return '$added ${tx(en: '${result.failed} could not be read.', pt: '${result.failed} não puderam ser lidas.', es: '${result.failed} no se pudieron leer.')}';
 }

@@ -225,7 +225,11 @@ class StickerLibrary {
     final (data, mime, width, height, preview) = result;
     return PreparedFile(
       bytes: data,
-      name: mime == 'image/gif' ? 'sticker.gif' : 'sticker.png',
+      name: switch (mime) {
+        'image/gif' => 'sticker.gif',
+        'image/webp' => 'sticker.webp',
+        _ => 'sticker.png',
+      },
       mime: mime,
       kind: AttachmentKind.image,
       width: width,
@@ -235,18 +239,24 @@ class StickerLibrary {
   }
 
   static (Uint8List, String, int, int, String)? _process(Uint8List bytes) {
-    final animated = img.GifDecoder().isValidFile(bytes);
-    final decoded = animated ? img.decodeGif(bytes) : img.decodeImage(bytes);
+    final gif = img.GifDecoder().isValidFile(bytes);
+    final webp = !gif && img.WebPDecoder().isValidFile(bytes);
+    final decoded = gif
+        ? img.decodeGif(bytes)
+        : webp
+        ? img.decodeWebP(bytes)
+        : img.decodeImage(bytes);
     if (decoded == null) return null;
+    final animated = (gif || webp) && decoded.numFrames > 1;
     final still = ImageDepth.narrow(animated ? decoded.frames.first : img.bakeOrientation(decoded));
     final scale = side / (still.width > still.height ? still.width : still.height);
     final width = (still.width * (scale < 1 ? scale : 1)).round().clamp(1, side);
     final height = (still.height * (scale < 1 ? scale : 1)).round().clamp(1, side);
     final thumbnail = img.copyResize(still, width: width >= height ? 48 : null, height: height > width ? 48 : null);
     final preview = base64Encode(img.encodePng(thumbnail));
-    if (animated && decoded.numFrames > 1) {
+    if (animated) {
       if (bytes.length <= maxAnimatedBytes && decoded.width <= side && decoded.height <= side) {
-        return (bytes, 'image/gif', decoded.width, decoded.height, preview);
+        return (bytes, webp ? 'image/webp' : 'image/gif', decoded.width, decoded.height, preview);
       }
       final resized = img.copyResize(decoded, width: width, height: height);
       final encoded = img.encodeGif(resized);

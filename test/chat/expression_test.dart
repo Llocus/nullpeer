@@ -62,6 +62,8 @@ void main() {
         final id = EmojiMix.idFor(a, b)!;
         expect(StickerContent.fromJson({'builtin': id})?.builtin, id);
         expect(builtinSticker(id)?.look, isNotNull);
+        final picture = builtinSticker(id)?.picture;
+        if (picture != null) expect(File(picture).existsSync(), isTrue, reason: picture);
       }
     }
     expect(EmojiMix.idFor('❤', '🔥'), EmojiMix.idFor('❤️', '🔥'));
@@ -81,7 +83,10 @@ void main() {
     expect(EmojiMixBar.emojisIn('🔥🔥🔥'), isNull);
     final picks = EmojiMixBar.picks(['❤️', '🔥'], google: true);
     expect(picks.first, isA<KitchenPick>());
-    expect(picks.whereType<BuiltinPick>(), hasLength(2));
+    expect(picks.whereType<BuiltinPick>(), hasLength(1));
+    expect(builtinSticker(picks.whereType<BuiltinPick>().single.id)?.picture, 'assets/emoji_mix/fire__heart.webp');
+    expect(EmojiMixBar.picks(['😀', '🐸'], google: false), isEmpty);
+    expect(EmojiMixBar.picks(['🔥'], google: false).whereType<BuiltinPick>().length, greaterThan(5));
     expect(EmojiMixBar.picks(['❤️', '🔥'], google: false).whereType<KitchenPick>(), isEmpty);
   });
 

@@ -71,6 +71,14 @@ final Map<String, String> _byKey = {for (final entry in _traits.entries) entry.v
 
 const _prefix = 'mix_';
 
+const _drawn = {'heart', 'joy', 'heart_eyes', 'fire', 'sob', 'cool', 'thinking', 'skull', 'sparkles', 'partying', 'ghost', 'angry', 'money_face', 'sleeping'};
+
+String? _picture(String a, String b) {
+  if (a == b || !_drawn.contains(a) || !_drawn.contains(b)) return null;
+  final pair = [a, b]..sort();
+  return 'assets/emoji_mix/${pair.join('__')}.webp';
+}
+
 class EmojiMix {
   const EmojiMix._();
 
@@ -92,12 +100,6 @@ class EmojiMix {
     final second = _normal(b);
     if (first == null || second == null) return null;
     return '$_prefix${_traits[first]!.key}__${_traits[second]!.key}';
-  }
-
-  static String? lookKey(String id) {
-    final look = sticker(id)?.look;
-    if (look == null) return null;
-    return [look.body, look.eyes, look.mouth, look.effect, look.motion, look.shape].join('|');
   }
 
   static BuiltinSticker? sticker(String id) {
@@ -125,6 +127,7 @@ class EmojiMix {
       style: StickerStyle.live,
       name: tx(en: 'Mix $first + $second', pt: 'Mistura $first + $second', es: 'Mezcla $first + $second'),
       look: look,
+      picture: _picture(a.key, b.key),
     );
   }
 }

@@ -8,7 +8,16 @@ import 'live_stickers.dart';
 enum StickerStyle { ghost, badge, live }
 
 class BuiltinSticker {
-  const BuiltinSticker({required this.id, required this.emoji, required this.text, required this.color, required this.style, required this.name, this.look});
+  const BuiltinSticker({
+    required this.id,
+    required this.emoji,
+    required this.text,
+    required this.color,
+    required this.style,
+    required this.name,
+    this.look,
+    this.picture,
+  });
 
   final String id;
   final String emoji;
@@ -17,8 +26,9 @@ class BuiltinSticker {
   final StickerStyle style;
   final String name;
   final LiveLook? look;
+  final String? picture;
 
-  String? get asset => illustratedStickers.contains(id) ? 'assets/stickers/$id.webp' : null;
+  String? get asset => picture ?? (illustratedStickers.contains(id) ? 'assets/stickers/$id.webp' : null);
 }
 
 const illustratedStickers = {

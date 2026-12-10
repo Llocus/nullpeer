@@ -45,7 +45,7 @@ class EmojiMixBar extends ConsumerWidget {
     final seen = <String>{};
     void own(String a, String b) {
       final id = EmojiMix.idFor(a, b);
-      final key = id == null ? null : EmojiMix.lookKey(id);
+      final key = id == null ? null : EmojiMix.sticker(id)?.picture;
       if (id != null && key != null && seen.add(key)) result.add(BuiltinPick(id));
     }
 

@@ -37,6 +37,12 @@ class MainActivity : FlutterActivity() {
         EngineHost.notificationTapped(payload)
     }
 
+    @Deprecated("Activity results still arrive here for startActivityForResult")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (FolderAccess.onResult(requestCode, resultCode, data)) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onResume() {
         super.onResume()
         EngineHost.attach(this)

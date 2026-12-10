@@ -83,6 +83,7 @@ flutter:
     - assets/soundboard/
     - assets/data/
     - assets/stickers/
+    - assets/emoji_mix/
 
   fonts:
     - family: Roboto

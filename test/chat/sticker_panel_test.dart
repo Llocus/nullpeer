@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:nullpeer/core/session/session_store.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
 
 const session = Session(
   token: 't',
@@ -70,5 +72,46 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the WhatsApp tab asks for a folder, then shows the stickers in it', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final folder = Directory.systemTemp.createTempSync('stickers');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    for (final name in ['one.webp', 'two.png']) {
+      File('${folder.path}/$name').writeAsBytesSync(img.encodePng(img.Image(width: 64, height: 64)));
+    }
+    File('${folder.path}/notes.txt').writeAsStringSync('skip');
+    SharedPreferences.setMockInitialValues({});
+    Future<void> open() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authControllerProvider.overrideWith(SignedIn.new)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: ExpressivePanel(onEmoji: (_) {}, onSticker: (_) {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('expressive_tab_sticker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('💬 WhatsApp'));
+      for (var round = 0; round < 10; round++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+    }
+
+    await open();
+    expect(find.byKey(const ValueKey('folder_stickers_choose')), findsOneWidget);
+
+    SharedPreferences.setMockInitialValues({'nullpeer.whatsapp_stickers_folder': folder.path});
+    await tester.pumpWidget(const SizedBox());
+    await open();
+    expect(find.byKey(const ValueKey('folder_sticker_one.webp')), findsOneWidget);
+    expect(find.byKey(const ValueKey('folder_sticker_two.png')), findsOneWidget);
+    expect(find.byKey(const ValueKey('folder_sticker_notes.txt')), findsNothing);
   });
 }

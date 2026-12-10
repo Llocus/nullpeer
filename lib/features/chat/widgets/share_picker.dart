@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,8 +8,11 @@ import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/chat_providers.dart';
+import '../providers/expression_providers.dart';
 import '../providers/friends_providers.dart';
 import '../services/share_received.dart';
+import '../services/sticker_pack.dart';
+import 'expressive_panel.dart';
 
 class SharePicker extends ConsumerStatefulWidget {
   const SharePicker({super.key, required this.onPick});
@@ -18,6 +24,42 @@ class SharePicker extends ConsumerStatefulWidget {
 class _SharePickerState extends ConsumerState<SharePicker> {
   final _ctrl = TextEditingController();
   String _q = '';
+  bool _saving = false;
+
+  static const _stickerImages = {'png', 'jpg', 'jpeg', 'webp', 'gif'};
+
+  static bool _stickerFile(SharedItem item) {
+    if (!item.isFile) return false;
+    final name = item.name.toLowerCase();
+    return StickerPack.isPack(name) || _stickerImages.contains(name.split('.').last);
+  }
+
+  Future<void> _saveAsStickers(List<SharedItem> items) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => _saving = true);
+    try {
+      final stickers = <Uint8List>[];
+      var title = '';
+      for (final item in items) {
+        final bytes = await File(item.path!).readAsBytes();
+        if (StickerPack.isPack(item.name)) {
+          final pack = await StickerPack.read(bytes);
+          stickers.addAll(pack.stickers);
+          if (title.isEmpty) title = pack.title;
+        } else {
+          stickers.add(bytes);
+        }
+      }
+      final result = await ref.read(savedStickersProvider.notifier).createMany(stickers, words: title);
+      PendingShare.instance.discard();
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text(importSummary(result))));
+    } on Exception catch (error) {
+      if (mounted) setState(() => _saving = false);
+      messenger.showSnackBar(SnackBar(content: Text(stickerError(error)), backgroundColor: AppColors.neonRed));
+    }
+  }
 
   @override
   void initState() {
@@ -80,6 +122,20 @@ class _SharePickerState extends ConsumerState<SharePicker> {
               ),
               const SizedBox(height: 8),
               _SharePreview(items: items),
+              if (items.isNotEmpty && items.every(_stickerFile)) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('share_save_sticker'),
+                    onPressed: _saving ? null : () => _saveAsStickers(items),
+                    icon: _saving
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.sticky_note_2_outlined),
+                    label: Text(tx(en: 'Save as sticker', pt: 'Salvar como figurinha', es: 'Guardar como sticker')),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _ctrl,

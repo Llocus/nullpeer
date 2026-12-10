@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
+import '../../stories/widgets/story_ring.dart';
 import '../../../core/ui/app_avatar.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../calls/widgets/device_bar.dart';
@@ -695,23 +696,26 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
             onLongPress: () => _toggle(id),
             onTap: () => selecting ? _toggle(id) : widget.onOpenChat(id),
             contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            leading: AppAvatar(
-              photo: contact?.photo ?? group?.photoBytes,
-              name: entry.name,
-              presence: selecting ? null : contact?.presence,
-              statusBorderColor: open ? AppColors.bubbleFriend : AppColors.sidePanel,
-              badge: selecting
-                  ? Container(
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        color: checked ? AppColors.neonCyan : Colors.transparent,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: checked ? AppColors.neonCyan : AppColors.textMuted, width: 2),
-                      ),
-                      child: checked ? Icon(Icons.check, size: 10, color: AppColors.textPrimary) : null,
-                    )
-                  : null,
+            leading: StoryRing(
+              userId: selecting ? null : contact?.id,
+              child: AppAvatar(
+                photo: contact?.photo ?? group?.photoBytes,
+                name: entry.name,
+                presence: selecting ? null : contact?.presence,
+                statusBorderColor: open ? AppColors.bubbleFriend : AppColors.sidePanel,
+                badge: selecting
+                    ? Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: checked ? AppColors.neonCyan : Colors.transparent,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: checked ? AppColors.neonCyan : AppColors.textMuted, width: 2),
+                        ),
+                        child: checked ? Icon(Icons.check, size: 10, color: AppColors.textPrimary) : null,
+                      )
+                    : null,
+              ),
             ),
             title: Row(
               children: [
@@ -878,7 +882,10 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
         child: ListTile(
           onTap: () => widget.onOpenChat(contact.id),
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          leading: AppAvatar(photo: contact.photo, name: contact.name, presence: contact.presence),
+          leading: StoryRing(
+            userId: contact.id,
+            child: AppAvatar(photo: contact.photo, name: contact.name, presence: contact.presence),
+          ),
           title: Row(
             children: [
               Expanded(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../models/attachment.dart';
 import '../services/gif_service.dart';
+import '../services/folder_stickers.dart';
 import '../services/sticker_library.dart';
 import 'chat_providers.dart';
 
@@ -40,6 +41,30 @@ class SavedStickers extends AsyncNotifier<List<SavedSticker>> {
     return sticker;
   }
 
+  Future<({int added, int failed, bool full})> createMany(List<Uint8List> items, {String words = '', void Function(int done)? onProgress}) async {
+    var added = 0;
+    var failed = 0;
+    for (final (index, bytes) in items.indexed) {
+      try {
+        final prepared = await StickerLibrary.prepare(bytes);
+        final attachment = await ref.read(mediaServiceProvider).upload(prepared);
+        await _library.add(attachment, words: words);
+        added++;
+      } on StickerFailure catch (error) {
+        if (error.code == 'ERR_STICKER_LIMIT') {
+          state = AsyncData(await _library.load());
+          return (added: added, failed: failed + items.length - index, full: true);
+        }
+        failed++;
+      } on Exception {
+        failed++;
+      }
+      onProgress?.call(index + 1);
+    }
+    state = AsyncData(await _library.load());
+    return (added: added, failed: failed, full: false);
+  }
+
   Future<SavedSticker> save(Attachment attachment, List<String> holders) async {
     await ref.read(mediaServiceProvider).download(attachment, holders: holders);
     final sticker = await _library.add(attachment);
@@ -60,3 +85,28 @@ class SavedStickers extends AsyncNotifier<List<SavedSticker>> {
     }
   }
 }
+
+final folderStickersProvider = Provider<FolderStickers>((ref) => FolderStickers());
+
+final stickerFolderProvider = AsyncNotifierProvider<StickerFolder, String?>(StickerFolder.new);
+
+class StickerFolder extends AsyncNotifier<String?> {
+  @override
+  Future<String?> build() => ref.watch(folderStickersProvider).folder();
+
+  Future<void> choose() async {
+    final chosen = await ref.read(folderStickersProvider).choose();
+    if (chosen != null) state = AsyncData(chosen);
+  }
+
+  Future<void> forget() async {
+    await ref.read(folderStickersProvider).forget();
+    state = const AsyncData(null);
+  }
+}
+
+final folderStickerListProvider = FutureProvider.autoDispose<List<FolderSticker>>((ref) async {
+  final folder = await ref.watch(stickerFolderProvider.future);
+  if (folder == null) return const [];
+  return ref.read(folderStickersProvider).list(folder);
+});

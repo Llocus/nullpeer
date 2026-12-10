@@ -8,6 +8,7 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import '../../../core/api_client.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
+import '../../stories/widgets/story_ring.dart';
 import '../../../core/ui/app_avatar.dart';
 import '../../../core/ui/header_actions.dart';
 import '../../auth/providers/auth_providers.dart';
@@ -796,7 +797,10 @@ class _ContactHeader extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Row(
                     children: [
-                      AppAvatar(photo: contact?.photo, name: contact?.name ?? '', presence: presence, statusBorderColor: AppColors.mainBackground),
+                      StoryRing(
+                        userId: contact?.id,
+                        child: AppAvatar(photo: contact?.photo, name: contact?.name ?? '', presence: presence, statusBorderColor: AppColors.mainBackground),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
