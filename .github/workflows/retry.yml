@@ -1,0 +1,37 @@
+name: retry
+
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt < 4 &&
+      github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: retry jobs that never got a machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" --paginate --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")')
+          never_ran='[.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | .name] - ["Set up job"] | length == 0'
+          broken=$(jq -s "[.[] | select(($never_ran) | not)] | length" <<< "$jobs")
+          stuck=$(jq -s "[.[] | select($never_ran)] | length" <<< "$jobs")
+          echo "jobs that failed in their own steps: $broken"
+          echo "jobs that never ran: $stuck"
+          if [[ "$broken" != 0 || "$stuck" == 0 ]]; then
+            echo "Nothing to retry: a job failed in its own steps and needs a fix."
+            exit 0
+          fi
+          sleep $((ATTEMPT * 300))
+          gh run rerun "$RUN" --repo "$REPO" --failed

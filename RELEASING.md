@@ -16,6 +16,8 @@ Every push to `main` goes through [`.github/workflows/release.yml`](.github/work
 
 To force a full release, run the workflow by hand from the Actions tab and tick **full**.
 
+If a release fails only because a job never got a machine (GitHub sometimes runs out of macOS runners), [`.github/workflows/retry.yml`](.github/workflows/retry.yml) waits and reruns the failed jobs, up to three times, with 5, 10 and 15 minutes between tries. A job that fails in its own steps is never retried: that needs a fix.
+
 ## Setup
 
 Repository **variables**:
