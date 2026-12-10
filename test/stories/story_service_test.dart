@@ -29,7 +29,9 @@ void main() {
     'carol': {'alice'},
   };
 
-  Future<StoryService> member(TestUser user) async {
+  final closers = <StoryService, Future<void> Function()>{};
+
+  Future<StoryService> member(TestUser user, {JsonStore? store}) async {
     final transport = PeerTransport(
       userId: user.id,
       relay: hub.join(user.id, user.identity.deviceId),
@@ -48,12 +50,17 @@ void main() {
     final stories = StoryService(
       userId: user.id,
       chat: chat,
-      store: MemoryJsonStore(),
+      store: store ?? MemoryJsonStore(),
       isFriend: (id) => friendships[user.id]!.contains(id),
       friends: () => friendships[user.id]!,
     );
     await chat.start();
     await stories.start();
+    closers[stories] = () async {
+      await stories.dispose();
+      await chat.dispose();
+      await transport.dispose();
+    };
     return stories;
   }
 
@@ -61,6 +68,7 @@ void main() {
   late StoryService b;
   late StoryService c;
   late TestUser aliceUser;
+  late MemoryJsonStore aliceStore;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -73,7 +81,8 @@ void main() {
       ..keys['carol'] = await carol.keysJson();
     hub = RelayHub();
     network = LoopbackNetwork();
-    a = await member(alice);
+    aliceStore = MemoryJsonStore();
+    a = await member(alice, store: aliceStore);
     b = await member(bob);
     c = await member(carol);
   });
@@ -149,5 +158,33 @@ void main() {
 
     expect(a2.mine, hasLength(1));
     expect(a2.mine.single.text, 'story on first device');
+  });
+
+  test('a story deleted while another device was off does not come back', () async {
+    final story = await a.publish(draft('delete me'));
+    final aliceLaptop = await aliceUser.addDevice('alice_laptop');
+    directory.keys['alice'] = await aliceLaptop.keysJson();
+    final laptopStore = MemoryJsonStore();
+    var laptop = await member(aliceLaptop, store: laptopStore);
+    await pump();
+    expect(laptop.mine.single.id, story!.id);
+
+    await closers[laptop]!();
+    await pump();
+    await a.delete(story.id);
+    await pump();
+    expect(a.mine, isEmpty);
+    await closers[a]!();
+    await pump();
+
+    laptop = await member(aliceLaptop, store: laptopStore);
+    a = await member(aliceUser, store: aliceStore);
+    await pump();
+    await pump();
+    await laptop.requestSync();
+    await pump();
+    await pump();
+    expect(a.mine, isEmpty);
+    expect(laptop.mine, isEmpty);
   });
 }

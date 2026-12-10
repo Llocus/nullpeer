@@ -45,6 +45,7 @@ class StoryService {
   final Map<String, List<Story>> _others = {};
   final Set<String> _seen = {};
   final Set<String> _liked = {};
+  final Map<String, int> _deleted = {};
   StoryPrivacy _privacy = const StoryPrivacy();
   final _changes = StreamController<void>.broadcast();
   Timer? _persist;
@@ -92,6 +93,12 @@ class StoryService {
     }
     _seen.addAll((data['seen'] as List? ?? const []).whereType<String>());
     _liked.addAll((data['liked'] as List? ?? const []).whereType<String>());
+    final deleted = data['deleted'];
+    if (deleted is Map) {
+      for (final entry in deleted.entries) {
+        if (Story.isId(entry.key) && entry.value is int) _deleted[entry.key as String] = entry.value as int;
+      }
+    }
     _privacy = StoryPrivacy.fromJson(data['privacy']);
     chat
       ..handle('story_post', _receivePost)
@@ -111,6 +118,7 @@ class StoryService {
     },
     'seen': _seen.toList(),
     'liked': _liked.toList(),
+    'deleted': _deleted,
     'privacy': _privacy.toJson(),
   };
 
@@ -143,6 +151,15 @@ class StoryService {
         await chat.post(userId, 'story_post', {'story': story.toJson(), 'expires_at': story.expiresAt}, copyToOwnDevices: true);
       }
     }
+    for (final entry in _deleted.entries) {
+      await chat.post(userId, 'story_delete', {'id': entry.key, 'expires_at': entry.value}, copyToOwnDevices: true);
+    }
+  }
+
+  void _forget(String id, int expiresAt) {
+    _deleted[id] = expiresAt;
+    _seen.remove(id);
+    _liked.remove(id);
   }
 
   Future<Story?> publish(Story draft) async {
@@ -162,6 +179,7 @@ class StoryService {
     final index = _mine.indexWhere((story) => story.id == storyId);
     if (index < 0) return;
     final story = _mine.removeAt(index);
+    _forget(storyId, story.expiresAt);
     _changed();
     final body = {'id': storyId, 'expires_at': story.expiresAt};
     await chat.post(userId, 'story_delete', body, copyToOwnDevices: true);
@@ -192,7 +210,13 @@ class StoryService {
         for (final story in entry.value)
           if (story.expired(at)) story,
     ];
-    if (gone.isEmpty) return 0;
+    if (gone.isEmpty) {
+      final before = _deleted.length;
+      _deleted.removeWhere((_, expiresAt) => expiresAt <= at.millisecondsSinceEpoch);
+      if (_deleted.length != before) _changed();
+      return 0;
+    }
+    _deleted.removeWhere((_, expiresAt) => expiresAt <= at.millisecondsSinceEpoch);
     final ids = {for (final story in gone) story.id};
     _mine.removeWhere((story) => ids.contains(story.id));
     for (final stories in _others.values) {
@@ -217,6 +241,12 @@ class StoryService {
     final at = now();
     final story = Story.fromJson(body['story'], now: at);
     if (story == null || story.expired(at)) return;
+    if (_deleted.containsKey(story.id)) {
+      if (copy && story.author == userId) {
+        await chat.post(userId, 'story_delete', {'id': story.id, 'expires_at': _deleted[story.id]}, copyToOwnDevices: true);
+      }
+      return;
+    }
     if (copy) {
       if (story.author != userId) return;
       final index = _mine.indexWhere((mine) => mine.id == story.id);
@@ -244,16 +274,18 @@ class StoryService {
 
   Future<void> _receiveDelete(String sender, Map<String, dynamic> body, {required bool copy}) async {
     final id = body['id'];
-    if (!Story.isId(id)) return;
+    final expiresAt = body['expires_at'];
+    final at = now().millisecondsSinceEpoch;
+    if (!Story.isId(id) || expiresAt is! int || expiresAt <= at || expiresAt > at + Story.lifetime.inMilliseconds) return;
+    if (copy ? sender != userId : !isFriend(sender)) return;
     final list = copy ? _mine : _others[sender];
-    if (list == null) return;
-    final index = list.indexWhere((story) => story.id == id);
-    if (index < 0) return;
-    final story = list.removeAt(index);
-    _seen.remove(id);
-    _liked.remove(id);
+    final index = list?.indexWhere((story) => story.id == id) ?? -1;
+    final story = index < 0 ? null : list!.removeAt(index);
+    final known = _deleted.containsKey(id);
+    _forget(id as String, story?.expiresAt ?? expiresAt);
+    if (story == null && known) return;
     _changed();
-    if (story.attachment case final attachment?) await onRelease?.call(attachment);
+    if (story?.attachment case final attachment?) await onRelease?.call(attachment);
   }
 
   void _record(String viewer, String id, StoryView Function(StoryView? current) change) {
