@@ -228,12 +228,20 @@ class UpdateFiles {
   static Future<int> restorePrevious(Directory current) async {
     final previous = Directory('${current.path}.previous');
     if (!await previous.exists()) return 0;
+    return _merge(previous, current);
+  }
+
+  static Future<int> _merge(Directory from, Directory into) async {
     var restored = 0;
-    for (final entity in await previous.list().toList()) {
-      final target = p.join(current.path, p.basename(entity.path));
-      if (await _exists(target)) continue;
-      await _move(entity.path, target);
-      restored++;
+    for (final entity in await from.list().toList()) {
+      final target = p.join(into.path, p.basename(entity.path));
+      final kind = await FileSystemEntity.type(target, followLinks: false);
+      if (kind == FileSystemEntityType.notFound) {
+        await _move(entity.path, target);
+        restored++;
+      } else if (kind == FileSystemEntityType.directory && entity is Directory) {
+        restored += await _merge(entity, Directory(target));
+      }
     }
     return restored;
   }

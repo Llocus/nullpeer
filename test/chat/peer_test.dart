@@ -313,6 +313,33 @@ void main() {
     expect(bobChat.unread['alice'], 1);
   });
 
+  test('a device that shows up while a message is still pending gets it too', () async {
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+      linkOpen: owner.transport.linkOpen,
+      wake: owner.transport.wake,
+      retryEvery: const Duration(milliseconds: 50),
+    );
+    final aliceChat = chat(peer(alice));
+    await aliceChat.start();
+    await aliceChat.send('bob', 'while the phone is off');
+    await settle();
+    final laptopUser = await bob.addDevice('lin_bob_laptop');
+    directory.keys['bob'] = await bob.keysJson();
+    final laptop = peer(laptopUser);
+    final laptopChat = chat(laptop);
+    await laptopChat.start();
+    laptop.transport.reach('alice');
+    for (var round = 0; round < 40 && laptopChat.conversations['alice'] == null; round++) {
+      await settle();
+    }
+    expect(laptopChat.conversations['alice']!.single.text, 'while the phone is off');
+  });
+
   test('a new device receives the existing history from the other devices of the same account', () async {
     ChatService chat(Peer owner) => ChatService(
       userId: owner.user.id,

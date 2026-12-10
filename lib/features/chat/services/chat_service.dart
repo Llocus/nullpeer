@@ -78,6 +78,7 @@ class ChatService {
   final Set<String> _identityWarnings = {};
   final Map<String, PendingOperation> _operations = {};
   final Map<String, Set<String>> _awaiting = {};
+  final Map<String, Set<String>> _reached = {};
   final Map<String, String> _nicknames = {};
   final Map<String, int> _ephemeralTimers = {};
   final Map<String, Mute> _mutes = {};
@@ -387,7 +388,10 @@ class ChatService {
     }
     if (trackingId != null && targets.isNotEmpty) {
       final current = {for (final (user, device, _) in targets) _deviceKey(user, device.deviceId)};
-      _awaiting.putIfAbsent(trackingId, () => current).retainAll(current);
+      final reached = _reached[trackingId] ?? const <String>{};
+      _awaiting.putIfAbsent(trackingId, () => {...current})
+        ..retainAll(current)
+        ..addAll(current.difference(reached));
       _schedulePersist();
     }
     final awaiting = trackingId == null ? null : _awaiting[trackingId];
@@ -413,7 +417,9 @@ class ChatService {
 
   void _acknowledge(String trackingId, RealtimeEvent event) {
     final awaiting = _awaiting[trackingId];
-    if (awaiting == null || !awaiting.remove(_deviceKey(event.senderId, event.senderDeviceId))) return;
+    final device = _deviceKey(event.senderId, event.senderDeviceId);
+    if (awaiting == null || !awaiting.remove(device)) return;
+    _reached.putIfAbsent(trackingId, () => {}).add(device);
     _settle(trackingId);
     _schedulePersist();
   }
@@ -421,6 +427,7 @@ class ChatService {
   void _settle(String trackingId) {
     if (_awaiting[trackingId]?.isNotEmpty ?? false) return;
     _awaiting.remove(trackingId);
+    _reached.remove(trackingId);
     _operations.remove(trackingId);
   }
 

@@ -2,6 +2,7 @@
 
 #include <flutter/standard_method_codec.h>
 
+#include <cwchar>
 #include <optional>
 #include <string>
 
@@ -62,6 +63,10 @@ bool FlutterWindow::OnCreate() {
   tray_ok_ = AddTrayIcon();
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+    if (tray_ok_ && std::wcsstr(GetCommandLineW(), L"--hidden") != nullptr) {
+      NotifyVisibility(false);
+      return;
+    }
     this->Show();
   });
 

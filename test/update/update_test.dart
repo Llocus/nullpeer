@@ -515,7 +515,14 @@ void main() {
       File(p.join(previous.path, 'device-secrets.json')).writeAsStringSync('keys');
       Directory(p.join(previous.path, 'blobs', 'user')).createSync(recursive: true);
       File(p.join(previous.path, 'blobs', 'user', 'photo')).writeAsStringSync('jpeg');
-      expect(await UpdateFiles.restorePrevious(current), 2);
+      Directory(p.join(previous.path, 'history')).createSync();
+      File(p.join(previous.path, 'history', 'old-chat.bin')).writeAsStringSync('old chat');
+      File(p.join(previous.path, 'history', 'busy-chat.bin')).writeAsStringSync('stale');
+      Directory(p.join(current.path, 'history')).createSync();
+      File(p.join(current.path, 'history', 'busy-chat.bin')).writeAsStringSync('latest');
+      expect(await UpdateFiles.restorePrevious(current), 3);
+      expect(File(p.join(current.path, 'history', 'old-chat.bin')).readAsStringSync(), 'old chat');
+      expect(File(p.join(current.path, 'history', 'busy-chat.bin')).readAsStringSync(), 'latest');
       expect(File(p.join(current.path, 'nullpeer')).readAsStringSync(), 'new');
       expect(File(p.join(current.path, 'shared_preferences.json')).readAsStringSync(), 'fresh');
       expect(File(p.join(current.path, 'device-secrets.json')).readAsStringSync(), 'keys');
