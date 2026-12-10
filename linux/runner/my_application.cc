@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -321,6 +322,33 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
+static void primary_vanished_cb(GDBusConnection* connection, const gchar* name,
+                                gpointer data) {
+  gboolean* gone = static_cast<gboolean*>(data);
+  *gone = TRUE;
+}
+
+static gboolean wait_timeout_cb(gpointer data) {
+  gboolean* timed_out = static_cast<gboolean*>(data);
+  *timed_out = TRUE;
+  return G_SOURCE_REMOVE;
+}
+
+static gboolean primary_exits_soon(GApplication* application) {
+  GDBusConnection* bus = g_application_get_dbus_connection(application);
+  if (bus == nullptr) return FALSE;
+  gboolean gone = FALSE;
+  gboolean timed_out = FALSE;
+  guint watch = g_bus_watch_name_on_connection(
+      bus, APPLICATION_ID, G_BUS_NAME_WATCHER_FLAGS_NONE, nullptr,
+      primary_vanished_cb, &gone, nullptr);
+  guint timer = g_timeout_add(5000, wait_timeout_cb, &timed_out);
+  while (!gone && !timed_out) g_main_context_iteration(nullptr, TRUE);
+  g_bus_unwatch_name(watch);
+  if (!timed_out) g_source_remove(timer);
+  return gone;
+}
+
 static gboolean my_application_local_command_line(GApplication* application,
                                                   gchar*** arguments,
                                                   int* exit_status) {
@@ -345,6 +373,15 @@ static gboolean my_application_local_command_line(GApplication* application,
   if (!g_application_register(application, nullptr, &error)) {
     g_warning("Failed to register: %s", error->message);
     *exit_status = 1;
+    return TRUE;
+  }
+
+  if (g_application_get_is_remote(application)) {
+    g_application_activate(application);
+    if (primary_exits_soon(application)) {
+      execv("/proc/self/exe", *arguments);
+    }
+    *exit_status = 0;
     return TRUE;
   }
 

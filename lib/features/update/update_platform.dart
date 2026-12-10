@@ -18,7 +18,7 @@ abstract interface class UpdatePlatform {
 
   Future<void> finishInstall();
 
-  Future<void> restart();
+  Future<void> restart({bool hidden = false});
 
   Future<void> markHealthy();
 
@@ -26,3 +26,5 @@ abstract interface class UpdatePlatform {
 }
 
 UpdatePlatform createUpdatePlatform() => implementation.createPlatform();
+
+Future<void> recoverInstalledData() => implementation.recoverInstalledData();

@@ -200,14 +200,54 @@ class UpdateFiles {
   }
 
   static Future<void> swapBundle(Directory current, Directory staged) async {
+    await restorePrevious(current);
     final previous = Directory('${current.path}.previous');
     if (await previous.exists()) await previous.delete(recursive: true);
-    await current.rename(previous.path);
+    await previous.create(recursive: true);
+    final names = [for (final entity in await staged.list().toList()) p.basename(entity.path)];
+    final swapped = <String>[];
     try {
-      await staged.rename(current.path);
+      for (final name in names) {
+        final installed = p.join(current.path, name);
+        if (await _exists(installed)) await _move(installed, p.join(previous.path, name));
+        swapped.add(name);
+        await _move(p.join(staged.path, name), installed);
+      }
     } on FileSystemException {
-      await previous.rename(current.path);
+      for (final name in swapped.reversed) {
+        final installed = p.join(current.path, name);
+        if (await _exists(installed) && !await _exists(p.join(staged.path, name))) await _move(installed, p.join(staged.path, name));
+        final old = p.join(previous.path, name);
+        if (await _exists(old)) await _move(old, installed);
+      }
       rethrow;
+    }
+    await staged.delete(recursive: true);
+  }
+
+  static Future<int> restorePrevious(Directory current) async {
+    final previous = Directory('${current.path}.previous');
+    if (!await previous.exists()) return 0;
+    var restored = 0;
+    for (final entity in await previous.list().toList()) {
+      final target = p.join(current.path, p.basename(entity.path));
+      if (await _exists(target)) continue;
+      await _move(entity.path, target);
+      restored++;
+    }
+    return restored;
+  }
+
+  static Future<bool> _exists(String path) async => await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.notFound;
+
+  static Future<void> _move(String from, String to) async {
+    switch (await FileSystemEntity.type(from, followLinks: false)) {
+      case FileSystemEntityType.directory:
+        await Directory(from).rename(to);
+      case FileSystemEntityType.link:
+        await Link(from).rename(to);
+      default:
+        await File(from).rename(to);
     }
   }
 }

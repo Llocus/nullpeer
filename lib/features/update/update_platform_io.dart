@@ -150,12 +150,22 @@ class IoUpdatePlatform implements UpdatePlatform {
   }
 
   @override
-  Future<void> restart() async {
+  Future<void> restart({bool hidden = false}) async {
     if (Platform.isAndroid) {
       await _channel.invokeMethod<void>('restart');
       return;
     }
-    await Process.start(Platform.resolvedExecutable, Platform.executableArguments, mode: ProcessStartMode.detached);
+    final arguments = [if (hidden) '--hidden'];
+    if (Platform.isWindows) {
+      await Process.start(Platform.resolvedExecutable, arguments, mode: ProcessStartMode.detached);
+    } else {
+      await Process.start('/bin/sh', [
+        '-c',
+        'while kill -0 $pid 2>/dev/null; do sleep 0.2; done; exec "\$0" "\$@"',
+        Platform.resolvedExecutable,
+        ...arguments,
+      ], mode: ProcessStartMode.detached);
+    }
     exit(0);
   }
 
@@ -180,9 +190,20 @@ class IoUpdatePlatform implements UpdatePlatform {
     }
     if (!Platform.isLinux) return;
     await UpdateFiles.clearBootAttempts(await _patchDirectory());
-    final previous = Directory('${p.dirname(Platform.resolvedExecutable)}.previous');
+    final bundle = Directory(p.dirname(Platform.resolvedExecutable));
+    await UpdateFiles.restorePrevious(bundle);
+    final previous = Directory('${bundle.path}.previous');
     if (await previous.exists()) await previous.delete(recursive: true);
   }
 }
 
 UpdatePlatform createPlatform() => IoUpdatePlatform();
+
+Future<void> recoverInstalledData() async {
+  if (!Platform.isLinux) return;
+  try {
+    await UpdateFiles.restorePrevious(Directory(p.dirname(Platform.resolvedExecutable)));
+  } on FileSystemException {
+    return;
+  }
+}

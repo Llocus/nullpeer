@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/translations.dart';
+import '../../core/platform/desktop_window.dart';
 import '../../core/theme.dart';
 import '../auth/providers/auth_providers.dart';
+import '../calls/providers/call_providers.dart';
+import '../calls/providers/group_call_providers.dart';
+import '../servers/providers/servers_providers.dart';
 import 'update_controller.dart';
 import 'update_models.dart';
 import 'update_platform.dart';
@@ -25,12 +31,25 @@ class _UpdatePromptState extends ConsumerState<UpdatePrompt> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _remind);
+    DesktopWindow.visible.addListener(_finishWhileAway);
   }
 
   @override
   void dispose() {
+    DesktopWindow.visible.removeListener(_finishWhileAway);
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  bool get _inCall =>
+      ref.read(callControllerProvider) != null ||
+      (ref.read(groupCallControllerProvider)?.joined ?? false) ||
+      (ref.read(serversHubProvider)?.voice.active ?? false);
+
+  void _finishWhileAway() {
+    if (DesktopWindow.visible.value || _inCall) return;
+    if (ref.read(updateControllerProvider).phase != UpdatePhase.installed) return;
+    unawaited(ref.read(updateControllerProvider.notifier).restart(hidden: true));
   }
 
   void _remind() {
@@ -47,6 +66,7 @@ class _UpdatePromptState extends ConsumerState<UpdatePrompt> {
     if (_announced == key) return;
     final manual = next.phase == UpdatePhase.available && !ref.read(updatePlatformProvider).canDownload;
     final mandatoryRestart = next.phase == UpdatePhase.installed && offer.mandatory;
+    if (next.phase == UpdatePhase.installed) _finishWhileAway();
     if (next.phase == UpdatePhase.ready && next.mode == InstallMode.whenIdle) {
       _announced = key;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -80,8 +100,10 @@ class _UpdatePromptState extends ConsumerState<UpdatePrompt> {
       _announced = key;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          key: const ValueKey('update_ready_snack'),
           duration: const Duration(days: 1),
           behavior: SnackBarBehavior.floating,
+          showCloseIcon: true,
           content: Text(
             tx(
               en: 'Update ${offer.release.label} is ready.',

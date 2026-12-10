@@ -27,7 +27,7 @@ class WebUpdatePlatform implements UpdatePlatform {
   Future<void> finishInstall() async {}
 
   @override
-  Future<void> restart() async => web.window.location.reload();
+  Future<void> restart({bool hidden = false}) async => web.window.location.reload();
 
   @override
   Future<void> markHealthy() async {}
@@ -37,3 +37,5 @@ class WebUpdatePlatform implements UpdatePlatform {
 }
 
 UpdatePlatform createPlatform() => WebUpdatePlatform();
+
+Future<void> recoverInstalledData() async {}

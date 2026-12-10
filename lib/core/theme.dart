@@ -529,6 +529,8 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: palette.surfaceElevated,
         contentTextStyle: TextStyle(color: palette.textPrimary),
+        actionTextColor: primary,
+        closeIconColor: palette.textSecondary,
       ),
     );
   }

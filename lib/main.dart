@@ -24,11 +24,13 @@ import 'features/media/services/desktop_video_player.dart';
 import 'features/lock/lock_screen.dart';
 import 'features/security/widgets/initial_permissions_gate.dart';
 import 'features/settings/providers/appearance_provider.dart';
+import 'features/update/update_platform.dart';
 import 'features/update/update_prompt.dart';
 import 'widgets/app_logo.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) await recoverInstalledData();
   if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.windows)) DesktopVideoPlayer.register();
   raiseFileDescriptorLimit();
   DesktopWindow.init();

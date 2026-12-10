@@ -138,7 +138,7 @@ class Collecting implements UpdatePlatform {
   Future<bool> isRejected(Release release) async => false;
 
   @override
-  Future<void> restart() async {}
+  Future<void> restart({bool hidden = false}) async {}
 }
 
 Future<T> eventually<T>(T? Function() probe, [String label = 'condition']) async {

@@ -64,7 +64,7 @@ class RecordingPlatform implements UpdatePlatform {
   Future<bool> isRejected(Release release) async => false;
 
   @override
-  Future<void> restart() async {}
+  Future<void> restart({bool hidden = false}) async {}
 }
 
 Future<(String, Map<String, dynamic>)> signedRelease(SimpleKeyPair pair, List<int> artifact, {String kind = 'patch', int patch = 1}) async {
@@ -485,6 +485,54 @@ void main() {
       await UpdateFiles.swapBundle(current, staged);
       expect(File(p.join(temp.path, 'app', 'version')).readAsStringSync(), 'new');
       expect(File(p.join(temp.path, 'app.previous', 'version')).readAsStringSync(), 'old');
+    });
+
+    test('a Linux update keeps the user data that lives next to the app', () async {
+      final current = Directory(p.join(temp.path, 'app'))..createSync();
+      File(p.join(current.path, 'nullpeer')).writeAsStringSync('old');
+      Directory(p.join(current.path, 'lib')).createSync();
+      File(p.join(current.path, 'device-secrets.json')).writeAsStringSync('keys');
+      Directory(p.join(current.path, 'history')).createSync();
+      File(p.join(current.path, 'history', 'chat.bin')).writeAsStringSync('messages');
+      final staged = Directory(p.join(temp.path, 'app.update'))..createSync();
+      File(p.join(staged.path, 'nullpeer')).writeAsStringSync('new');
+      Directory(p.join(staged.path, 'lib')).createSync();
+      await UpdateFiles.swapBundle(current, staged);
+      expect(File(p.join(current.path, 'nullpeer')).readAsStringSync(), 'new');
+      expect(File(p.join(current.path, 'device-secrets.json')).readAsStringSync(), 'keys');
+      expect(File(p.join(current.path, 'history', 'chat.bin')).readAsStringSync(), 'messages');
+      expect(staged.existsSync(), isFalse);
+      expect(Directory(p.join(temp.path, 'app.previous')).listSync().map((entity) => p.basename(entity.path)).toSet(), {'nullpeer', 'lib'});
+    });
+
+    test('brings back the data an older version moved aside with the whole folder', () async {
+      final current = Directory(p.join(temp.path, 'app'))..createSync();
+      File(p.join(current.path, 'nullpeer')).writeAsStringSync('new');
+      File(p.join(current.path, 'shared_preferences.json')).writeAsStringSync('fresh');
+      final previous = Directory(p.join(temp.path, 'app.previous'))..createSync();
+      File(p.join(previous.path, 'nullpeer')).writeAsStringSync('old');
+      File(p.join(previous.path, 'shared_preferences.json')).writeAsStringSync('stale');
+      File(p.join(previous.path, 'device-secrets.json')).writeAsStringSync('keys');
+      Directory(p.join(previous.path, 'blobs', 'user')).createSync(recursive: true);
+      File(p.join(previous.path, 'blobs', 'user', 'photo')).writeAsStringSync('jpeg');
+      expect(await UpdateFiles.restorePrevious(current), 2);
+      expect(File(p.join(current.path, 'nullpeer')).readAsStringSync(), 'new');
+      expect(File(p.join(current.path, 'shared_preferences.json')).readAsStringSync(), 'fresh');
+      expect(File(p.join(current.path, 'device-secrets.json')).readAsStringSync(), 'keys');
+      expect(File(p.join(current.path, 'blobs', 'user', 'photo')).readAsStringSync(), 'jpeg');
+      expect(await UpdateFiles.restorePrevious(current), 0);
+    });
+
+    test('a later update does not throw away data still waiting to come back', () async {
+      final current = Directory(p.join(temp.path, 'app'))..createSync();
+      File(p.join(current.path, 'nullpeer')).writeAsStringSync('v2');
+      final previous = Directory(p.join(temp.path, 'app.previous'))..createSync();
+      File(p.join(previous.path, 'device-secrets.json')).writeAsStringSync('keys');
+      final staged = Directory(p.join(temp.path, 'app.update'))..createSync();
+      File(p.join(staged.path, 'nullpeer')).writeAsStringSync('v3');
+      await UpdateFiles.swapBundle(current, staged);
+      expect(File(p.join(current.path, 'nullpeer')).readAsStringSync(), 'v3');
+      expect(File(p.join(current.path, 'device-secrets.json')).readAsStringSync(), 'keys');
     });
   });
 

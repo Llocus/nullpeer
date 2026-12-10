@@ -193,7 +193,7 @@ class UpdateController extends Notifier<UpdateState> {
     }
   }
 
-  Future<void> restart() => ref.read(updatePlatformProvider).restart();
+  Future<void> restart({bool hidden = false}) => ref.read(updatePlatformProvider).restart(hidden: hidden);
 }
 
 final updateControllerProvider = NotifierProvider<UpdateController, UpdateState>(UpdateController.new);
