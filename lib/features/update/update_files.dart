@@ -33,6 +33,8 @@ class PatchManifest {
 }
 
 class UpdateFiles {
+  static int splitBuild(int build) => build >= 1000 ? build % 1000 : build;
+
   const UpdateFiles._();
 
   static const activeManifest = 'active';

@@ -49,7 +49,8 @@ class IoUpdatePlatform implements UpdatePlatform {
   @override
   Future<InstalledVersion> installed() async {
     final info = await PackageInfo.fromPlatform();
-    final build = int.tryParse(info.buildNumber) ?? 0;
+    final native = int.tryParse(info.buildNumber) ?? 0;
+    final build = Platform.isAndroid ? UpdateFiles.splitBuild(native) : native;
     final patch = _supportsPatches ? await UpdateFiles.activePatch(await _patchDirectory(), '${info.version}+$build') : 0;
     return InstalledVersion(platform: _platform, version: info.version, build: build, patch: patch, arch: await _arch());
   }
@@ -177,10 +178,11 @@ class IoUpdatePlatform implements UpdatePlatform {
     if (Platform.isAndroid) {
       await _channel.invokeMethod<void>('markHealthy');
       final info = await PackageInfo.fromPlatform();
+      final current = '-${info.version}+${UpdateFiles.splitBuild(int.tryParse(info.buildNumber) ?? 0)}-';
       final folder = Directory(p.join((await getApplicationSupportDirectory()).path, 'updates'));
       if (!await folder.exists()) return;
       await for (final entity in folder.list()) {
-        if (entity is File && p.basename(entity.path).contains('-${info.version}+${info.buildNumber}')) await entity.delete();
+        if (entity is File && p.basename(entity.path).contains(current)) await entity.delete();
       }
       return;
     }

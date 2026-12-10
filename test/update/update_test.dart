@@ -581,4 +581,11 @@ void main() {
       await expectLater(UpdateFiles.extractBundle(await zip({'../evil.exe': 'x'}), Directory('${root.path}/staged')), throwsA(isA<UpdateException>()));
     });
   });
+
+  test('a split apk build code maps back to the release build', () {
+    expect(UpdateFiles.splitBuild(2004), 4);
+    expect(UpdateFiles.splitBuild(1008), 8);
+    expect(UpdateFiles.splitBuild(4008), 8);
+    expect(UpdateFiles.splitBuild(8), 8);
+  });
 }
