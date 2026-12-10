@@ -155,6 +155,12 @@ jobs:
           for library in build/linux/x64/release/bundle/lib/*.so; do
             if readelf -d "$library" | grep -q RUNPATH; then patchelf --set-rpath '$ORIGIN' "$library"; fi
           done
+      - name: load whichever libmpv the system has
+        run: |
+          plugin=build/linux/x64/release/bundle/lib/libmedia_kit_video_plugin.so
+          for needed in $(readelf -d "$plugin" | grep -o 'libmpv\.so[.0-9]*'); do patchelf --remove-needed "$needed" "$plugin"; done
+          if readelf -d "$plugin" | grep -q libmpv; then echo "libmpv is still a hard dependency"; exit 1; fi
+          if readelf -d "$plugin" build/linux/x64/release/bundle/nullpeer | grep -qE 'BIND_NOW|FLAGS.*NOW'; then echo "eager binding would break the lazy libmpv lookup"; exit 1; fi
       - name: package
         run: |
           mkdir -p dist
