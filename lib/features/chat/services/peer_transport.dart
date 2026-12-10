@@ -75,6 +75,7 @@ class PeerTransport implements RealtimeTransport {
   static const pingType = 'link_ping';
   static const pongType = 'link_pong';
   static const helloGrace = Duration(seconds: 5);
+  static const minDrain = 16 << 10;
   static const replyTypes = {'message', 'message_copy'};
   static const contentTypes = {
     'message',
@@ -218,7 +219,7 @@ class PeerTransport implements RealtimeTransport {
       if (since == null || !link.isOpen) continue;
       waiting = true;
       final buffered = link.channel!.bufferedAmount;
-      final draining = buffered > 0 && buffered < link.lastBuffered;
+      final draining = buffered > 0 && link.lastBuffered - buffered >= minDrain;
       link.lastBuffered = buffered;
       if (draining) {
         link.awaitingSince = now;

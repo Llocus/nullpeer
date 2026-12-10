@@ -273,6 +273,27 @@ void main() {
     await b.transport.dispose();
   });
 
+  test('a link whose small queue only trickles out is replaced instead of waiting on it', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    a.transport.reach('bob');
+    await settle();
+    await settle();
+    expect(a.transport.openLinks, 1);
+    network.silenceAll();
+    a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'x': 1});
+    final first = network.channels.where((candidate) => candidate.isOpen).toList();
+    for (var step = 0; step < 12; step++) {
+      for (final open in first) {
+        open.buffered = 6712 - step * 300;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(first.every((candidate) => !candidate.isOpen), isTrue);
+    await a.transport.dispose();
+    await b.transport.dispose();
+  });
+
   test('every device of the recipient and of the sender gets the message, even when it comes online later', () async {
     final bobLaptop = await bob.addDevice('lin_bob_laptop');
     final aliceLaptop = await alice.addDevice('lin_alice_laptop');
