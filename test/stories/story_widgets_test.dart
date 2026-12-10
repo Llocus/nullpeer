@@ -15,6 +15,7 @@ import 'package:nullpeer/features/stories/providers/story_providers.dart';
 import 'package:nullpeer/features/stories/services/story_service.dart';
 import 'package:nullpeer/features/stories/widgets/story_bar.dart';
 import 'package:nullpeer/features/stories/widgets/story_composer.dart';
+import 'package:nullpeer/features/stories/widgets/story_ring.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -147,6 +148,52 @@ void main() {
     expect(find.text('second'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('story_close')));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a friend with a story gets a ring on their photo that opens it, and the ring fades once seen', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final stories = FakeStories(
+      StoryState(
+        others: {
+          'bob': [text('1', 'bob', 'hello from bob')],
+        },
+      ),
+    );
+    var chatOpened = false;
+    await tester.pumpWidget(
+      wrap(
+        Column(
+          children: [
+            ListTile(
+              onTap: () => chatOpened = true,
+              leading: const StoryRing(userId: 'bob', child: CircleAvatar()),
+              title: const Text('Bob'),
+            ),
+            const StoryRing(
+              userId: 'carol',
+              child: CircleAvatar(key: ValueKey('carol')),
+            ),
+          ],
+        ),
+        stories,
+      ),
+    );
+    expect(find.byKey(const ValueKey('story_ring_unseen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('story_ring_carol')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('story_ring_bob')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('hello from bob'), findsOneWidget);
+    expect(chatOpened, isFalse);
+
+    Navigator.of(tester.element(find.text('hello from bob'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('story_ring_seen')), findsOneWidget);
+    await tester.tap(find.text('Bob'));
+    expect(chatOpened, isTrue);
   });
 
   testWidgets('the composer publishes a styled text story', (tester) async {

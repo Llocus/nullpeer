@@ -30,7 +30,7 @@ class StoryViewer extends ConsumerStatefulWidget {
   final List<String> authors;
   final String start;
 
-  static const imageDuration = Duration(seconds: 5);
+  static Duration imageDuration(String caption) => Duration(milliseconds: (8000 + caption.trim().length * 60).clamp(8000, 15000));
 
   static Duration textDuration(String text) => Duration(milliseconds: (4000 + text.length * 50).clamp(5000, 12000));
 
@@ -108,7 +108,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
       setState(() {});
       return;
     }
-    _timer.duration = story.kind == StoryKind.text ? StoryViewer.textDuration(story.text) : StoryViewer.imageDuration;
+    _timer.duration = story.kind == StoryKind.text ? StoryViewer.textDuration(story.text) : StoryViewer.imageDuration(story.text);
     _timer.forward(from: 0);
     if (_paused) _timer.stop();
     setState(() {});
