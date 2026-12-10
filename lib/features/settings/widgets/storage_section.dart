@@ -49,7 +49,7 @@ class _MediaFolderSettingState extends ConsumerState<MediaFolderSetting> {
       children: [
         Text(
           tx(en: 'Folder for saved media', pt: 'Pasta das mídias salvas', es: 'Carpeta de archivos guardados'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         FutureBuilder<String>(
@@ -57,7 +57,7 @@ class _MediaFolderSettingState extends ConsumerState<MediaFolderSetting> {
           builder: (context, snapshot) => SelectableText(
             snapshot.data ?? '…',
             key: const ValueKey('media_folder_path'),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ),
         const SizedBox(height: 8),
@@ -160,7 +160,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
             ),
             FilledButton(
               key: const ValueKey('storage_messages_confirm'),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(tx(en: 'Delete', pt: 'Apagar', es: 'Borrar')),
             ),
@@ -180,10 +180,10 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
         children: [
           Text(
             title,
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          Text(subtitle, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -196,16 +196,16 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
         ],
       );
 
-  Widget _stat(String label, String value, {Color color = Colors.white}) => Expanded(
+  Widget _stat(String label, String value, {Color? color}) => Expanded(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           value,
-          style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(color: color ?? AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+        Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
       ],
     ),
   );
@@ -221,7 +221,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
       children: [
         Text(
           tx(en: 'Auto-download media', pt: 'Baixar mídias automaticamente', es: 'Descargar archivos automáticamente'),
-          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         Text(
@@ -230,7 +230,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
             pt: 'Novas fotos, áudios e vídeos são baixados para este aparelho assim que chegam.',
             es: 'Las nuevas fotos, audios y videos se descargan a este dispositivo al llegar.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -307,7 +307,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
             },
             title: Text(
               tx(en: 'Also on mobile data', pt: 'Também nos dados móveis', es: 'También con datos móviles'),
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
             ),
             subtitle: Text(
               tx(
@@ -315,7 +315,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
                 pt: 'Desligado: os downloads esperam o Wi-Fi, e você ainda pode abrir qualquer arquivo tocando nele.',
                 es: 'Apagado: las descargas esperan el Wi-Fi, y aún puedes abrir cualquier archivo tocándolo.',
               ),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
           ),
         const SizedBox(height: 8),
@@ -325,7 +325,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
           children: [
             Text(
               tx(en: 'Simultaneous downloads:', pt: 'Downloads simultâneos:', es: 'Descargas simultáneas:'),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
             for (final count in [1, 2, 3, 4])
               ChoiceChip(
@@ -373,7 +373,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
     final userId = ref.watch(authControllerProvider.select((auth) => auth.session?.userId)) ?? '';
     final preferences = ref.watch(appPreferencesProvider);
     final usage = ref.watch(storageUsageProvider).value;
-    const divider = Divider(color: AppColors.border, height: 24);
+    final divider = Divider(color: AppColors.border, height: 24);
     Future<void> save(Future<void> Function() change) async {
       await change();
       if (mounted) setState(() {});
@@ -404,7 +404,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
             pt: 'Cada arquivo é guardado uma vez só, mesmo que vários amigos o enviem, e comprimido quando vale a pena. Tudo fica cifrado neste aparelho.',
             es: 'Cada archivo se guarda una sola vez, aunque varios amigos lo envíen, y se comprime cuando vale la pena. Todo queda cifrado en este dispositivo.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         if (canOpenMediaFolder) ...[divider, const MediaFolderSetting()],
         divider,
@@ -467,7 +467,7 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
             key: const ValueKey('storage_clean'),
             onPressed: _cleaning ? null : _clean,
             icon: _cleaning
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan))
+                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan))
                 : const Icon(Icons.cleaning_services_outlined, size: 18),
             label: Text(tx(en: 'Free up space now', pt: 'Liberar espaço agora', es: 'Liberar espacio ahora')),
             style: OutlinedButton.styleFrom(

@@ -162,7 +162,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           FilledButton(
             key: const ValueKey('calls_clear_confirm'),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(tx(en: 'Clear', pt: 'Limpar', es: 'Borrar')),
           ),
@@ -289,7 +289,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Text(
               tx(en: 'MENU', pt: 'MENU', es: 'MENÚ'),
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 0.6),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 0.6),
             ),
           ),
           _menuItem(Icons.apps_rounded, tx(en: 'Apps', pt: 'Apps', es: 'Apps'), HomeSection.apps, () => setState(() => _menuOption = HomeSection.apps)),
@@ -323,7 +323,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             Icon(icon, color: selected ? AppColors.neonCyan : AppColors.textSecondary, size: 20),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(label, style: TextStyle(color: selected ? AppColors.neonCyan : Colors.white, fontSize: 14)),
+              child: Text(label, style: TextStyle(color: selected ? AppColors.neonCyan : AppColors.textPrimary, fontSize: 14)),
             ),
             if (badge > 0) Badge(label: Text('$badge'), backgroundColor: AppColors.neonRed),
           ],
@@ -373,9 +373,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
           if (_section == HomeSection.menu) ...[
-            const VerticalDivider(width: 1, color: AppColors.border),
+            VerticalDivider(width: 1, color: AppColors.border),
             _menuPanel(),
-            const VerticalDivider(width: 1, color: AppColors.border),
+            VerticalDivider(width: 1, color: AppColors.border),
           ],
           Expanded(child: _desktopContent()),
         ],
@@ -419,7 +419,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           text,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 20),
         ),
       ),
     ],
@@ -435,7 +435,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget get _backButton => IconButton(
     key: const ValueKey('mobile_back'),
     tooltip: tx(en: 'Back', pt: 'Voltar', es: 'Volver'),
-    icon: const Icon(Icons.arrow_back, color: Colors.white),
+    icon: Icon(Icons.arrow_back, color: AppColors.textPrimary),
     onPressed: _back,
   );
 
@@ -461,7 +461,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actions: [
           IconButton(
             key: const ValueKey('mobile_add_friend'),
-            icon: const Icon(Icons.person_add_alt_1, color: AppColors.neonCyan),
+            icon: Icon(Icons.person_add_alt_1, color: AppColors.neonCyan),
             tooltip: tx(en: 'Add friend', pt: 'Adicionar Amigo', es: 'Agregar amigo'),
             onPressed: () => showAddFriendDialog(context),
           ),
@@ -475,7 +475,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             IconButton(
               key: const ValueKey('calls_clear'),
               tooltip: tx(en: 'Clear call history', pt: 'Limpar histórico de chamadas', es: 'Borrar historial de llamadas'),
-              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.textMuted),
+              icon: Icon(Icons.delete_sweep_outlined, color: AppColors.textMuted),
               onPressed: _clearCalls,
             ),
           _profileButton,
@@ -513,7 +513,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             isLabelVisible: ref.watch(serverUnreadProvider).isNotEmpty,
             backgroundColor: AppColors.neonRed,
             smallSize: 9,
-            child: const Icon(Icons.dns_outlined, color: Colors.white),
+            child: Icon(Icons.dns_outlined, color: AppColors.textPrimary),
           ),
           onPressed: () => _scaffold.currentState?.openDrawer(),
         ),
@@ -522,12 +522,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             GestureDetector(key: const ValueKey('home_logo_assistant'), onLongPress: _openAssistant, child: const AppLogo(size: 26)),
             const SizedBox(width: 8),
-            const Flexible(
+            Flexible(
               child: Text(
                 'NullPeer',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20, letterSpacing: 0.5),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 20, letterSpacing: 0.5),
               ),
             ),
           ],
@@ -536,7 +536,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(
             key: const ValueKey('home_assistant_button'),
             tooltip: tx(en: 'Assistant', pt: 'Assistente', es: 'Asistente'),
-            icon: const Icon(Icons.auto_awesome, color: AppColors.neonCyan),
+            icon: Icon(Icons.auto_awesome, color: AppColors.neonCyan),
             onPressed: _openAssistant,
           ),
           _profileButton,
@@ -558,7 +558,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _ => 0,
     };
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(top: BorderSide(color: AppColors.border, width: 0.8)),
       ),
       child: BottomNavigationBar(
@@ -627,7 +627,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 heroTag: 'new_chat',
                 tooltip: tx(en: 'New chat', pt: 'Nova Conversa', es: 'Nuevo chat'),
                 backgroundColor: AppColors.cyanSecondary,
-                foregroundColor: Colors.white,
+                foregroundColor: AppColors.textPrimary,
                 elevation: 4,
                 onPressed: () => showStartChatSheet(context, onOpen: _openChat),
                 child: const Icon(Icons.chat),

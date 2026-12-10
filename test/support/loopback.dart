@@ -8,6 +8,13 @@ class LoopbackNetwork {
   final Map<String, LoopbackSession> _offers = {};
   var _next = 0;
   bool blocked = false;
+  final channels = <LoopbackChannel>[];
+
+  void silenceAll() {
+    for (final channel in channels) {
+      channel.silent = true;
+    }
+  }
 }
 
 class LoopbackConnector implements PeerConnector {
@@ -24,7 +31,9 @@ class LoopbackConnector implements PeerConnector {
 }
 
 class LoopbackSession implements PeerSession {
-  LoopbackSession(this._network);
+  LoopbackSession(this._network) {
+    _network.channels.add(_local);
+  }
 
   final LoopbackNetwork _network;
   final _channel = Completer<PeerChannel>();
@@ -69,6 +78,7 @@ class LoopbackSession implements PeerSession {
 
 class LoopbackChannel implements PeerChannel {
   LoopbackChannel? _peer;
+  bool silent = false;
   final _frames = StreamController<Object>.broadcast();
   final _closed = Completer<void>();
 
@@ -82,11 +92,14 @@ class LoopbackChannel implements PeerChannel {
   bool get isOpen => !_closed.isCompleted && _peer != null;
 
   @override
-  int get bufferedAmount => 0;
+  int buffered = 0;
+
+  @override
+  int get bufferedAmount => buffered;
 
   void _deliver(Object frame) {
     final peer = _peer;
-    if (peer == null || peer._frames.isClosed) return;
+    if (peer == null || peer._frames.isClosed || silent || peer.silent) return;
     scheduleMicrotask(() {
       if (!peer._frames.isClosed) peer._frames.add(frame);
     });

@@ -1,3 +1,5 @@
+import 'soundboard_panel.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -363,7 +365,7 @@ class _TopBar extends StatelessWidget {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    const Icon(Icons.lock_outline, size: 12, color: AppColors.neonCyan),
+                    Icon(Icons.lock_outline, size: 12, color: AppColors.neonCyan),
                     const SizedBox(width: 4),
                     CallClock(
                       startedAt: call.startedAt,
@@ -513,6 +515,8 @@ class CallControls extends ConsumerWidget {
                 onPressed: call.phase == CallPhase.active ? screen : null,
               ),
             ],
+            const SizedBox(width: 10),
+            SoundboardButton(size: size, deafened: call.deafened, enabled: call.phase == CallPhase.active),
             const SizedBox(width: 18),
             CallButton(
               key: const ValueKey('call_hang_up'),
@@ -592,7 +596,7 @@ class _Waiting extends StatelessWidget {
             children: [
               _Initial(name: name, radius: 48),
               const SizedBox(height: 20),
-              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.neonCyan)),
+              SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.neonCyan)),
               const SizedBox(height: 14),
               Text(
                 outgoing ? tx(en: 'Calling…', pt: 'Chamando…', es: 'Llamando…') : tx(en: 'Connecting…', pt: 'Conectando…', es: 'Conectando…'),

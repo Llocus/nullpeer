@@ -56,7 +56,7 @@ class _CallHistoryViewState extends ConsumerState<CallHistoryView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.call_outlined, size: 64, color: AppColors.textMuted),
+              Icon(Icons.call_outlined, size: 64, color: AppColors.textMuted),
               const SizedBox(height: 16),
               Text(
                 tx(en: 'No calls yet', pt: 'Nenhuma chamada ainda', es: 'Aún no hay llamadas'),
@@ -71,7 +71,7 @@ class _CallHistoryViewState extends ConsumerState<CallHistoryView> {
                   es: 'Las llamadas que hagas o recibas aparecerán aquí.',
                 ),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 14),
               ),
             ],
           ),
@@ -81,7 +81,7 @@ class _CallHistoryViewState extends ConsumerState<CallHistoryView> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(vertical: 6),
       itemCount: records.length,
-      separatorBuilder: (_, _) => const Divider(height: 1, indent: 76, color: AppColors.border),
+      separatorBuilder: (_, _) => Divider(height: 1, indent: 76, color: AppColors.border),
       itemBuilder: (context, index) {
         final record = records[index];
         final contact = ref.watch(contactProvider(record.peerId));
@@ -159,7 +159,7 @@ class _CallHistoryViewState extends ConsumerState<CallHistoryView> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(_when(record.date), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                          Text(_when(record.date), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                           const SizedBox(height: 6),
                           SizedBox(
                             width: 48,

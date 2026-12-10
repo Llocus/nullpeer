@@ -123,15 +123,15 @@ class _CastDialogState extends State<CastDialog> {
       backgroundColor: AppColors.dialogBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Colors.white12, width: 0.8),
+        side: BorderSide(color: AppColors.ink(0.12), width: 0.8),
       ),
       title: Row(
         children: [
-          const Icon(Icons.tv_rounded, color: AppColors.neonCyan, size: 22),
+          Icon(Icons.tv_rounded, color: AppColors.neonCyan, size: 22),
           const SizedBox(width: 10),
           Text(
             tx(en: 'Cast to TV', pt: 'Transmitir para a TV', es: 'Transmitir a la TV'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
           ),
         ],
       ),
@@ -143,7 +143,7 @@ class _CastDialogState extends State<CastDialog> {
             onPressed: _searching ? null : _search,
             child: Text(
               tx(en: 'Search again', pt: 'Procurar de novo', es: 'Buscar de nuevo'),
-              style: const TextStyle(color: AppColors.neonCyan),
+              style: TextStyle(color: AppColors.neonCyan),
             ),
           ),
         TextButton(
@@ -151,7 +151,7 @@ class _CastDialogState extends State<CastDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(
             session == null ? tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar') : tx(en: 'Stop and close', pt: 'Parar e fechar', es: 'Detener y cerrar'),
-            style: const TextStyle(color: Colors.white70),
+            style: TextStyle(color: AppColors.ink(0.7)),
           ),
         ),
       ],
@@ -170,7 +170,7 @@ class _CastDialogState extends State<CastDialog> {
             pt: 'A TV e este aparelho precisam estar no mesmo Wi-Fi. O arquivo fica disponível apenas durante a transmissão.',
             es: 'La TV y este dispositivo deben estar en el mismo Wi-Fi. El archivo solo está disponible durante la transmisión.',
           ),
-          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
         ),
         const SizedBox(height: 16),
         if (_searching || devices == null)
@@ -179,11 +179,11 @@ class _CastDialogState extends State<CastDialog> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
+                SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
                 const SizedBox(width: 12),
                 Text(
                   tx(en: 'Looking for TVs...', pt: 'Procurando TVs...', es: 'Buscando TVs...'),
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: AppColors.ink(0.7), fontSize: 13),
                 ),
               ],
             ),
@@ -198,7 +198,7 @@ class _CastDialogState extends State<CastDialog> {
                 pt: 'Nenhuma TV encontrada. Confira se a TV está ligada e no mesmo Wi-Fi.',
                 es: 'No se encontró ninguna TV. Verifica que la TV esté encendida y en el mismo Wi-Fi.',
               ),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
               textAlign: TextAlign.center,
             ),
           )
@@ -216,15 +216,15 @@ class _CastDialogState extends State<CastDialog> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(color: AppColors.neonCyan.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.tv_rounded, size: 20, color: AppColors.neonCyan),
+                    child: Icon(Icons.tv_rounded, size: 20, color: AppColors.neonCyan),
                   ),
                   title: Text(
                     d.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 14),
                   ),
-                  subtitle: Text(d.address.address, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  subtitle: Text(d.address.address, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                   onTap: () => _selectDevice(d),
                 );
               },
@@ -259,7 +259,7 @@ class _CastDialogState extends State<CastDialog> {
           children: [
             Text(
               session.device.name,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
@@ -267,19 +267,22 @@ class _CastDialogState extends State<CastDialog> {
               widget.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: isPlaying ? AppColors.neonCyan.withValues(alpha: 0.1) : Colors.white10, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(
+                color: isPlaying ? AppColors.neonCyan.withValues(alpha: 0.1) : AppColors.ink(0.1),
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Text(
                 stateLabel,
                 key: const ValueKey('tv_status'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: isPlaying ? AppColors.neonCyan : (state == CastState.error ? Colors.redAccent : Colors.white70),
+                  color: isPlaying ? AppColors.neonCyan : (state == CastState.error ? Colors.redAccent : AppColors.ink(0.7)),
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),

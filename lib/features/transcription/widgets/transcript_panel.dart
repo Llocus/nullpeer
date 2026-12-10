@@ -64,7 +64,7 @@ class _TranscriptPanelState extends ConsumerState<TranscriptPanel> {
     final local = ref.watch(transcriptsProvider.select((items) => items[widget.attachment.blobId]));
     ref.watch(transcriptionProvider);
     final text = widget.attachment.transcript.isNotEmpty ? widget.attachment.transcript : local ?? '';
-    final color = widget.mine ? Colors.white70 : AppColors.textMuted;
+    final color = widget.mine ? AppColors.ink(0.7) : AppColors.textMuted;
 
     if (text.isNotEmpty) {
       return Column(
@@ -82,13 +82,13 @@ class _TranscriptPanelState extends ConsumerState<TranscriptPanel> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.subtitles_outlined, size: 14, color: Colors.white54),
+                      Icon(Icons.subtitles_outlined, size: 14, color: AppColors.ink(0.54)),
                       const SizedBox(width: 5),
                       Text(
                         tx(en: 'Transcript', pt: 'Transcrição', es: 'Transcripción'),
-                        style: TextStyle(color: Colors.white54, fontSize: 11.5),
+                        style: TextStyle(color: AppColors.ink(0.54), fontSize: 11.5),
                       ),
-                      Icon(_open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white54),
+                      Icon(_open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 16, color: AppColors.ink(0.54)),
                     ],
                   ),
                 ),
@@ -102,7 +102,7 @@ class _TranscriptPanelState extends ConsumerState<TranscriptPanel> {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                   splashRadius: 14,
-                  icon: Icon(Icons.copy_rounded, size: 14, color: Colors.white54),
+                  icon: Icon(Icons.copy_rounded, size: 14, color: AppColors.ink(0.54)),
                   onPressed: _copy,
                 ),
               ],
@@ -112,7 +112,7 @@ class _TranscriptPanelState extends ConsumerState<TranscriptPanel> {
             SelectableText(
               text,
               key: ValueKey('transcricao_texto_${widget.attachment.blobId}'),
-              style: TextStyle(color: Colors.white, fontSize: 13, height: 1.3, fontStyle: FontStyle.italic),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 13, height: 1.3, fontStyle: FontStyle.italic),
             ),
           ],
         ],

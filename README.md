@@ -32,6 +32,23 @@
 > [!NOTE]
 > **NullPeer is a portfolio project.** I built it to learn and to show what I can do with Flutter, real-time networking and applied cryptography. It runs for real at [nullpeer.com](https://nullpeer.com), but it is offered as is, with no warranty and no commercial goals. It is not affiliated with, endorsed by or connected to WhatsApp, Meta, Discord or any other company; those names only describe the kind of app it is.
 
+## See it in action
+
+<p align="center">
+  <img src="docs/media/trailer.gif" alt="NullPeer trailer" width="720">
+</p>
+
+### Make it yours
+
+17 themes, any accent color you want, 9 fonts, more than 20 chat backgrounds, and different looks for voice notes, photos and the video player. Your choices follow you to your other devices.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/media/themes.png" alt="Themes and accent colors"><br><sub>Themes and accent colors</sub></td>
+    <td align="center" width="50%"><img src="docs/media/media-looks.png" alt="Looks for voice notes and photos"><br><sub>Looks for voice notes and photos</sub></td>
+  </tr>
+</table>
+
 ## Support the project
 
 NullPeer is free and has no ads, no tracking and no paid plans. If you like it, or found something in this code useful, you can [buy me a coffee](https://buymeacoffee.com/llocus). It helps keep the server running. ☕
@@ -40,8 +57,8 @@ NullPeer is free and has no ads, no tracking and no paid plans. If you like it, 
 
 NullPeer puts the everyday chat of WhatsApp and the communities of Discord into one app, built so that **your conversations live on your devices and nowhere else**.
 
-* **Chats** with friends and groups: photos, videos, files, voice notes, stickers, GIFs, replies, forwards, view-once media and disappearing messages.
-* **Voice and video calls**, one-on-one or in groups, with screen sharing.
+* **Chats** with friends and groups: photos, videos, files, voice notes with voice effects, stickers, GIFs, replies, forwards, view-once media and disappearing messages.
+* **Voice and video calls**, one-on-one or in groups, with screen sharing and a soundboard everyone in the call hears, including your own sounds.
 * **Servers** with text, voice and media channels, roles, permissions, invites and member profiles.
 * **Stories** that disappear after 24 hours, with their own privacy settings.
 * **Activities inside a chat**: chess, checkers, sudoku and a word game to play with friends.

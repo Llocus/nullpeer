@@ -32,6 +32,23 @@
 > [!NOTE]
 > **NullPeer es un proyecto de portafolio.** Lo creé para aprender y para mostrar lo que sé hacer con Flutter, redes en tiempo real y criptografía aplicada. Funciona de verdad en [nullpeer.com](https://nullpeer.com), pero se ofrece tal cual, sin garantía y sin fines comerciales. No está afiliado, respaldado ni relacionado con WhatsApp, Meta, Discord ni ninguna otra empresa; esos nombres solo describen el tipo de app que es.
 
+## Míralo en acción
+
+<p align="center">
+  <img src="docs/media/trailer.gif" alt="Tráiler de NullPeer" width="720">
+</p>
+
+### A tu manera
+
+17 temas, el color de acento que quieras, 9 fuentes, más de 20 fondos de chat y estilos distintos para notas de voz, fotos y el reproductor de video. Tus elecciones te siguen a tus otros dispositivos.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/media/themes.png" alt="Temas y colores de acento"><br><sub>Temas y colores de acento</sub></td>
+    <td align="center" width="50%"><img src="docs/media/media-looks.png" alt="Estilos para notas de voz y fotos"><br><sub>Estilos para notas de voz y fotos</sub></td>
+  </tr>
+</table>
+
 ## Apoya el proyecto
 
 NullPeer es gratis, sin anuncios, sin rastreo y sin planes de pago. Si te gusta, o si algo de este código te resultó útil, puedes [invitarme un café](https://buymeacoffee.com/llocus). Ayuda a mantener el servidor funcionando. ☕
@@ -40,8 +57,8 @@ NullPeer es gratis, sin anuncios, sin rastreo y sin planes de pago. Si te gusta,
 
 NullPeer reúne los chats del día a día de WhatsApp y las comunidades de Discord en una sola app, hecha para que **tus conversaciones vivan en tus dispositivos y en ningún otro lugar**.
 
-* **Chats** con amigos y grupos: fotos, videos, archivos, notas de voz, stickers, GIFs, respuestas, reenvíos, contenido de visualización única y mensajes temporales.
-* **Llamadas de voz y video**, individuales o en grupo, con pantalla compartida.
+* **Chats** con amigos y grupos: fotos, videos, archivos, notas de voz con efectos de voz, stickers, GIFs, respuestas, reenvíos, contenido de visualización única y mensajes temporales.
+* **Llamadas de voz y video**, individuales o en grupo, con pantalla compartida y un panel de sonidos que todos en la llamada escuchan, incluso con tus propios audios.
 * **Servidores** con canales de texto, voz y multimedia, roles, permisos, invitaciones y perfiles de miembros.
 * **Historias** que desaparecen a las 24 horas, con su propia privacidad.
 * **Actividades dentro del chat**: ajedrez, damas, sudoku y un juego de palabras para jugar con amigos.

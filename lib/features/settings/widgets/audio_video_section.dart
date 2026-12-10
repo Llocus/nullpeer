@@ -237,7 +237,7 @@ class _MicrophonePickerState extends ConsumerState<_MicrophonePicker> {
           initialValue: known ? selected : '',
           isExpanded: true,
           dropdownColor: AppColors.surfaceElevated,
-          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.mic_none, color: AppColors.neonCyan, size: 20)),
+          decoration: InputDecoration(isDense: true, prefixIcon: Icon(Icons.mic_none, color: AppColors.neonCyan, size: 20)),
           items: [
             DropdownMenuItem(value: '', child: Text(systemDefault)),
             for (final (index, device) in _devices.indexed)
@@ -383,7 +383,7 @@ class _MicrophoneTestTileState extends ConsumerState<_MicrophoneTestTile> {
             key: const ValueKey('settings_mic_test'),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.neonCyan,
-              side: const BorderSide(color: AppColors.neonCyan),
+              side: BorderSide(color: AppColors.neonCyan),
               padding: const EdgeInsets.symmetric(vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -452,7 +452,7 @@ class _SpeakerPickerState extends ConsumerState<_SpeakerPicker> {
           initialValue: known ? selected : '',
           isExpanded: true,
           dropdownColor: AppColors.surfaceElevated,
-          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.volume_up, color: AppColors.neonCyan, size: 20)),
+          decoration: InputDecoration(isDense: true, prefixIcon: Icon(Icons.volume_up, color: AppColors.neonCyan, size: 20)),
           items: [
             DropdownMenuItem(value: '', child: Text(systemDefault)),
             for (final (index, device) in _devices.indexed)
@@ -522,10 +522,10 @@ class _SoundTestTileState extends ConsumerState<_SoundTestTile> {
           _playing
               ? tx(en: 'Playing sound…', pt: 'Tocando som…', es: 'Reproduciendo sonido…')
               : tx(en: 'Test sound output', pt: 'Testar saída de som', es: 'Probar salida de sonido'),
-          style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold, fontSize: 13),
+          style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold, fontSize: 13),
         ),
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.neonCyan),
+          side: BorderSide(color: AppColors.neonCyan),
           padding: const EdgeInsets.symmetric(vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
@@ -563,7 +563,7 @@ class _DefaultMediaVolumeTile extends ConsumerWidget {
               Text(
                 '$pct%',
                 key: const ValueKey('volume_padrao_valor'),
-                style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -574,7 +574,7 @@ class _DefaultMediaVolumeTile extends ConsumerWidget {
               pt: 'Vale para áudios de mensagem, vídeos e stories quando você abre. Em cada um ainda dá para ajustar na hora. O toque de chamada segue o volume do aparelho.',
               es: 'Vale para audios de mensajes, vídeos e historias al abrirlos. En cada uno aún puedes ajustar. El tono de llamada sigue el volumen del dispositivo.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
           Slider(
             key: const ValueKey('volume_padrao_slider'),
@@ -626,7 +626,7 @@ class _Toggle extends StatelessWidget {
   Widget build(BuildContext context) => SwitchListTile(
     contentPadding: EdgeInsets.zero,
     title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 14)),
-    subtitle: Text(subtitle, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+    subtitle: Text(subtitle, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
     value: value,
     activeThumbColor: AppColors.neonCyan,
     onChanged: onChanged,
@@ -654,14 +654,14 @@ class _Hint extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(text, style: const TextStyle(color: AppColors.textMuted, fontSize: 11));
+  Widget build(BuildContext context) => Text(text, style: TextStyle(color: AppColors.textMuted, fontSize: 11));
 }
 
 class _Divider extends StatelessWidget {
   const _Divider();
 
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.symmetric(vertical: 12),
     child: Divider(color: AppColors.border, height: 1),
   );

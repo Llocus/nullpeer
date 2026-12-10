@@ -19,6 +19,7 @@ import '../protocol/certificate.dart';
 import '../protocol/server_state.dart';
 import '../providers/servers_providers.dart';
 import '../services/server_node.dart';
+import '../../calls/widgets/soundboard_panel.dart';
 import '../services/server_voice.dart';
 import 'member_avatar.dart';
 import 'server_admin.dart';
@@ -101,11 +102,11 @@ class VoiceParticipantList extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: speaking.contains(presence.key)
-                            ? const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)
-                            : const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                            ? TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)
+                            : TextStyle(color: AppColors.textSecondary, fontSize: 13),
                       ),
                     ),
-                    if (presence.camera || presence.screen) const Icon(Icons.videocam_rounded, size: 14, color: AppColors.textMuted),
+                    if (presence.camera || presence.screen) Icon(Icons.videocam_rounded, size: 14, color: AppColors.textMuted),
                     if (presence.micOff) const Icon(Icons.mic_off_rounded, size: 14, color: AppColors.neonRed),
                     if (presence.deafened) const Icon(Icons.headset_off_rounded, size: 14, color: AppColors.neonRed),
                   ],
@@ -140,7 +141,7 @@ class _ControlButton extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: label,
     child: Material(
-      color: danger ? AppColors.neonRed : (active ? Colors.white : const Color(0xFF2B2F36)),
+      color: danger ? AppColors.neonRed : (active ? AppColors.textPrimary : const Color(0xFF2B2F36)),
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
@@ -151,12 +152,12 @@ class _ControlButton extends StatelessWidget {
             icon,
             size: 22,
             color: danger
-                ? Colors.white
+                ? AppColors.textPrimary
                 : active
                 ? Colors.black
                 : off
                 ? AppColors.neonRed
-                : (onPressed == null ? Colors.white38 : Colors.white),
+                : (onPressed == null ? AppColors.ink(0.38) : AppColors.textPrimary),
           ),
         ),
       ),
@@ -251,6 +252,12 @@ List<Widget> voiceControls(
       ),
     ],
     _ControlButton(
+      key: const ValueKey('voice_soundboard'),
+      icon: Icons.library_music_rounded,
+      label: tx(en: 'Soundboard', pt: 'Painel de sons', es: 'Panel de sonidos'),
+      onPressed: () => unawaited(showSoundboard(context, deafened: session.deafened)),
+    ),
+    _ControlButton(
       key: const ValueKey('voice_leave'),
       icon: Icons.call_end,
       label: tx(en: 'Disconnect from voice', pt: 'Desconectar da voz', es: 'Desconectar de la voz'),
@@ -274,7 +281,7 @@ class VoiceConnectedBar extends ConsumerWidget {
     return Container(
       key: const ValueKey('voice_connected_bar'),
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.serverBackground,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
@@ -296,7 +303,7 @@ class VoiceConnectedBar extends ConsumerWidget {
                   channel?.name ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
               ],
             ),
@@ -336,17 +343,21 @@ class _VoiceRoomViewState extends ConsumerState<VoiceRoomView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.screen_share, size: 36, color: Colors.white70),
+            Icon(Icons.screen_share, size: 36, color: AppColors.ink(0.7)),
             const SizedBox(height: 8),
             Text(
               tx(en: '$name is sharing their screen', pt: '$name está transmitindo a tela', es: '$name está compartiendo la pantalla'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              style: TextStyle(fontSize: 12, color: AppColors.ink(0.7)),
             ),
             const SizedBox(height: 10),
             FilledButton.icon(
               key: ValueKey('srv_assistir_${presence.key}'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF23A55A), foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF23A55A),
+                foregroundColor: AppColors.textPrimary,
+                visualDensity: VisualDensity.compact,
+              ),
               onPressed: () {
                 setState(() => _watchingScreen.add(presence.key));
                 voice.onSound?.call('sounds/voice_watch_start.mp3');
@@ -453,12 +464,12 @@ class _VoiceRoomViewState extends ConsumerState<VoiceRoomView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.volume_up, size: 56, color: AppColors.textSecondary),
+            Icon(Icons.volume_up, size: 56, color: AppColors.textSecondary),
             const SizedBox(height: 10),
             Text(
               channel?.name ?? '',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 22, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
@@ -469,7 +480,7 @@ class _VoiceRoomViewState extends ConsumerState<VoiceRoomView> {
                       pt: '${people.length} de ${ServerVoice.maxParticipants} pessoas na sala.',
                       es: '${people.length} de ${ServerVoice.maxParticipants} personas en la sala.',
                     ),
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: AppColors.textSecondary),
             ),
             if (people.isNotEmpty) ...[
               const SizedBox(height: 14),
@@ -494,7 +505,7 @@ class _VoiceRoomViewState extends ConsumerState<VoiceRoomView> {
             const SizedBox(height: 18),
             FilledButton.icon(
               key: const ValueKey('voice_join'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF23A55A), foregroundColor: Colors.white, minimumSize: const Size(0, 46)),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF23A55A), foregroundColor: AppColors.textPrimary, minimumSize: const Size(0, 46)),
               onPressed: node.synced ? () => joinVoice(context, ref, widget.serverId, widget.channelId) : null,
               icon: const Icon(Icons.call),
               label: Text(tx(en: 'Join the room', pt: 'Entrar na sala', es: 'Entrar en la sala')),
@@ -507,7 +518,7 @@ class _VoiceRoomViewState extends ConsumerState<VoiceRoomView> {
                 es: 'La voz va directo entre las personas de la sala, cifrada.',
               ),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ],
         ),
@@ -617,7 +628,7 @@ class _VoiceRoomViewState extends ConsumerState<VoiceRoomView> {
                       if (people.length >= 4)
                         IconButton(
                           key: const ValueKey('voice_new_activity_button'),
-                          icon: const Icon(Icons.add, size: 20, color: AppColors.neonCyan),
+                          icon: Icon(Icons.add, size: 20, color: AppColors.neonCyan),
                           tooltip: tx(en: 'Start another activity', pt: 'Iniciar outra atividade', es: 'Iniciar otra actividad'),
                           onPressed: () => unawaited(_startActivity(node)),
                         ),
@@ -770,7 +781,7 @@ class _VoiceTile extends ConsumerWidget {
           decoration: BoxDecoration(
             color: AppColors.forId(presence.userId).withValues(alpha: 0.25),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: speaking ? const Color(0xFF23A55A) : (pinned ? Colors.white24 : Colors.transparent), width: 3),
+            border: Border.all(color: speaking ? const Color(0xFF23A55A) : (pinned ? AppColors.ink(0.24) : Colors.transparent), width: 3),
             boxShadow: speaking ? const [BoxShadow(color: Color(0x6623A55A), blurRadius: 12, spreadRadius: 1)] : null,
           ),
           clipBehavior: Clip.antiAlias,
@@ -796,7 +807,7 @@ class _VoiceTile extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: speaking ? Colors.white : Colors.white70,
+                            color: speaking ? AppColors.textPrimary : AppColors.ink(0.7),
                             fontSize: small ? 11 : 13,
                             fontWeight: speaking ? FontWeight.w700 : FontWeight.w500,
                           ),
@@ -813,7 +824,11 @@ class _VoiceTile extends ConsumerWidget {
                     if (connecting)
                       Padding(
                         padding: const EdgeInsets.only(left: 4),
-                        child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white.withValues(alpha: 0.7))),
+                        child: SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textPrimary.withValues(alpha: 0.7)),
+                        ),
                       ),
                   ],
                 ),
@@ -830,7 +845,7 @@ class _VoiceTile extends ConsumerWidget {
                         decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
                         child: IconButton(
                           key: ValueKey('srv_parar_assistir_${presence.key}'),
-                          icon: const Icon(Icons.visibility_off, size: 16, color: Colors.white70),
+                          icon: Icon(Icons.visibility_off, size: 16, color: AppColors.ink(0.7)),
                           tooltip: tx(en: 'Stop watching', pt: 'Parar de assistir', es: 'Dejar de ver'),
                           onPressed: onStopWatching,
                           padding: const EdgeInsets.all(4),
@@ -843,7 +858,7 @@ class _VoiceTile extends ConsumerWidget {
                         decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
                         child: IconButton(
                           key: ValueKey('voice_tile_fullscreen_${presence.key}'),
-                          icon: const Icon(Icons.fullscreen, size: 18, color: Colors.white70),
+                          icon: Icon(Icons.fullscreen, size: 18, color: AppColors.ink(0.7)),
                           tooltip: tx(en: 'Full screen', pt: 'Tela cheia', es: 'Pantalla completa'),
                           onPressed: onFullscreen,
                           padding: const EdgeInsets.all(4),
@@ -853,7 +868,7 @@ class _VoiceTile extends ConsumerWidget {
                     if (!isMe && !small)
                       IconButton(
                         key: ValueKey('voice_tile_settings_${presence.key}'),
-                        icon: const Icon(Icons.more_vert_rounded, color: Colors.white, size: 18),
+                        icon: Icon(Icons.more_vert_rounded, color: AppColors.textPrimary, size: 18),
                         style: IconButton.styleFrom(backgroundColor: Colors.black54, minimumSize: const Size(28, 28), padding: EdgeInsets.zero),
                         tooltip: tx(en: 'User volume & actions', pt: 'Volume e ações do usuário', es: 'Volumen y acciones de usuario'),
                         onPressed: () => _openMemberVoiceSettings(context, ref, serverId, channelId, presence, name),
@@ -891,7 +906,7 @@ void _openMemberVoiceSettings(BuildContext context, WidgetRef ref, String server
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 18),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 18),
               ),
             ),
           ],
@@ -902,11 +917,11 @@ void _openMemberVoiceSettings(BuildContext context, WidgetRef ref, String server
           children: [
             Text(
               '${tx(en: 'User volume', pt: 'Volume do usuário', es: 'Volumen del usuario')}: ${(volume * 100).round()}%',
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
             Row(
               children: [
-                const Icon(Icons.volume_mute_rounded, color: AppColors.textMuted, size: 20),
+                Icon(Icons.volume_mute_rounded, color: AppColors.textMuted, size: 20),
                 Expanded(
                   child: Slider(
                     value: volume,
@@ -920,14 +935,14 @@ void _openMemberVoiceSettings(BuildContext context, WidgetRef ref, String server
                     },
                   ),
                 ),
-                const Icon(Icons.volume_up_rounded, color: AppColors.neonCyan, size: 20),
+                Icon(Icons.volume_up_rounded, color: AppColors.neonCyan, size: 20),
               ],
             ),
             if (canModerate) ...[
-              const Divider(color: AppColors.border, height: 24),
+              Divider(color: AppColors.border, height: 24),
               Text(
                 tx(en: 'Moderation', pt: 'Moderação', es: 'Moderación'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
@@ -943,7 +958,7 @@ void _openMemberVoiceSettings(BuildContext context, WidgetRef ref, String server
                 const SizedBox(height: 10),
                 Text(
                   tx(en: 'Move to room', pt: 'Mover para sala', es: 'Mover a sala'),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
                 const SizedBox(height: 6),
                 for (final ch in otherChannels)
@@ -951,11 +966,11 @@ void _openMemberVoiceSettings(BuildContext context, WidgetRef ref, String server
                     padding: const EdgeInsets.only(bottom: 6),
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: AppColors.border),
+                        foregroundColor: AppColors.textPrimary,
+                        side: BorderSide(color: AppColors.border),
                         minimumSize: const Size.fromHeight(36),
                       ),
-                      icon: const Icon(Icons.volume_up_rounded, size: 16, color: AppColors.neonCyan),
+                      icon: Icon(Icons.volume_up_rounded, size: 16, color: AppColors.neonCyan),
                       label: Text(ch.name),
                       onPressed: () {
                         Navigator.of(context).pop();

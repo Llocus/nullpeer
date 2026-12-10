@@ -31,8 +31,8 @@ class AccessibilityPanel extends StatelessWidget {
             activeThumbColor: AppColors.neonCyan,
             value: value,
             onChanged: onChanged,
-            title: Text(title, style: const TextStyle(color: Colors.white)),
-            subtitle: Text(description, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            title: Text(title, style: TextStyle(color: AppColors.textPrimary)),
+            subtitle: Text(description, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
           );
         }
 
@@ -45,7 +45,7 @@ class AccessibilityPanel extends StatelessWidget {
                 header: true,
                 child: Text(
                   tx(en: 'Text size', pt: 'Tamanho do texto', es: 'Tamaño del texto'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(height: 8),
@@ -74,7 +74,7 @@ class AccessibilityPanel extends StatelessWidget {
                 ),
                 child: Text(
                   tx(en: 'This is how chat text looks.', pt: 'Assim fica o texto das conversas.', es: 'Así se ve el texto de las conversaciones.'),
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: AppColors.textPrimary),
                 ),
               ),
               const SizedBox(height: 8),
@@ -172,7 +172,7 @@ class AccessibilityButton extends StatelessWidget {
       key: const ValueKey('accessibility_button'),
       tooltip: tx(en: 'Accessibility', pt: 'Acessibilidade', es: 'Accesibilidad'),
       icon: const Icon(Icons.accessibility_new_rounded),
-      color: Colors.white,
+      color: AppColors.textPrimary,
       onPressed: () => showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
@@ -191,7 +191,7 @@ class AccessibilityButton extends StatelessWidget {
                           header: true,
                           child: Text(
                             tx(en: 'Accessibility', pt: 'Acessibilidade', es: 'Accesibilidad'),
-                            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),

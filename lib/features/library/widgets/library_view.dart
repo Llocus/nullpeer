@@ -94,14 +94,14 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                 item.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
               ),
               subtitle: Text(
                 '${formatBytes(item.attachment.size)} · ${_conversationName(item.conversation)} · ${ChatTime.dateHeader(item.message.date)}',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               ),
             ),
-            const Divider(color: AppColors.border, height: 1),
+            Divider(color: AppColors.border, height: 1),
             for (final (key, icon, label) in [
               (
                 'open',
@@ -129,7 +129,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
               ListTile(
                 key: ValueKey('library_action_$key'),
                 leading: Icon(icon, color: key == 'delete' ? AppColors.neonRed : AppColors.neonCyan),
-                title: Text(label, style: TextStyle(color: key == 'delete' ? AppColors.neonRed : Colors.white)),
+                title: Text(label, style: TextStyle(color: key == 'delete' ? AppColors.neonRed : AppColors.textPrimary)),
                 onTap: () => Navigator.pop(sheetContext, key),
               ),
           ],
@@ -170,7 +170,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
               ),
               FilledButton(
                 key: const ValueKey('library_delete_confirm'),
-                style: FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: Text(tx(en: 'Remove', pt: 'Apagar', es: 'Borrar')),
               ),
@@ -201,7 +201,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                   pt: 'Só neste aparelho. Ninguém mais vê isto.',
                   es: 'Solo en este dispositivo. Nadie más lo ve.',
                 ),
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               ),
               TextField(
                 key: const ValueKey('library_name'),
@@ -318,12 +318,12 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
               child: Row(
                 children: [
-                  const Icon(Icons.perm_media_rounded, color: AppColors.neonCyan),
+                  Icon(Icons.perm_media_rounded, color: AppColors.neonCyan),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       tx(en: 'Media', pt: 'Mídias', es: 'Medios'),
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
                   Text(
@@ -332,7 +332,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                       pt: '${formatBytes(storedBytes)} neste aparelho',
                       es: '${formatBytes(storedBytes)} en este dispositivo',
                     ),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
                   const OpenMediaFolderButton(),
                 ],
@@ -344,9 +344,9 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
               key: const ValueKey('library_search'),
               controller: _search,
               onChanged: (value) => _setFilter(filter.copyWith(query: value)),
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: AppColors.textPrimary),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search, color: AppColors.textMuted),
+                prefixIcon: Icon(Icons.search, color: AppColors.textMuted),
                 hintText: tx(
                   en: 'Search by name, description, tag or chat...',
                   pt: 'Buscar por nome, descrição, etiqueta ou conversa...',
@@ -357,7 +357,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                     ? null
                     : IconButton(
                         tooltip: tx(en: 'Clear', pt: 'Limpar', es: 'Limpiar'),
-                        icon: const Icon(Icons.close, color: AppColors.textMuted),
+                        icon: Icon(Icons.close, color: AppColors.textMuted),
                         onPressed: () {
                           _search.clear();
                           _setFilter(filter.copyWith(query: ''));
@@ -468,7 +468,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
               ],
             ),
           ),
-          const Divider(color: AppColors.border, height: 1),
+          Divider(color: AppColors.border, height: 1),
           Expanded(
             child: items.isEmpty
                 ? Center(
@@ -477,13 +477,13 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.perm_media_outlined, size: 56, color: AppColors.textMuted),
+                          Icon(Icons.perm_media_outlined, size: 56, color: AppColors.textMuted),
                           const SizedBox(height: 12),
                           Text(
                             filter.narrowed
                                 ? tx(en: 'Nothing matches these filters', pt: 'Nada corresponde a esses filtros', es: 'Nada coincide con estos filtros')
                                 : tx(en: 'No media yet', pt: 'Nenhuma mídia ainda', es: 'Aún no hay medios'),
-                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                           if (filter.narrowed)
                             TextButton(
@@ -521,7 +521,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                                   children: [
                                     Center(child: _thumbnail(item, constraints.maxWidth)),
                                     if (!item.stored)
-                                      const Positioned(right: 4, top: 4, child: Icon(Icons.cloud_download_outlined, size: 16, color: Colors.white70)),
+                                      Positioned(right: 4, top: 4, child: Icon(Icons.cloud_download_outlined, size: 16, color: AppColors.ink(0.7))),
                                   ],
                                 ),
                               ),
@@ -531,9 +531,9 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                               item.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontSize: 12),
+                              style: TextStyle(color: AppColors.textPrimary, fontSize: 12),
                             ),
-                            Text(formatBytes(item.attachment.size), style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                            Text(formatBytes(item.attachment.size), style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                           ],
                         ),
                       );
@@ -551,7 +551,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                           item.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white),
+                          style: TextStyle(color: AppColors.textPrimary),
                         ),
                         subtitle: Text(
                           [
@@ -563,9 +563,9 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                         ),
-                        trailing: item.stored ? null : const Icon(Icons.cloud_download_outlined, color: AppColors.textMuted, size: 18),
+                        trailing: item.stored ? null : Icon(Icons.cloud_download_outlined, color: AppColors.textMuted, size: 18),
                       );
                     },
                   ),
@@ -606,16 +606,16 @@ class _VideoDialogState extends ConsumerState<_VideoDialog> {
                 child: StoryVideo(bytes: value, attachment: widget.attachment, paused: _paused),
               ),
               AsyncError(:final error) => Center(
-                child: Text(mediaError(error), style: const TextStyle(color: Colors.white70)),
+                child: Text(mediaError(error), style: TextStyle(color: AppColors.ink(0.7))),
               ),
-              _ => const Center(child: CircularProgressIndicator(color: AppColors.neonCyan)),
+              _ => Center(child: CircularProgressIndicator(color: AppColors.neonCyan)),
             },
             Positioned(
               top: 4,
               right: 4,
               child: IconButton(
                 tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                icon: const Icon(Icons.close, color: Colors.white),
+                icon: Icon(Icons.close, color: AppColors.textPrimary),
                 onPressed: () => Navigator.pop(context),
               ),
             ),

@@ -13,6 +13,8 @@ import '../utils/chat_time.dart';
 import 'attachments.dart';
 import 'confirm_link.dart';
 import 'expressive_messages.dart';
+import 'chat_backdrop.dart';
+import 'expressive_panel.dart';
 import 'link_safety.dart';
 import 'photo_grid.dart';
 import 'rich_content.dart';
@@ -70,19 +72,15 @@ Future<void> showFullEmojiPicker(BuildContext context, ValueChanged<String> onPi
       config: Config(
         height: desktop ? 360 : 280,
         checkPlatformCompatibility: false,
-        emojiViewConfig: EmojiViewConfig(backgroundColor: AppColors.background, columns: desktop ? 9 : 7, emojiSizeMax: 28),
-        categoryViewConfig: const CategoryViewConfig(
+        emojiViewConfig: EmojiViewConfig(backgroundColor: AppColors.background, noRecents: const EmojiNoRecents(), columns: desktop ? 9 : 7, emojiSizeMax: 28),
+        categoryViewConfig: CategoryViewConfig(
           backgroundColor: AppColors.surface,
           indicatorColor: AppColors.neonCyan,
           iconColorSelected: AppColors.neonCyan,
-          iconColor: Colors.white54,
+          iconColor: AppColors.ink(0.54),
         ),
-        bottomActionBarConfig: const BottomActionBarConfig(
-          backgroundColor: AppColors.surface,
-          buttonColor: AppColors.surface,
-          buttonIconColor: AppColors.neonCyan,
-        ),
-        searchViewConfig: const SearchViewConfig(backgroundColor: AppColors.background, buttonIconColor: AppColors.neonCyan),
+        bottomActionBarConfig: BottomActionBarConfig(backgroundColor: AppColors.surface, buttonColor: AppColors.surface, buttonIconColor: AppColors.neonCyan),
+        searchViewConfig: SearchViewConfig(backgroundColor: AppColors.background, buttonIconColor: AppColors.neonCyan),
       ),
     ),
   );
@@ -177,9 +175,9 @@ class _MessageRowState extends State<MessageRow> {
     height: 38,
     child: Row(
       children: [
-        Icon(icon, size: 18, color: destructive ? Colors.redAccent : Colors.white70),
+        Icon(icon, size: 18, color: destructive ? Colors.redAccent : AppColors.ink(0.7)),
         const SizedBox(width: 12),
-        Text(label, style: TextStyle(color: destructive ? Colors.redAccent : Colors.white, fontSize: 13)),
+        Text(label, style: TextStyle(color: destructive ? Colors.redAccent : AppColors.textPrimary, fontSize: 13)),
       ],
     ),
   );
@@ -221,7 +219,7 @@ class _MessageRowState extends State<MessageRow> {
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Colors.white12),
+        side: BorderSide(color: AppColors.ink(0.12)),
       ),
       elevation: 8,
       items: [for (final entry in entries) _menuItem(entry.$1, entry.$2, entry.$3, destructive: entry.$5)],
@@ -252,7 +250,7 @@ class _MessageRowState extends State<MessageRow> {
                 Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: AppColors.ink(0.24), borderRadius: BorderRadius.circular(2)),
                 ),
                 const SizedBox(height: 14),
                 if (react != null) ...[
@@ -261,7 +259,7 @@ class _MessageRowState extends State<MessageRow> {
                     decoration: BoxDecoration(
                       color: const Color(0xFF141923),
                       borderRadius: BorderRadius.circular(30),
-                      border: Border.all(color: Colors.white12),
+                      border: Border.all(color: AppColors.ink(0.12)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -292,14 +290,14 @@ class _MessageRowState extends State<MessageRow> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Divider(color: Colors.white10, height: 1),
+                  Divider(color: AppColors.ink(0.1), height: 1),
                   const SizedBox(height: 6),
                 ],
                 for (final entry in entries)
                   ListTile(
                     key: ValueKey('message_action_${entry.$1}'),
-                    leading: Icon(entry.$2, color: entry.$5 ? Colors.redAccent : Colors.white70),
-                    title: Text(entry.$3, style: TextStyle(color: entry.$5 ? Colors.redAccent : Colors.white)),
+                    leading: Icon(entry.$2, color: entry.$5 ? Colors.redAccent : AppColors.ink(0.7)),
+                    title: Text(entry.$3, style: TextStyle(color: entry.$5 ? Colors.redAccent : AppColors.textPrimary)),
                     onTap: () => Navigator.pop(sheet, entry.$4),
                   ),
               ],
@@ -327,9 +325,9 @@ class _MessageRowState extends State<MessageRow> {
           height: 28,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: AppColors.ink(0.12)),
           ),
-          child: Icon(icon, color: Colors.white70, size: 16),
+          child: Icon(icon, color: AppColors.ink(0.7), size: 16),
         ),
       ),
     ),
@@ -388,7 +386,7 @@ class _MessageRowState extends State<MessageRow> {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: AppColors.ink(0.12)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -417,7 +415,7 @@ class _MessageRowState extends State<MessageRow> {
               child: Icon(
                 Icons.add,
                 size: 20,
-                color: Colors.white70,
+                color: AppColors.ink(0.7),
                 semanticLabel: tx(en: 'More reactions', pt: 'Mais reações', es: 'Más reacciones'),
               ),
             ),
@@ -436,7 +434,7 @@ class _MessageRowState extends State<MessageRow> {
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(8),
-          border: const Border(left: BorderSide(color: AppColors.neonCyan, width: 3)),
+          border: Border(left: BorderSide(color: AppColors.neonCyan, width: 3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,14 +442,14 @@ class _MessageRowState extends State<MessageRow> {
           children: [
             Text(
               widget.replyName ?? '',
-              style: const TextStyle(color: AppColors.neonCyan, fontSize: 12, fontWeight: FontWeight.bold),
+              style: TextStyle(color: AppColors.neonCyan, fontSize: 12, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 2),
             Text(
               reply.snippet,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: TextStyle(color: AppColors.ink(0.7), fontSize: 13),
             ),
           ],
         ),
@@ -478,7 +476,7 @@ class _MessageRowState extends State<MessageRow> {
                   decoration: BoxDecoration(
                     color: mineReaction ? const Color(0xFF1D353D) : AppColors.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: mineReaction ? AppColors.neonCyan : Colors.white12),
+                    border: Border.all(color: mineReaction ? AppColors.neonCyan : AppColors.ink(0.12)),
                     boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1))],
                   ),
                   child: Row(
@@ -489,7 +487,7 @@ class _MessageRowState extends State<MessageRow> {
                         const SizedBox(width: 4),
                         Text(
                           '${entry.value.length}',
-                          style: TextStyle(color: mineReaction ? AppColors.neonCyan : Colors.white70, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(color: mineReaction ? AppColors.neonCyan : AppColors.ink(0.7), fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ],
@@ -505,27 +503,35 @@ class _MessageRowState extends State<MessageRow> {
   Widget _bubble(double maxWidth) {
     final message = widget.message;
     final mine = widget.mine;
+    final style = ConversationStyle.maybeOf(context);
+    final tint = style?.bubble ?? AppColors.neonCyan;
+    final solid = style?.bubble != null;
     return Container(
       constraints: BoxConstraints(maxWidth: maxWidth),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: mine ? AppColors.neonCyan.withValues(alpha: 0.1) : AppColors.bubbleFriend,
+        color: mine ? tint.withValues(alpha: solid ? 0.28 : 0.1) : AppColors.bubbleFriend,
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(12),
           topRight: const Radius.circular(12),
           bottomLeft: Radius.circular(mine ? 12 : 0),
           bottomRight: Radius.circular(mine ? 0 : 12),
         ),
-        border: Border.all(color: mine ? AppColors.neonCyan.withValues(alpha: 0.3) : AppColors.border),
+        border: Border.all(color: mine ? tint.withValues(alpha: solid ? 0.6 : 0.3) : AppColors.border),
       ),
       child: _messageText(message.text),
     );
   }
 
+  TextStyle get _textStyle {
+    final font = ConversationStyle.maybeOf(context)?.font;
+    return TextStyle(color: AppColors.textPrimary, fontSize: 14.5 * (font?.scale ?? 1), fontFamily: font?.family);
+  }
+
   Widget _messageText(String text) {
     final links = findLinks(text);
     if (links.isEmpty) {
-      return Text(text, style: const TextStyle(color: Colors.white, fontSize: 14.5));
+      return Text(text, style: _textStyle);
     }
     final spans = <InlineSpan>[];
     var pos = 0;
@@ -536,7 +542,7 @@ class _MessageRowState extends State<MessageRow> {
       spans.add(
         TextSpan(
           text: link.originalTextIn(text),
-          style: const TextStyle(color: AppColors.neonCyan, decoration: TextDecoration.underline),
+          style: TextStyle(color: AppColors.neonCyan, decoration: TextDecoration.underline),
           recognizer: TapGestureRecognizer()
             ..onTap = () {
               confirmAndOpenLink(context, link.uri);
@@ -548,12 +554,7 @@ class _MessageRowState extends State<MessageRow> {
     if (pos < text.length) {
       spans.add(TextSpan(text: text.substring(pos)));
     }
-    return Text.rich(
-      TextSpan(
-        children: spans,
-        style: const TextStyle(color: Colors.white, fontSize: 14.5),
-      ),
-    );
+    return Text.rich(TextSpan(children: spans, style: _textStyle));
   }
 
   @override
@@ -572,7 +573,7 @@ class _MessageRowState extends State<MessageRow> {
               ),
               child: Text(
                 ChatTime.dateHeader(message.date),
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
               ),
             ),
           )
@@ -599,11 +600,11 @@ class _MessageRowState extends State<MessageRow> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.shortcut_rounded, size: 13, color: AppColors.textMuted),
+                Icon(Icons.shortcut_rounded, size: 13, color: AppColors.textMuted),
                 const SizedBox(width: 4),
                 Text(
                   tx(en: 'Forwarded', pt: 'Encaminhada', es: 'Reenviado'),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
                 ),
               ],
             ),
@@ -645,11 +646,11 @@ class _MessageRowState extends State<MessageRow> {
             if (message.edited) ...[
               Text(
                 tx(en: 'edited', pt: 'editada', es: 'editado'),
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontStyle: FontStyle.italic),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontStyle: FontStyle.italic),
               ),
               const SizedBox(width: 6),
             ],
-            Text(ChatTime.clock(message.sentAt), style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+            Text(ChatTime.clock(message.sentAt), style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
             if (widget.showStatus) ...[const SizedBox(width: 4), _StatusIcon(status: message.status)],
           ],
         ),

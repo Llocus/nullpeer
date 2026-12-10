@@ -103,8 +103,8 @@ class _PermissionsCardState extends ConsumerState<PermissionsCard> with WidgetsB
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p.title, style: const TextStyle(color: Colors.white, fontSize: 13)),
-                        Text(p.reason, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                        Text(p.title, style: TextStyle(color: AppColors.textPrimary, fontSize: 13)),
+                        Text(p.reason, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                       ],
                     ),
                   ),
@@ -127,7 +127,7 @@ class _PermissionsCardState extends ConsumerState<PermissionsCard> with WidgetsB
                 label: Text(tx(en: 'Ask for the missing ones', pt: 'Pedir as que faltam', es: 'Pedir las que faltan')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.neonCyan,
-                  side: const BorderSide(color: AppColors.neonCyan),
+                  side: BorderSide(color: AppColors.neonCyan),
                 ),
               ),
             ),
@@ -141,7 +141,7 @@ class _PermissionsCardState extends ConsumerState<PermissionsCard> with WidgetsB
                 label: Text(tx(en: 'Open Android settings', pt: 'Abrir configurações do Android', es: 'Abrir ajustes de Android')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.neonCyan,
-                  side: const BorderSide(color: AppColors.neonCyan),
+                  side: BorderSide(color: AppColors.neonCyan),
                 ),
               ),
             ),
@@ -155,7 +155,7 @@ class _PermissionsCardState extends ConsumerState<PermissionsCard> with WidgetsB
                 label: Text(tx(en: 'Hide the connection notification', pt: 'Esconder a notificação de conexão', es: 'Ocultar la notificación de conexión')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.neonCyan,
-                  side: const BorderSide(color: AppColors.neonCyan),
+                  side: BorderSide(color: AppColors.neonCyan),
                 ),
               ),
             ),

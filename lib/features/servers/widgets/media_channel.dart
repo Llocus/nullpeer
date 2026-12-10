@@ -243,17 +243,17 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
                   Expanded(
                     child: Text(
                       mediaName(item),
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                   ),
                   IconButton(
                     tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                    icon: const Icon(Icons.close, color: AppColors.textMuted),
+                    icon: Icon(Icons.close, color: AppColors.textMuted),
                     onPressed: () => Navigator.pop(dialogContext),
                   ),
                 ],
               ),
-              Text(mediaDetails(item), style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              Text(mediaDetails(item), style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
               const SizedBox(height: 12),
               BlobHolders(
                 ids: node.holdersFor(item.author),
@@ -273,7 +273,7 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
   Widget _menu(ServerNode node, ServerMessage item) => PopupMenuButton<String>(
     key: ValueKey('media_menu_${item.id}'),
     tooltip: tx(en: 'More', pt: 'Mais', es: 'Más'),
-    icon: const Icon(Icons.more_vert, color: AppColors.textMuted),
+    icon: Icon(Icons.more_vert, color: AppColors.textMuted),
     onSelected: (value) => value == 'edit' ? _edit(node, item) : _remove(node, item),
     itemBuilder: (_) => [
       PopupMenuItem(
@@ -329,10 +329,10 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
                     mediaName(item),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
-                  Text(mediaDetails(item), style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                  Text(mediaDetails(item), style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
                   if (item.notes.description.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -390,13 +390,13 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
                       mediaName(item),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                      style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: 13),
                     ),
                     Text(
                       mediaDetails(item),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
                     ),
                   ],
                 ),
@@ -468,7 +468,7 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
                       : PopupMenuButton<String>(
                           key: const ValueKey('media_add'),
                           tooltip: tx(en: 'Add media', pt: 'Adicionar mídia', es: 'Añadir medio'),
-                          icon: const Icon(Icons.add_circle_outline, color: AppColors.neonCyan),
+                          icon: Icon(Icons.add_circle_outline, color: AppColors.neonCyan),
                           onSelected: (value) => value == 'device' ? _upload(node) : _pull(node),
                           itemBuilder: (_) => [
                             PopupMenuItem(
@@ -527,7 +527,7 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
                 ? Center(
                     child: Text(
                       tx(en: 'Nothing matches the search.', pt: 'Nada corresponde à pesquisa.', es: 'Nada coincide con la búsqueda.'),
-                      style: const TextStyle(color: AppColors.textMuted),
+                      style: TextStyle(color: AppColors.textMuted),
                     ),
                   )
                 : _grid
@@ -552,11 +552,11 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.video_library_outlined, size: 56, color: AppColors.textSecondary),
+          Icon(Icons.video_library_outlined, size: 56, color: AppColors.textSecondary),
           const SizedBox(height: 10),
           Text(
             tx(en: 'No media yet', pt: 'Nenhuma mídia ainda', es: 'Aún no hay medios'),
-            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
@@ -572,7 +572,7 @@ class _MediaChannelViewState extends ConsumerState<MediaChannelView> {
                     es: 'El dueño y la moderación organizan esta biblioteca.',
                   ),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textMuted),
+            style: TextStyle(color: AppColors.textMuted),
           ),
         ],
       ),
@@ -613,7 +613,7 @@ class _PullDialogState extends State<_PullDialog> {
                     es: 'No se enviaron archivos en los canales de texto.',
                   ),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textMuted),
+                  style: TextStyle(color: AppColors.textMuted),
                 ),
               )
             : ListView(

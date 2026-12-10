@@ -59,12 +59,12 @@ Future<void> showExportConversation(BuildContext context, WidgetRef ref, Contact
       backgroundColor: AppColors.surface,
       title: Text(
         tx(en: 'Export chat', pt: 'Exportar conversa', es: 'Exportar conversación'),
-        style: const TextStyle(color: Colors.white, fontSize: 16),
+        style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
       ),
       content: Text(
         _unencryptedWarning,
         key: const ValueKey('export_warning'),
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 13),
       ),
       actions: [
         TextButton(
@@ -113,12 +113,12 @@ Future<void> showExportGroup(BuildContext context, WidgetRef ref, String groupId
       backgroundColor: AppColors.surface,
       title: Text(
         tx(en: 'Export chat', pt: 'Exportar conversa', es: 'Exportar conversación'),
-        style: const TextStyle(color: Colors.white, fontSize: 16),
+        style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
       ),
       content: Text(
         _unencryptedWarning,
         key: const ValueKey('export_warning'),
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 13),
       ),
       actions: [
         TextButton(
@@ -202,9 +202,9 @@ class _HistorySectionState extends ConsumerState<HistorySection> {
         backgroundColor: AppColors.surface,
         title: Text(
           tx(en: 'Export all history', pt: 'Exportar todo o histórico', es: 'Exportar todo el historial'),
-          style: const TextStyle(color: Colors.white, fontSize: 16),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
         ),
-        content: Text(_unencryptedWarning, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+        content: Text(_unencryptedWarning, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -353,7 +353,7 @@ class _HistorySectionState extends ConsumerState<HistorySection> {
             pt: 'Guarda todas as suas conversas num arquivo .zip (um texto por conversa e um JSON geral). Para exportar só uma conversa, abra o perfil dela e escolha "Exportar conversa".',
             es: 'Guarda todas tus conversaciones en un archivo .zip (un texto por conversación y un JSON general). Para exportar solo una, abre su perfil y elige "Exportar conversación".',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: 10),
         SizedBox(
@@ -366,14 +366,14 @@ class _HistorySectionState extends ConsumerState<HistorySection> {
             label: Text(tx(en: 'Export all chats (.zip)', pt: 'Exportar todas as conversas (.zip)', es: 'Exportar todas las conversaciones (.zip)')),
           ),
         ),
-        const Divider(color: AppColors.border, height: 28),
+        Divider(color: AppColors.border, height: 28),
         Text(
           tx(
             en: 'Password-encrypted backup (.npbackup): to keep your chats and bring them back if you lose the device. Messages and data only; photos and files come back only while whoever sent them still has them. Restores only on the same account and does not touch what already exists here.',
             pt: 'Backup cifrado com senha (.npbackup): para guardar as conversas e voltar com elas se perder o aparelho. Mensagens e dados; fotos e arquivos só voltam enquanto quem enviou ainda os tiver. Restaura só na mesma conta e não mexe no que já existe aqui.',
             es: 'Copia cifrada con contraseña (.npbackup): para guardar tus conversaciones y recuperarlas si pierdes el dispositivo. Mensajes y datos; las fotos y archivos solo vuelven mientras quien los envió aún los tenga. Restaura solo en la misma cuenta y no toca lo que ya existe aquí.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -397,7 +397,7 @@ class _HistorySectionState extends ConsumerState<HistorySection> {
           ],
         ),
         if (_busy)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 10),
             child: LinearProgressIndicator(color: AppColors.neonCyan, backgroundColor: AppColors.border),
           ),
@@ -455,7 +455,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     backgroundColor: AppColors.surface,
     title: Text(
       tx(en: 'Backup password', pt: 'Senha do backup', es: 'Contraseña de la copia'),
-      style: const TextStyle(color: Colors.white, fontSize: 16),
+      style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
     ),
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -467,14 +467,14 @@ class _PasswordDialogState extends State<_PasswordDialog> {
               pt: 'Não há como recuperar esta senha. Sem ela, o backup não abre.',
               es: 'No hay forma de recuperar esta contraseña. Sin ella, la copia no se abre.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         TextField(
           key: const ValueKey('backup_password'),
           controller: _password,
           autofocus: true,
           obscureText: true,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: AppColors.textPrimary),
           decoration: InputDecoration(
             labelText: tx(en: 'Password', pt: 'Senha', es: 'Contraseña'),
             errorText: widget.confirm ? null : _error,
@@ -486,7 +486,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             key: const ValueKey('backup_password_repeat'),
             controller: _repeat,
             obscureText: true,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
               labelText: tx(en: 'Repeat the password', pt: 'Repita a senha', es: 'Repite la contraseña'),
               errorText: _error,

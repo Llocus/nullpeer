@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:nullpeer/core/api_client.dart';
@@ -6,7 +7,11 @@ import 'package:nullpeer/features/chat/models/attachment.dart';
 import 'package:nullpeer/features/chat/models/message_content.dart';
 import 'package:nullpeer/features/chat/services/gif_service.dart';
 import 'package:nullpeer/features/chat/services/sticker_library.dart';
+import 'package:nullpeer/features/chat/services/emoji_kitchen.dart';
 import 'package:nullpeer/features/chat/widgets/builtin_stickers.dart';
+import 'package:nullpeer/features/chat/widgets/emoji_mix.dart';
+import 'package:nullpeer/features/chat/widgets/emoji_mix_bar.dart';
+import 'package:nullpeer/features/chat/widgets/expressive_panel.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -41,6 +46,43 @@ void main() {
         expect(builtinSticker(sticker.id), isNotNull);
       }
     }
+  });
+
+  test('every illustrated sticker ships its image and belongs to a pack', () {
+    final ids = {for (final pack in builtinPacks) ...pack.stickers.map((sticker) => sticker.id)};
+    for (final id in illustratedStickers) {
+      expect(ids, contains(id));
+      expect(File('assets/stickers/$id.webp').existsSync(), isTrue, reason: id);
+    }
+  });
+
+  test('emoji mixes resolve offline ids and google kitchen urls', () {
+    for (final a in EmojiMix.emojis) {
+      for (final b in EmojiMix.emojis) {
+        final id = EmojiMix.idFor(a, b)!;
+        expect(StickerContent.fromJson({'builtin': id})?.builtin, id);
+        expect(builtinSticker(id)?.look, isNotNull);
+      }
+    }
+    expect(EmojiMix.idFor('❤', '🔥'), EmojiMix.idFor('❤️', '🔥'));
+    expect(builtinSticker('mix_nope__fire'), isNull);
+
+    EmojiKitchen.instance.parse('2764-fe0f|1f525|1f600\n20201001|20230301\n1.1\n\n');
+    final mix = EmojiKitchen.instance.mix('🔥', '❤️')!;
+    expect(mix.left, '❤️');
+    expect(mix.url.toString(), 'https://www.gstatic.com/android/keyboard/emojikitchen/20230301/u2764-ufe0f/u2764-ufe0f_u1f525.png');
+    expect(EmojiKitchen.trusted(mix.url), isTrue);
+    expect(EmojiKitchen.trusted(Uri.parse('https://evil.test/android/keyboard/emojikitchen/a.png')), isFalse);
+    expect(EmojiKitchen.instance.mix('🔥', '😀'), isNull);
+    expect(EmojiKitchen.instance.partners('🔥', const ['😀', '❤️']).single.right, '🔥');
+
+    expect(EmojiMixBar.emojisIn(' 🔥 ❤️ '), ['🔥', '❤️']);
+    expect(EmojiMixBar.emojisIn('🔥 hi'), isNull);
+    expect(EmojiMixBar.emojisIn('🔥🔥🔥'), isNull);
+    final picks = EmojiMixBar.picks(['❤️', '🔥'], google: true);
+    expect(picks.first, isA<KitchenPick>());
+    expect(picks.whereType<BuiltinPick>(), hasLength(2));
+    expect(EmojiMixBar.picks(['❤️', '🔥'], google: false).whereType<KitchenPick>(), isEmpty);
   });
 
   test('server invite content round trip and rejects malformed values', () {

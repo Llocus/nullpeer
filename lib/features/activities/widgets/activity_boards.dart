@@ -112,7 +112,7 @@ class _ChessBoardState extends State<ChessBoard> {
                 onPressed: () => Navigator.pop(dialogContext, piece),
                 icon: Text(
                   _glyphs[piece]!,
-                  style: TextStyle(fontSize: 36, color: white ? Colors.white : Colors.black, shadows: _outline(white)),
+                  style: TextStyle(fontSize: 36, color: white ? AppColors.textPrimary : Colors.black, shadows: _outline(white)),
                 ),
               ),
           ],
@@ -121,7 +121,7 @@ class _ChessBoardState extends State<ChessBoard> {
     ),
   );
 
-  static List<Shadow> _outline(bool white) => [Shadow(color: white ? Colors.black : Colors.white70, blurRadius: 2)];
+  static List<Shadow> _outline(bool white) => [Shadow(color: white ? Colors.black : AppColors.ink(0.7), blurRadius: 2)];
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +170,7 @@ class _ChessBoardState extends State<ChessBoard> {
                           style: TextStyle(
                             fontSize: size * 0.72,
                             height: 1,
-                            color: ChessPosition.isWhite(piece) ? Colors.white : Colors.black,
+                            color: ChessPosition.isWhite(piece) ? AppColors.textPrimary : Colors.black,
                             shadows: _outline(ChessPosition.isWhite(piece)),
                           ),
                         ),
@@ -263,7 +263,10 @@ class _CheckersBoardState extends State<CheckersBoard> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: CheckersPosition.isWhite(piece) ? const Color(0xFFEDEDED) : const Color(0xFF151515),
-                            border: Border.all(color: movable.contains(square) ? AppColors.neonCyan : Colors.white24, width: movable.contains(square) ? 2 : 1),
+                            border: Border.all(
+                              color: movable.contains(square) ? AppColors.neonCyan : AppColors.ink(0.24),
+                              width: movable.contains(square) ? 2 : 1,
+                            ),
                           ),
                           child: CheckersPosition.isKing(piece)
                               ? Icon(Icons.star_rounded, size: size * 0.45, color: CheckersPosition.isWhite(piece) ? Colors.black87 : Colors.amber)
@@ -380,12 +383,12 @@ class _WordBoardState extends State<WordBoard> {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: mark == null ? Colors.transparent : markColor(mark),
-        border: Border.all(color: mark == null ? Colors.white24 : Colors.transparent, width: 2),
+        border: Border.all(color: mark == null ? AppColors.ink(0.24) : Colors.transparent, width: 2),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         letter.toUpperCase(),
-        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+        style: TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.bold),
       ),
     );
     return Focus(
@@ -426,7 +429,7 @@ class _WordBoardState extends State<WordBoard> {
                           pt: 'A palavra era ${widget.answer.toUpperCase()}',
                           es: 'La palabra era ${widget.answer.toUpperCase()}',
                         ),
-                  style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
                 ),
               ),
             for (final row in ['qwertyuiop', 'asdfghjkl', 'zxcvbnm⌫'])
@@ -448,7 +451,7 @@ class _WordBoardState extends State<WordBoard> {
                             child: Center(
                               child: Text(
                                 key.toUpperCase(),
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -465,7 +468,7 @@ class _WordBoardState extends State<WordBoard> {
               child: Text(tx(en: 'Guess', pt: 'Chutar', es: 'Adivinar')),
             ),
             if (players.keys.any((id) => id != widget.me)) ...[
-              const Divider(color: AppColors.border),
+              Divider(color: AppColors.border),
               Wrap(
                 spacing: 16,
                 runSpacing: 8,
@@ -473,7 +476,7 @@ class _WordBoardState extends State<WordBoard> {
                   for (final entry in players.entries.where((entry) => entry.key != widget.me))
                     Column(
                       children: [
-                        Text(widget.names(entry.key), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                        Text(widget.names(entry.key), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                         const SizedBox(height: 4),
                         for (final pattern in ((entry.value as Map)['patterns'] as List).cast<String>())
                           Row(
@@ -506,7 +509,7 @@ class WhiteboardCanvas extends StatefulWidget {
 }
 
 class _WhiteboardCanvasState extends State<WhiteboardCanvas> {
-  static const _colors = [Color(0xFF00E5FF), Colors.white, Colors.redAccent, Colors.amber, Colors.greenAccent, Colors.purpleAccent];
+  static final _colors = [Color(0xFF00E5FF), AppColors.textPrimary, Colors.redAccent, Colors.amber, Colors.greenAccent, Colors.purpleAccent];
   final List<double> _points = [];
   Color _color = _colors.first;
   double _width = 4;
@@ -566,7 +569,7 @@ class _WhiteboardCanvasState extends State<WhiteboardCanvas> {
                   decoration: BoxDecoration(
                     color: color,
                     shape: BoxShape.circle,
-                    border: Border.all(color: _color == color ? Colors.white : Colors.transparent, width: 2),
+                    border: Border.all(color: _color == color ? AppColors.textPrimary : Colors.transparent, width: 2),
                   ),
                 ),
               ),
@@ -575,12 +578,12 @@ class _WhiteboardCanvasState extends State<WhiteboardCanvas> {
             ),
             IconButton(
               tooltip: tx(en: 'Undo', pt: 'Desfazer', es: 'Deshacer'),
-              icon: const Icon(Icons.undo_rounded, color: Colors.white70),
+              icon: Icon(Icons.undo_rounded, color: AppColors.ink(0.7)),
               onPressed: () => widget.onAction({'t': 'undo'}),
             ),
             IconButton(
               tooltip: tx(en: 'Clear', pt: 'Limpar', es: 'Limpiar'),
-              icon: const Icon(Icons.delete_sweep_outlined, color: Colors.white70),
+              icon: Icon(Icons.delete_sweep_outlined, color: AppColors.ink(0.7)),
               onPressed: () => widget.onAction({'t': 'clear'}),
             ),
           ],

@@ -67,17 +67,17 @@ class FriendsDashboard extends ConsumerWidget {
         children: [
           Container(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: desktop ? 12 : 8),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: desktop
                 ? Row(
                     children: [
-                      const Icon(Icons.people_alt, color: AppColors.textMuted),
+                      Icon(Icons.people_alt, color: AppColors.textMuted),
                       const SizedBox(width: 12),
                       Text(
                         tx(en: 'Friends', pt: 'Amigos', es: 'Amigos'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
                       ),
                       const SizedBox(width: 16),
                       Container(width: 1, height: 20, color: AppColors.border),
@@ -108,14 +108,14 @@ class FriendsDashboard extends ConsumerWidget {
             child: Padding(
               padding: EdgeInsets.all(desktop ? 24 : 12),
               child: friends.loading && friends.friends.isEmpty
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.neonCyan))
+                  ? Center(child: CircularProgressIndicator(color: AppColors.neonCyan))
                   : shown.isEmpty
                   ? Center(
                       child: Text(
                         filter == FriendsFilter.pending
                             ? tx(en: 'No requests.', pt: 'Nenhuma solicitação.', es: 'No hay solicitudes.')
                             : tx(en: 'No friends found.', pt: 'Nenhum amigo encontrado.', es: 'No se encontraron amigos.'),
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: AppColors.textSecondary),
                       ),
                     )
                   : Column(
@@ -123,13 +123,13 @@ class FriendsDashboard extends ConsumerWidget {
                       children: [
                         Text(
                           '${filter.label.toUpperCase()} — ${shown.length}',
-                          style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 11),
+                          style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 11),
                         ),
                         const SizedBox(height: 16),
                         Expanded(
                           child: ListView.separated(
                             itemCount: shown.length,
-                            separatorBuilder: (_, _) => const Divider(color: AppColors.border),
+                            separatorBuilder: (_, _) => Divider(color: AppColors.border),
                             itemBuilder: (context, index) => _FriendRow(friend: shown[index], desktop: desktop, onMessage: onMessage),
                           ),
                         ),
@@ -162,11 +162,11 @@ class _FriendRow extends ConsumerWidget {
         backgroundColor: AppColors.mainBackground,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.border),
         ),
         title: Text(
           tx(en: 'Remove friend', pt: 'Desfazer Amizade', es: 'Eliminar amistad'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
         ),
         content: Text(
           tx(
@@ -174,14 +174,14 @@ class _FriendRow extends ConsumerWidget {
             pt: 'Tem certeza que deseja desfazer amizade com $name?',
             es: '¿Seguro que quieres eliminar la amistad con $name?',
           ),
-          style: const TextStyle(color: AppColors.textMuted),
+          style: TextStyle(color: AppColors.textMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(
               tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-              style: const TextStyle(color: AppColors.textMuted),
+              style: TextStyle(color: AppColors.textMuted),
             ),
           ),
           ElevatedButton(
@@ -227,10 +227,10 @@ class _FriendRow extends ConsumerWidget {
               child: Text(
                 name,
                 overflow: TextOverflow.ellipsis,
-                style: nameStyle(contact, const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                style: nameStyle(contact, TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
               ),
             ),
-            if (name != handle) ...[const SizedBox(width: 6), Text(handle, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12))],
+            if (name != handle) ...[const SizedBox(width: 6), Text(handle, style: TextStyle(color: AppColors.textSecondary, fontSize: 12))],
           ],
         ),
         subtitle: Padding(
@@ -251,14 +251,14 @@ class _FriendRow extends ConsumerWidget {
                   ),
                   if (friend.accepted && note.isNotEmpty) ...[
                     const SizedBox(width: 6),
-                    const Text('•', style: TextStyle(color: AppColors.textSecondary, fontSize: 10)),
+                    Text('•', style: TextStyle(color: AppColors.textSecondary, fontSize: 10)),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         note,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
+                        style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
                       ),
                     ),
                   ],
@@ -270,7 +270,7 @@ class _FriendRow extends ConsumerWidget {
                   tx(en: 'Reason: $reason', pt: 'Motivo: $reason', es: 'Motivo: $reason'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
                 ),
               ],
             ],
@@ -365,7 +365,7 @@ class _FilterTab extends StatelessWidget {
                 radius: 8,
                 child: Text(
                   '$badge',
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -428,11 +428,11 @@ class _AddFriendDialogState extends ConsumerState<_AddFriendDialog> {
       backgroundColor: AppColors.sidePanel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
       ),
       title: Text(
         tx(en: 'ADD FRIEND', pt: 'ADICIONAR AMIGO', es: 'AGREGAR AMIGO'),
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -444,7 +444,7 @@ class _AddFriendDialogState extends ConsumerState<_AddFriendDialog> {
               pt: 'Adicione usando nome#tag ou o nome único.',
               es: 'Agrega usando nombre#etiqueta o el nombre único.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -452,7 +452,7 @@ class _AddFriendDialogState extends ConsumerState<_AddFriendDialog> {
             controller: _target,
             autofocus: true,
             onSubmitted: (_) => _send(),
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: AppColors.textPrimary),
             decoration: fieldDecoration.copyWith(
               hintText: tx(en: 'E.g.: bob#1928 or bob', pt: 'Ex: bob#1928 ou bob', es: 'Ej: bob#1928 o bob'),
             ),
@@ -472,14 +472,14 @@ class _AddFriendDialogState extends ConsumerState<_AddFriendDialog> {
               key: const ValueKey('add_friend_note'),
               controller: _note,
               maxLength: maxNoteLength,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: AppColors.textPrimary),
               decoration: fieldDecoration.copyWith(
                 labelText: tx(
                   en: 'Why are you adding them? (optional)',
                   pt: 'Por que você está adicionando? (opcional)',
                   es: '¿Por qué lo agregas? (opcional)',
                 ),
-                labelStyle: const TextStyle(color: AppColors.textMuted),
+                labelStyle: TextStyle(color: AppColors.textMuted),
               ),
             ),
           ] else
@@ -506,7 +506,7 @@ class _AddFriendDialogState extends ConsumerState<_AddFriendDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(
             tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-            style: const TextStyle(color: AppColors.textMuted),
+            style: TextStyle(color: AppColors.textMuted),
           ),
         ),
         ElevatedButton(

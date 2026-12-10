@@ -63,7 +63,7 @@ class _ScreenSourcePickerState extends State<ScreenSourcePicker> {
       return Center(
         child: Text(
           tx(en: 'Nothing to share here', pt: 'Nada para compartilhar aqui', es: 'Nada para compartir aquí'),
-          style: const TextStyle(color: AppColors.textMuted),
+          style: TextStyle(color: AppColors.textMuted),
         ),
       );
     }

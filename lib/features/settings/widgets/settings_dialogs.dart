@@ -186,7 +186,7 @@ class _UniqueNameDialogState extends ConsumerState<UniqueNameDialog> {
                 pt: '3 a 20 caracteres: letras, números, pontos e sublinhados. Amigos podem te adicionar com ele.',
                 es: 'De 3 a 20 caracteres: letras, números, puntos y guiones bajos. Tus amigos pueden añadirte con él.',
               ),
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
             if (cooldown != null)
               Padding(
@@ -324,7 +324,7 @@ class _TwoFactorDialogState extends ConsumerState<TwoFactorDialog> {
         SelectableText(
           codes.join('\n'),
           key: const ValueKey('two_factor_recovery_codes'),
-          style: const TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan),
+          style: TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan),
         ),
       ];
     } else if (widget.enabled) {
@@ -351,7 +351,7 @@ class _TwoFactorDialogState extends ConsumerState<TwoFactorDialog> {
             pt: 'Adicione esta chave no seu app autenticador e digite o código de 6 números.',
             es: 'Añade esta clave a tu app autenticadora y escribe el código de 6 números.',
           ),
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 12),
         if (setup == null)
@@ -363,7 +363,7 @@ class _TwoFactorDialogState extends ConsumerState<TwoFactorDialog> {
                 child: SelectableText(
                   setup.secret,
                   key: const ValueKey('two_factor_secret'),
-                  style: const TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan),
+                  style: TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan),
                 ),
               ),
               IconButton(

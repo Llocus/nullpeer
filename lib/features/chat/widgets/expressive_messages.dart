@@ -133,9 +133,9 @@ class GifBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
     decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(4)),
-    child: const Text(
+    child: Text(
       'GIF',
-      style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+      style: TextStyle(color: AppColors.textPrimary, fontSize: 9, fontWeight: FontWeight.bold),
     ),
   );
 }
@@ -175,7 +175,7 @@ class BlobImage extends ConsumerWidget {
               Positioned.fill(
                 child: Image.memory(preview, fit: fit, filterQuality: FilterQuality.medium),
               ),
-            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.neonCyan)),
+            SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.neonCyan)),
           ],
         ),
       },
@@ -192,7 +192,7 @@ class _Missing extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
     child: Center(
-      child: Icon(Icons.sticky_note_2_outlined, color: Colors.white24, size: size * 0.3),
+      child: Icon(Icons.sticky_note_2_outlined, color: AppColors.ink(0.24), size: size * 0.3),
     ),
   );
 }

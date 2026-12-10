@@ -24,11 +24,18 @@ class _WebRtcSession implements PeerSession {
   _WebRtcSession(this._connection) {
     _connection.onDataChannel = _adopt;
     _connection.onConnectionState = (state) {
+      _stalled?.cancel();
+      _stalled = null;
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed || state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
         _fail(StateError('peer connection $state'));
+      } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+        _stalled = Timer(_stallTimeout, () => _fail(StateError('peer connection stalled')));
       }
     };
   }
+
+  static const _stallTimeout = Duration(seconds: 8);
+  Timer? _stalled;
 
   static const _label = 'nullpeer';
   static const _gatherTimeout = Duration(seconds: 4);
@@ -106,6 +113,7 @@ class _WebRtcSession implements PeerSession {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _stalled?.cancel();
     _fail(StateError('closed'));
     await _connection.close();
     await _connection.dispose();

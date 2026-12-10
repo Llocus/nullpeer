@@ -84,10 +84,10 @@ class _SharePickerState extends ConsumerState<SharePicker> {
               TextField(
                 controller: _ctrl,
                 autofocus: MediaQuery.sizeOf(context).width >= 700,
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: AppColors.textPrimary),
                 decoration: InputDecoration(
                   hintText: tx(en: 'Search…', pt: 'Buscar…', es: 'Buscar…'),
-                  prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
+                  prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
                   filled: true,
                   fillColor: AppColors.searchField,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
@@ -99,7 +99,7 @@ class _SharePickerState extends ConsumerState<SharePicker> {
                       padding: const EdgeInsets.all(24),
                       child: Text(
                         tx(en: 'No conversations', pt: 'Nenhuma conversa', es: 'Sin conversaciones'),
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(color: AppColors.textSecondary),
                       ),
                     )
                   : Flexible(
@@ -114,10 +114,10 @@ class _SharePickerState extends ConsumerState<SharePicker> {
                               radius: 18,
                               backgroundColor: target.saved ? AppColors.neonCyan.withValues(alpha: 0.2) : AppColors.forId(target.id),
                               child: target.saved
-                                  ? const Icon(Icons.bookmark_rounded, size: 18, color: AppColors.neonCyan)
+                                  ? Icon(Icons.bookmark_rounded, size: 18, color: AppColors.neonCyan)
                                   : target.group
-                                  ? const Icon(Icons.groups_rounded, size: 18, color: Colors.white)
-                                  : Text(target.name.characters.first.toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 14)),
+                                  ? Icon(Icons.groups_rounded, size: 18, color: AppColors.textPrimary)
+                                  : Text(target.name.characters.first.toUpperCase(), style: TextStyle(color: AppColors.textPrimary, fontSize: 14)),
                             ),
                             title: Text(target.name, style: const TextStyle(fontSize: 14)),
                             onTap: () {
@@ -172,7 +172,7 @@ class _SharePreview extends StatelessWidget {
                   Expanded(
                     child: Text(
                       item.isFile ? item.name : (item.text ?? ''),
-                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -184,7 +184,7 @@ class _SharePreview extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 tx(en: '+${items.length - 3} more', pt: '+${items.length - 3} mais', es: '+${items.length - 3} más'),
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
               ),
             ),
         ],

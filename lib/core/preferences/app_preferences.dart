@@ -38,6 +38,10 @@ class AppPreferences {
 
   Future<void> setReadReceipts(String userId, bool value) => _preferences.setBool(_userKey(userId, 'read_receipts'), value);
 
+  bool googleEmojiMix(String userId) => _preferences.getBool(_userKey(userId, 'google_emoji_mix')) ?? true;
+
+  Future<void> setGoogleEmojiMix(String userId, bool value) => _preferences.setBool(_userKey(userId, 'google_emoji_mix'), value);
+
   bool sendWithEnter(String userId) => _preferences.getBool(_userKey(userId, 'send_with_enter')) ?? true;
 
   Future<void> setSendWithEnter(String userId, bool value) => _preferences.setBool(_userKey(userId, 'send_with_enter'), value);
@@ -162,6 +166,10 @@ class AppPreferences {
   String? get accentColor => _preferences.getString('nullpeer.accent_color');
 
   Future<void> setAccentColor(String value) => _preferences.setString('nullpeer.accent_color', value);
+
+  String? get themeSettings => _preferences.getString('nullpeer.theme');
+
+  Future<void> setThemeSettings(String value) => _preferences.setString('nullpeer.theme', value);
 
   String? get messageSpacing => _preferences.getString('nullpeer.message_spacing');
 

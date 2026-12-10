@@ -177,7 +177,7 @@ class _Strip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: AppColors.serverBackground,
       border: Border(bottom: BorderSide(color: Colors.black54)),
     ),
@@ -199,7 +199,7 @@ class _Strip extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                 ),
               ],
             ),

@@ -54,7 +54,7 @@ class _FriendList extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             tx(en: 'No friends to add', pt: 'Nenhum amigo para adicionar', es: 'No hay amigos para agregar'),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
           ),
         ),
       );
@@ -74,7 +74,7 @@ class _FriendList extends StatelessWidget {
           secondary: AppAvatar(photo: contact.photo, name: contact.name, radius: 18),
           title: Text(
             contact.name,
-            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w600),
           ),
         );
       },
@@ -128,7 +128,7 @@ class _FriendPickerState extends ConsumerState<_FriendPicker> {
                   Expanded(
                     child: Text(
                       widget.title,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                      style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
                     ),
                   ),
                   FilledButton(
@@ -148,7 +148,7 @@ class _FriendPickerState extends ConsumerState<_FriendPicker> {
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
             ),
-            const Divider(color: AppColors.border, height: 1),
+            Divider(color: AppColors.border, height: 1),
             Expanded(
               child: _FriendList(contacts: contacts, selected: _selected, onToggle: _toggle, controller: scroll),
             ),
@@ -248,7 +248,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
                   Expanded(
                     child: Text(
                       tx(en: 'New group', pt: 'Novo grupo', es: 'Nuevo grupo'),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                      style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
                     ),
                   ),
                   FilledButton(
@@ -273,7 +273,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
                       customBorder: const CircleBorder(),
                       onTap: _pickPhoto,
                       child: photo == null
-                          ? const CircleAvatar(
+                          ? CircleAvatar(
                               radius: 26,
                               backgroundColor: AppColors.bubbleFriend,
                               child: Icon(Icons.add_a_photo_outlined, color: AppColors.neonCyan),
@@ -288,7 +288,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
                       controller: _name,
                       maxLength: GroupState.maxNameLength,
                       autofocus: true,
-                      style: const TextStyle(color: Colors.white),
+                      style: TextStyle(color: AppColors.textPrimary),
                       decoration: InputDecoration(
                         labelText: tx(en: 'Group name', pt: 'Nome do grupo', es: 'Nombre del grupo'),
                         counterText: '',
@@ -313,7 +313,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
                     pt: 'Participantes: ${_selected.length + 1} de ${GroupState.maxMembers}',
                     es: 'Participantes: ${_selected.length + 1} de ${GroupState.maxMembers}',
                   ),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
               ),
             ),
@@ -325,7 +325,7 @@ class _CreateGroupSheetState extends ConsumerState<_CreateGroupSheet> {
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
             ),
-            const Divider(color: AppColors.border, height: 1),
+            Divider(color: AppColors.border, height: 1),
             Expanded(
               child: _FriendList(contacts: contacts, selected: _selected, onToggle: _toggle, controller: scroll),
             ),

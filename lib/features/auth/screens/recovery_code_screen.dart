@@ -49,7 +49,7 @@ class _RecoveryCodeDialogState extends State<_RecoveryCodeDialog> {
       children: [
         Text(
           label,
-          style: const TextStyle(color: Colors.white38, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1),
+          style: TextStyle(color: AppColors.ink(0.38), fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1),
         ),
         const SizedBox(height: 4),
         Container(
@@ -111,7 +111,7 @@ class _RecoveryCodeDialogState extends State<_RecoveryCodeDialog> {
           Text(
             tx(en: 'Save your recovery data', pt: 'Salve seus dados de recuperação', es: 'Guarda tus datos de recuperación'),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20),
+            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w900, fontSize: 20),
           ),
         ],
       ),
@@ -127,7 +127,7 @@ class _RecoveryCodeDialogState extends State<_RecoveryCodeDialog> {
             ),
             if (widget.email != null) ...[
               const SizedBox(height: 12),
-              _infoBox(tx(en: 'SECRET ID', pt: 'ID SECRETO', es: 'ID SECRETO'), widget.loginId, Colors.white38),
+              _infoBox(tx(en: 'SECRET ID', pt: 'ID SECRETO', es: 'ID SECRETO'), widget.loginId, AppColors.ink(0.38)),
             ],
             if (widget.handle != null && widget.handle!.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -163,7 +163,7 @@ class _RecoveryCodeDialogState extends State<_RecoveryCodeDialog> {
                   child: _actionButton(
                     icon: Icons.copy_all_rounded,
                     label: tx(en: 'Copy text', pt: 'Copiar texto', es: 'Copiar texto'),
-                    color: Colors.white70,
+                    color: AppColors.ink(0.7),
                     onTap: () async {
                       final messenger = ScaffoldMessenger.of(context);
                       await Clipboard.setData(ClipboardData(text: _clipboardText));

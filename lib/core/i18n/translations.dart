@@ -121,7 +121,7 @@ const Map<String, _Text> _errors = {
   'ERR_FORBIDDEN': (en: 'Access denied', pt: 'Acesso negado', es: 'Acceso denegado'),
   'ERR_INTERNAL': (en: 'Server error. Try again.', pt: 'Erro no servidor. Tente novamente.', es: 'Error del servidor. Inténtalo de nuevo.'),
   'ERR_INVALID_ACTION': (en: 'Invalid action', pt: 'Ação inválida', es: 'Acción inválida'),
-  'ERR_INVALID_CREDENTIALS': (en: 'Invalid ID or access key', pt: 'ID ou chave de acesso inválida', es: 'ID o clave de acceso inválida'),
+  'ERR_INVALID_CREDENTIALS': (en: 'Invalid ID or password', pt: 'ID ou senha inválidos', es: 'ID o contraseña inválidos'),
   'ERR_INVALID_DEVICE_SIGNATURE': (
     en: 'Device key could not be verified',
     pt: 'A chave do dispositivo não pôde ser verificada',

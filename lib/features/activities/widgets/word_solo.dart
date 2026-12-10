@@ -49,12 +49,12 @@ class _WordSoloDialogState extends State<WordSoloDialog> {
                   Expanded(
                     child: Text(
                       tx(en: 'Word of the day', pt: 'Termo do dia', es: 'Palabra del día'),
-                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                   ),
                   IconButton(
                     tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                    icon: const Icon(Icons.close, color: Colors.white70),
+                    icon: Icon(Icons.close, color: AppColors.ink(0.7)),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],

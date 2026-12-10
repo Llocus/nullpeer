@@ -396,7 +396,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
                             opacity: (1 - _heart.value).clamp(0, 1),
                             child: Transform.scale(
                               scale: 0.5 + value,
-                              child: const Icon(Icons.favorite, size: 96, color: AppColors.neonCyan),
+                              child: Icon(Icons.favorite, size: 96, color: AppColors.neonCyan),
                             ),
                           );
                         },
@@ -424,7 +424,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
                               ),
                               Text(
                                 StoryStyle.age(story.date),
-                                style: const TextStyle(color: AppColors.neonCyan, fontSize: 10, fontWeight: FontWeight.w500),
+                                style: TextStyle(color: AppColors.neonCyan, fontSize: 10, fontWeight: FontWeight.w500),
                               ),
                             ],
                           ),
@@ -518,7 +518,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.remove_red_eye_outlined, color: AppColors.neonCyan, size: 15),
+                              Icon(Icons.remove_red_eye_outlined, color: AppColors.neonCyan, size: 15),
                               const SizedBox(width: 6),
                               Text(
                                 story.viewers.length == 1
@@ -534,11 +534,11 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
                                 const SizedBox(width: 8),
                                 Container(width: 1, height: 12, color: Colors.white24),
                                 const SizedBox(width: 8),
-                                const Icon(Icons.favorite, color: AppColors.neonCyan, size: 14),
+                                Icon(Icons.favorite, color: AppColors.neonCyan, size: 14),
                                 const SizedBox(width: 4),
                                 Text(
                                   '${story.likes}',
-                                  style: const TextStyle(color: AppColors.neonCyan, fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: TextStyle(color: AppColors.neonCyan, fontSize: 12, fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ],
@@ -579,7 +579,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(24),
-                                  borderSide: const BorderSide(color: AppColors.neonCyan),
+                                  borderSide: BorderSide(color: AppColors.neonCyan),
                                 ),
                               ),
                             ),
@@ -588,7 +588,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
                           if (_reply.text.trim().isNotEmpty)
                             IconButton(
                               key: const ValueKey('story_reply_send'),
-                              icon: const Icon(Icons.send_rounded, color: AppColors.neonCyan),
+                              icon: Icon(Icons.send_rounded, color: AppColors.neonCyan),
                               tooltip: tx(en: 'Send', pt: 'Enviar', es: 'Enviar'),
                               onPressed: () => _sendReply(story),
                             )
@@ -639,7 +639,7 @@ class _ViewersSheet extends ConsumerWidget {
                 child: Center(
                   child: Text(
                     tx(en: 'Nobody has viewed this story yet.', pt: 'Ninguém visualizou este story ainda.', es: 'Nadie ha visto esta historia todavía.'),
-                    style: const TextStyle(color: AppColors.textMuted),
+                    style: TextStyle(color: AppColors.textMuted),
                   ),
                 ),
               )
@@ -659,9 +659,9 @@ class _ViewersSheet extends ConsumerWidget {
                             title: Text(member.name, style: const TextStyle(color: Colors.white)),
                             subtitle: Text(
                               StoryStyle.age(DateTime.fromMillisecondsSinceEpoch(entry.value.at)),
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                             ),
-                            trailing: entry.value.liked ? const Icon(Icons.favorite, color: AppColors.neonCyan, size: 18) : null,
+                            trailing: entry.value.liked ? Icon(Icons.favorite, color: AppColors.neonCyan, size: 18) : null,
                           );
                         },
                       ),

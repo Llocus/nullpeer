@@ -54,11 +54,11 @@ class ActivityPanel extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(color: AppColors.neonCyan),
+            CircularProgressIndicator(color: AppColors.neonCyan),
             const SizedBox(height: 12),
             Text(
               tx(en: 'Connecting to the host...', pt: 'Conectando ao anfitrião...', es: 'Conectando con el anfitrión...'),
-              style: const TextStyle(color: AppColors.textMuted),
+              style: TextStyle(color: AppColors.textMuted),
             ),
           ],
         ),
@@ -110,19 +110,19 @@ class ActivityPanel extends ConsumerWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.sports_esports_rounded, color: AppColors.neonCyan),
+                Icon(Icons.sports_esports_rounded, color: AppColors.neonCyan),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     session == null ? '' : ActivityContent.activityName(session.type.name),
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
                 if (!embedded)
                   IconButton(
                     key: const ValueKey('activity_close'),
                     tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                    icon: const Icon(Icons.close, color: Colors.white70),
+                    icon: Icon(Icons.close, color: AppColors.ink(0.7)),
                     onPressed: () => Navigator.pop(context),
                   ),
               ],
@@ -153,7 +153,7 @@ class ActivityPanel extends ConsumerWidget {
                 child: Text(
                   status,
                   key: const ValueKey('activity_status'),
-                  style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.w600),
                 ),
               ),
             if (session != null && session.status != ActivityStatus.ended)
@@ -224,9 +224,9 @@ class _Player extends StatelessWidget {
         width: 12,
         height: 12,
         decoration: BoxDecoration(
-          color: white ? Colors.white : Colors.black,
+          color: white ? AppColors.textPrimary : Colors.black,
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white38),
+          border: Border.all(color: AppColors.ink(0.38)),
         ),
       ),
       const SizedBox(width: 6),
@@ -235,7 +235,7 @@ class _Player extends StatelessWidget {
         child: Text(
           label,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+          style: TextStyle(color: AppColors.ink(0.7), fontSize: 13),
         ),
       ),
     ],

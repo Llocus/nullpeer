@@ -12,6 +12,7 @@ import '../../../core/ui/app_avatar.dart';
 import '../../../widgets/app_logo.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../auth/widgets/accessibility_button.dart';
+import '../../auth/widgets/code_prompt.dart';
 import '../../chat/models/presence.dart';
 import '../../chat/providers/chat_providers.dart';
 import '../../lock/app_lock_card.dart';
@@ -33,6 +34,7 @@ import '../providers/appearance_provider.dart';
 import '../widgets/language_selector.dart';
 import '../../../core/background/background_connection.dart';
 import '../widgets/background_section.dart';
+import '../widgets/themes_section.dart';
 import '../widgets/transcription_section.dart';
 import '../widgets/settings_dialogs.dart';
 import '../../security/services/permission_manager.dart';
@@ -41,7 +43,7 @@ import '../../security/widgets/app_health_card.dart';
 
 final accountServiceProvider = Provider<AccountService>((ref) => AccountService(ref.watch(apiClientProvider)));
 
-enum SettingsTab { account, devices, privacy, chats, notifications, audio, security, appearance }
+enum SettingsTab { account, devices, privacy, chats, notifications, audio, security, themes, appearance, version }
 
 extension on SettingsTab {
   IconData get icon => switch (this) {
@@ -52,7 +54,9 @@ extension on SettingsTab {
     SettingsTab.notifications => Icons.notifications,
     SettingsTab.audio => Icons.headset_mic,
     SettingsTab.security => Icons.shield,
-    SettingsTab.appearance => Icons.palette,
+    SettingsTab.themes => Icons.brush,
+    SettingsTab.appearance => Icons.tune,
+    SettingsTab.version => Icons.system_update,
   };
 
   IconData get outlined => switch (this) {
@@ -63,7 +67,9 @@ extension on SettingsTab {
     SettingsTab.notifications => Icons.notifications_none,
     SettingsTab.audio => Icons.headset_mic_outlined,
     SettingsTab.security => Icons.shield_outlined,
-    SettingsTab.appearance => Icons.palette_outlined,
+    SettingsTab.themes => Icons.brush_outlined,
+    SettingsTab.appearance => Icons.tune_outlined,
+    SettingsTab.version => Icons.system_update_outlined,
   };
 
   String get navLabel => switch (this) {
@@ -74,7 +80,9 @@ extension on SettingsTab {
     SettingsTab.notifications => tx(en: 'Notifications', pt: 'Notificações', es: 'Notificaciones'),
     SettingsTab.audio => tx(en: 'Voice & video', pt: 'Voz e vídeo', es: 'Voz y vídeo'),
     SettingsTab.security => tx(en: 'Security & keys', pt: 'Segurança & Chaves', es: 'Seguridad y claves'),
+    SettingsTab.themes => tx(en: 'Themes', pt: 'Temas', es: 'Temas'),
     SettingsTab.appearance => tx(en: 'Appearance', pt: 'Aparência', es: 'Apariencia'),
+    SettingsTab.version => tx(en: 'Version', pt: 'Versão', es: 'Versión'),
   };
 
   String get pillLabel => switch (this) {
@@ -91,7 +99,9 @@ extension on SettingsTab {
     SettingsTab.notifications => tx(en: 'Notifications', pt: 'Notificações', es: 'Notificaciones'),
     SettingsTab.audio => tx(en: 'Voice & video', pt: 'Voz e vídeo', es: 'Voz y vídeo'),
     SettingsTab.security => tx(en: 'Security & encryption', pt: 'Segurança & Criptografia', es: 'Seguridad y cifrado'),
+    SettingsTab.themes => tx(en: 'Themes & customization', pt: 'Temas & Personalização', es: 'Temas y personalización'),
     SettingsTab.appearance => tx(en: 'Appearance & interface', pt: 'Aparência & Interface', es: 'Apariencia e interfaz'),
+    SettingsTab.version => tx(en: 'Version & updates', pt: 'Versão & Atualizações', es: 'Versión y actualizaciones'),
   };
 
   String get sectionTitle => switch (this) {
@@ -102,7 +112,9 @@ extension on SettingsTab {
     SettingsTab.notifications => tx(en: 'Notifications', pt: 'Notificações', es: 'Notificaciones'),
     SettingsTab.audio => tx(en: 'Voice & video', pt: 'Voz e vídeo', es: 'Voz y vídeo'),
     SettingsTab.security => tx(en: 'Security & keys', pt: 'Segurança & Chaves', es: 'Seguridad y claves'),
+    SettingsTab.themes => tx(en: 'Themes', pt: 'Temas', es: 'Temas'),
     SettingsTab.appearance => tx(en: 'App appearance', pt: 'Aparência do Aplicativo', es: 'Apariencia de la app'),
+    SettingsTab.version => tx(en: 'Version', pt: 'Versão', es: 'Versión'),
   };
 
   String get sectionSubtitle => switch (this) {
@@ -133,11 +145,13 @@ extension on SettingsTab {
       pt: 'Senha, verificação em duas etapas e sessões',
       es: 'Contraseña, verificación en dos pasos y sesiones',
     ),
-    SettingsTab.appearance => tx(
-      en: 'Accessibility, language and updates',
-      pt: 'Acessibilidade, idioma e atualizações',
-      es: 'Accesibilidad, idioma y actualizaciones',
+    SettingsTab.themes => tx(
+      en: 'Light and dark themes, colors, fonts, chat backgrounds and video player',
+      pt: 'Temas claros e escuros, cores, fontes, fundos de conversa e player de vídeo',
+      es: 'Temas claros y oscuros, colores, fuentes, fondos de chat y reproductor',
     ),
+    SettingsTab.appearance => tx(en: 'Accessibility and language', pt: 'Acessibilidade e idioma', es: 'Accesibilidad e idioma'),
+    SettingsTab.version => tx(en: 'Installed version and updates', pt: 'Versão instalada e atualizações', es: 'Versión instalada y actualizaciones'),
   };
 
   Color get accent => switch (this) {
@@ -180,7 +194,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     SettingsTab.notifications => const _NotificationsTab(),
     SettingsTab.audio => const _AudioTab(),
     SettingsTab.security => const _SecurityTab(),
+    SettingsTab.themes => const ThemesTab(),
     SettingsTab.appearance => const _AppearanceTab(),
+    SettingsTab.version => const _VersionTab(),
   };
 
   void _jump(SettingsTab tab) {
@@ -210,13 +226,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           decoration: BoxDecoration(color: selected ? AppColors.bubbleFriend : Colors.transparent, borderRadius: BorderRadius.circular(6)),
           child: Row(
             children: [
-              Icon(selected ? tab.icon : tab.outlined, color: selected ? Colors.white : AppColors.textMuted, size: 19),
+              Icon(selected ? tab.icon : tab.outlined, color: selected ? AppColors.textPrimary : AppColors.textMuted, size: 19),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   tab.navLabel,
                   style: TextStyle(
-                    color: selected ? Colors.white : AppColors.textMuted,
+                    color: selected ? AppColors.textPrimary : AppColors.textMuted,
                     fontWeight: selected ? FontWeight.bold : FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -233,7 +249,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
     child: Text(
       title,
-      style: const TextStyle(color: AppColors.textSecondary, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+      style: TextStyle(color: AppColors.textSecondary, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8),
     ),
   );
 
@@ -243,7 +259,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       children: [
         Container(
           width: 250,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.sidePanel,
             border: Border(right: BorderSide(color: AppColors.border, width: 0.8)),
           ),
@@ -252,24 +268,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(bottom: BorderSide(color: AppColors.border, width: 0.8)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.settings, color: AppColors.neonCyan, size: 22),
+                    Icon(Icons.settings, color: AppColors.neonCyan, size: 22),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         tx(en: 'Settings', pt: 'Configurações', es: 'Configuración'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17, letterSpacing: 0.3),
+                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 17, letterSpacing: 0.3),
                       ),
                     ),
                     if (widget.onClose != null)
                       IconButton(
                         key: const ValueKey('settings_close'),
                         tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                        icon: const Icon(Icons.close, color: AppColors.textMuted, size: 18),
+                        icon: Icon(Icons.close, color: AppColors.textMuted, size: 18),
                         onPressed: widget.onClose,
                       ),
                   ],
@@ -285,8 +301,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _navHeader(tx(en: 'APP SETTINGS', pt: 'CONFIGURAÇÕES DO APP', es: 'AJUSTES DE LA APP')),
                     _navItem(SettingsTab.notifications),
                     _navItem(SettingsTab.audio),
+                    _navItem(SettingsTab.themes),
                     _navItem(SettingsTab.appearance),
-                    const Padding(
+                    _navItem(SettingsTab.version),
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                       child: Divider(color: AppColors.border, height: 1),
                     ),
@@ -313,7 +331,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(top: BorderSide(color: AppColors.border, width: 0.5)),
                 ),
                 child: Row(
@@ -323,7 +341,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Expanded(
                       child: Text(
                         tx(en: 'NullPeer\nEnd-to-end encrypted', pt: 'NullPeer\nCriptografia de ponta a ponta', es: 'NullPeer\nCifrado de extremo a extremo'),
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
                       ),
                     ),
                   ],
@@ -337,7 +355,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(bottom: BorderSide(color: AppColors.border, width: 0.8)),
                 ),
                 child: Row(
@@ -346,7 +364,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(width: 10),
                     Text(
                       _tab.title,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                      style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
                     ),
                   ],
                 ),
@@ -388,7 +406,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(width: 6),
               Text(
                 tab.pillLabel,
-                style: TextStyle(color: selected ? Colors.white : AppColors.textMuted, fontWeight: selected ? FontWeight.bold : FontWeight.w500, fontSize: 12),
+                style: TextStyle(
+                  color: selected ? AppColors.textPrimary : AppColors.textMuted,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
@@ -401,7 +423,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Column(
       children: [
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: AppColors.sidePanel,
             border: Border(bottom: BorderSide(color: AppColors.border, width: 0.8)),
           ),
@@ -454,12 +476,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 class _CategoryHeader extends StatelessWidget {
-  const _CategoryHeader({required this.icon, required this.title, required this.subtitle, this.color = AppColors.neonCyan});
+  const _CategoryHeader({required this.icon, required this.title, required this.subtitle, Color? color}) : _color = color;
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final Color color;
+  final Color? _color;
+
+  Color get color => _color ?? AppColors.neonCyan;
 
   @override
   Widget build(BuildContext context) {
@@ -479,9 +503,9 @@ class _CategoryHeader extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.2),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.2),
                 ),
-                Text(subtitle, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                Text(subtitle, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
               ],
             ),
           ),
@@ -501,7 +525,7 @@ class _SectionHeader extends StatelessWidget {
     padding: const EdgeInsets.only(left: 4, bottom: 8),
     child: Text(
       title,
-      style: const TextStyle(color: AppColors.textMuted, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+      style: TextStyle(color: AppColors.textMuted, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8),
     ),
   );
 }
@@ -548,10 +572,10 @@ class _SwitchTile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                Text(subtitle, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
               ],
             ),
           ),
@@ -584,18 +608,18 @@ class _CopyRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
               const SizedBox(height: 2),
               Text(
                 value,
-                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
               ),
-              if (description != null) ...[const SizedBox(height: 2), Text(description!, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11))],
+              if (description != null) ...[const SizedBox(height: 2), Text(description!, style: TextStyle(color: AppColors.textSecondary, fontSize: 11))],
             ],
           ),
         ),
         IconButton(
-          icon: const Icon(Icons.copy, size: 16, color: AppColors.neonCyan),
+          icon: Icon(Icons.copy, size: 16, color: AppColors.neonCyan),
           tooltip: tx(en: 'Copy $label', pt: 'Copiar $label', es: 'Copiar $label'),
           onPressed: () {
             Clipboard.setData(ClipboardData(text: value));
@@ -608,21 +632,16 @@ class _CopyRow extends StatelessWidget {
 }
 
 class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.color = AppColors.neonCyan,
-    this.trailing,
-  });
+  const _ActionTile({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, Color? color, this.trailing})
+    : _color = color;
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? _color;
+
+  Color get color => _color ?? AppColors.neonCyan;
   final Widget? trailing;
 
   @override
@@ -632,9 +651,9 @@ class _ActionTile extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(
         title,
-        style: TextStyle(color: color == AppColors.neonCyan ? Colors.white : color, fontWeight: FontWeight.bold, fontSize: 14),
+        style: TextStyle(color: _color == null ? AppColors.textPrimary : color, fontWeight: FontWeight.bold, fontSize: 14),
       ),
-      subtitle: Text(subtitle, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+      subtitle: Text(subtitle, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
       trailing: trailing ?? Icon(Icons.chevron_right, color: color),
       onTap: onTap,
     );
@@ -653,10 +672,10 @@ class _SwitchAccountCard extends StatelessWidget {
         borderColor: AppColors.neonCyan.withValues(alpha: 0.35),
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.switch_account_rounded, color: AppColors.neonCyan),
+          leading: Icon(Icons.switch_account_rounded, color: AppColors.neonCyan),
           title: Text(
             tx(en: 'Switch profile', pt: 'Trocar de Perfil', es: 'Cambiar de perfil'),
-            style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold, fontSize: 14),
+            style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold, fontSize: 14),
           ),
           subtitle: Text(
             tx(
@@ -664,9 +683,9 @@ class _SwitchAccountCard extends StatelessWidget {
               pt: 'Alternar para outra conta salva inserindo apenas a senha.',
               es: 'Cambia a otra cuenta guardada ingresando solo la contraseña.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
-          trailing: const Icon(Icons.chevron_right, color: AppColors.neonCyan),
+          trailing: Icon(Icons.chevron_right, color: AppColors.neonCyan),
           onTap: () => showAccountSwitcher(context),
         ),
       ),
@@ -696,7 +715,7 @@ class _LogoutCard extends ConsumerWidget {
             pt: 'Sair deste aparelho com segurança. Você poderá entrar novamente depois.',
             es: 'Cierra sesión en este dispositivo de forma segura. Podrás volver a entrar después.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         trailing: const Icon(Icons.chevron_right, color: AppColors.neonRed),
         onTap: () => confirmLogout(context, ref),
@@ -755,17 +774,17 @@ class _AccountTab extends ConsumerWidget {
                       children: [
                         Text(
                           own.name,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
                         ),
                         const SizedBox(height: 2),
-                        Text(own.handle, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                        Text(own.handle, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
                         if (own.profile.note.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(
                             own.profile.note,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontStyle: FontStyle.italic),
+                            style: TextStyle(color: AppColors.ink(0.7), fontSize: 12, fontStyle: FontStyle.italic),
                           ),
                         ],
                       ],
@@ -780,7 +799,7 @@ class _AccountTab extends ConsumerWidget {
                   key: const ValueKey('settings_edit_profile'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.cyanSecondary,
-                    side: const BorderSide(color: AppColors.cyanSecondary, width: 1.2),
+                    side: BorderSide(color: AppColors.cyanSecondary, width: 1.2),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
@@ -824,7 +843,7 @@ class _AccountTab extends ConsumerWidget {
                   es: 'Comparte este ID para que tus amigos te añadan',
                 ),
               ),
-              const Divider(color: AppColors.border, height: 20),
+              Divider(color: AppColors.border, height: 20),
               _CopyRow(
                 label: tx(en: 'Secret login ID', pt: 'ID de Login Secreto', es: 'ID de inicio secreto'),
                 value: session.loginId,
@@ -834,14 +853,14 @@ class _AccountTab extends ConsumerWidget {
                   es: 'Nunca lo compartas: se usa para iniciar sesión',
                 ),
               ),
-              const Divider(color: AppColors.border, height: 20),
+              Divider(color: AppColors.border, height: 20),
               ListTile(
                 key: const ValueKey('settings_email_tile'),
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.email_outlined, color: AppColors.neonCyan),
+                leading: Icon(Icons.email_outlined, color: AppColors.neonCyan),
                 title: Text(
                   tx(en: 'Email', pt: 'E-mail', es: 'Correo electrónico'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
                 subtitle: Text(
                   session.email.isEmpty
@@ -850,24 +869,24 @@ class _AccountTab extends ConsumerWidget {
                   key: const ValueKey('settings_email_value'),
                   style: TextStyle(color: session.email.isEmpty ? AppColors.statusAway : AppColors.textMuted, fontSize: 12),
                 ),
-                trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+                trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
                 onTap: () => _editEmail(context, ref, currentEmail: session.email),
               ),
-              const Divider(color: AppColors.border, height: 20),
+              Divider(color: AppColors.border, height: 20),
               ListTile(
                 key: const ValueKey('settings_unique_name'),
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.alternate_email, color: AppColors.neonCyan),
+                leading: Icon(Icons.alternate_email, color: AppColors.neonCyan),
                 title: Text(
                   tx(en: 'Unique name', pt: 'Nome único', es: 'Nombre único'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
                 subtitle: Text(
                   session.uniqueName.isEmpty ? tx(en: 'None reserved', pt: 'Nenhum reservado', es: 'Ninguno reservado') : '@${session.uniqueName}',
                   key: const ValueKey('unique_name_value'),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
-                trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+                trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
                 onTap: () => _editUniqueName(context, ref),
               ),
             ],
@@ -982,7 +1001,7 @@ class _EmailDialogState extends ConsumerState<_EmailDialog> {
       backgroundColor: AppColors.dialogBackground,
       title: Text(
         isNew ? tx(en: 'Register email', pt: 'Cadastrar e-mail', es: 'Registrar correo') : tx(en: 'Change email', pt: 'Trocar e-mail', es: 'Cambiar correo'),
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -992,7 +1011,7 @@ class _EmailDialogState extends ConsumerState<_EmailDialog> {
             if (!isNew) ...[
               Text(
                 tx(en: 'Current email: ${widget.currentEmail}', pt: 'E-mail atual: ${widget.currentEmail}', es: 'Correo actual: ${widget.currentEmail}'),
-                style: const TextStyle(color: AppColors.neonCyan, fontSize: 13, fontWeight: FontWeight.w500),
+                style: TextStyle(color: AppColors.neonCyan, fontSize: 13, fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 10),
             ],
@@ -1000,15 +1019,15 @@ class _EmailDialogState extends ConsumerState<_EmailDialog> {
               isNew
                   ? tx(
                       en: 'Link an email to recover your account if you lose your password.',
-                      pt: 'Vincule um e-mail para recuperar sua conta se perder sua chave.',
-                      es: 'Vincula un correo para recuperar tu cuenta si pierdes tu clave.',
+                      pt: 'Vincule um e-mail para recuperar sua conta se perder sua senha.',
+                      es: 'Vincula un correo para recuperar tu cuenta si pierdes tu contraseña.',
                     )
                   : tx(
                       en: 'Enter your new email address. A 6-digit verification code will be sent.',
                       pt: 'Digite seu novo e-mail. Um código de 6 dígitos será enviado.',
                       es: 'Ingresa tu nuevo correo. Se enviará un código de 6 dígitos.',
                     ),
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1036,6 +1055,8 @@ class _EmailDialogState extends ConsumerState<_EmailDialog> {
                 ),
                 onSubmitted: (_) => _confirm(),
               ),
+              const SizedBox(height: 8),
+              const EmailSpamHint(),
             ],
             if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: const TextStyle(color: AppColors.neonRed, fontSize: 12))],
           ],
@@ -1082,7 +1103,7 @@ class _StatusOption extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? Colors.white10 : Colors.transparent,
+          color: selected ? AppColors.ink(0.1) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: selected ? status.color : Colors.transparent),
         ),
@@ -1095,7 +1116,11 @@ class _StatusOption extends ConsumerWidget {
               status.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: selected ? Colors.white : AppColors.textMuted, fontSize: 11, fontWeight: selected ? FontWeight.bold : FontWeight.normal),
+              style: TextStyle(
+                color: selected ? AppColors.textPrimary : AppColors.textMuted,
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              ),
             ),
           ],
         ),
@@ -1182,7 +1207,7 @@ class _DevicesTabState extends ConsumerState<_DevicesTab> {
       );
     }
     if (devices == null) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(24),
         child: Center(child: CircularProgressIndicator(color: AppColors.neonCyan)),
       );
@@ -1200,7 +1225,7 @@ class _DevicesTabState extends ConsumerState<_DevicesTab> {
       ),
       title: Text(
         _platformName(device),
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
       ),
       subtitle: Text(
         isCurrent
@@ -1237,13 +1262,13 @@ class _DevicesTabState extends ConsumerState<_DevicesTab> {
                       pt: 'Nenhum outro dispositivo está conectado à sua conta.',
                       es: 'Ningún otro dispositivo está conectado a tu cuenta.',
                     ),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
                 )
               : Column(
                   children: [
                     for (final device in others) tile(device, isCurrent: false),
-                    const Divider(color: AppColors.border),
+                    Divider(color: AppColors.border),
                     TextButton.icon(
                       key: const ValueKey('settings_remove_other_devices'),
                       style: TextButton.styleFrom(foregroundColor: AppColors.neonRed),
@@ -1334,10 +1359,25 @@ class _PrivacyTabState extends ConsumerState<_PrivacyTab> {
                     setLocal(() {});
                   },
                 ),
-                const Divider(color: AppColors.border, height: 20),
+                Divider(color: AppColors.border, height: 20),
+                _SwitchTile(
+                  key: const ValueKey('settings_google_emoji_mix'),
+                  title: tx(en: 'Google emoji mixes', pt: 'Misturas de emoji do Google', es: 'Mezclas de emoji de Google'),
+                  subtitle: tx(
+                    en: 'Shows Emoji Kitchen mixes when you type one or two emojis. The images come from Google, which sees which emojis you mix. Whoever receives them does not contact Google. Off: only NullPeer mixes, made on your device.',
+                    pt: 'Mostra as misturas do Emoji Kitchen quando você digita um ou dois emojis. As imagens vêm do Google, que vê quais emojis você mistura. Quem recebe não fala com o Google. Desligado: só as misturas do NullPeer, feitas no seu aparelho.',
+                    es: 'Muestra las mezclas de Emoji Kitchen cuando escribes uno o dos emojis. Las imágenes vienen de Google, que ve qué emojis mezclas. Quien las recibe no contacta a Google. Apagado: solo las mezclas de NullPeer, hechas en tu dispositivo.',
+                  ),
+                  value: preferences.googleEmojiMix(userId),
+                  onChanged: (value) async {
+                    await preferences.setGoogleEmojiMix(userId, value);
+                    setLocal(() {});
+                  },
+                ),
+                Divider(color: AppColors.border, height: 20),
                 Text(
                   tx(en: 'Who can send you friend requests', pt: 'Quem pode te enviar pedidos de amizade', es: 'Quién puede enviarte solicitudes'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
                 if (_mode != null)
@@ -1361,7 +1401,7 @@ class _PrivacyTabState extends ConsumerState<_PrivacyTab> {
                     onSelectionChanged: (selection) => _apply(() => _friends.setRequestMode(selection.first)),
                   ),
                 if (_loginByHandle != null) ...[
-                  const Divider(color: AppColors.border, height: 20),
+                  Divider(color: AppColors.border, height: 20),
                   _SwitchTile(
                     key: const ValueKey('settings_login_by_handle'),
                     title: tx(en: 'Sign in with public handle', pt: 'Entrar com o handle público', es: 'Iniciar sesión con el handle público'),
@@ -1386,7 +1426,7 @@ class _PrivacyTabState extends ConsumerState<_PrivacyTab> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
                       tx(en: 'You have not blocked anyone.', pt: 'Você não bloqueou ninguém.', es: 'No has bloqueado a nadie.'),
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                     ),
                   )
                 : Column(
@@ -1396,7 +1436,7 @@ class _PrivacyTabState extends ConsumerState<_PrivacyTab> {
                           key: ValueKey('blocked_${user.id}'),
                           contentPadding: EdgeInsets.zero,
                           leading: AppAvatar(name: user.handle),
-                          title: Text(user.uniqueName.isEmpty ? user.handle : '@${user.uniqueName}', style: const TextStyle(color: Colors.white)),
+                          title: Text(user.uniqueName.isEmpty ? user.handle : '@${user.uniqueName}', style: TextStyle(color: AppColors.textPrimary)),
                           trailing: TextButton(
                             onPressed: () => _apply(() async {
                               await _friends.unblock(user.id);
@@ -1488,7 +1528,7 @@ class _NotificationsTabState extends ConsumerState<_NotificationsTab> {
       if (mounted) setState(() {});
     }
 
-    const divider = Divider(color: AppColors.border, height: 16);
+    final divider = Divider(color: AppColors.border, height: 16);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1554,7 +1594,7 @@ class _NotificationsTabState extends ConsumerState<_NotificationsTab> {
               divider,
               Text(
                 tx(en: 'What the notification shows', pt: 'O que a notificação mostra', es: 'Qué muestra la notificación'),
-                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -1571,7 +1611,7 @@ class _NotificationsTabState extends ConsumerState<_NotificationsTab> {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(_detailExplanation(detail), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              Text(_detailExplanation(detail), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
               divider,
               _SwitchTile(
                 key: const ValueKey('settings_quiet_when_busy'),
@@ -1665,7 +1705,7 @@ class _ChatsTabState extends ConsumerState<_ChatsTab> {
                     ),
                     ElevatedButton(
                       key: const ValueKey('settings_clear_history_confirm'),
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
                       onPressed: () => Navigator.pop(dialogContext, true),
                       child: Text(tx(en: 'Clear', pt: 'Limpar', es: 'Vaciar')),
                     ),
@@ -1765,7 +1805,7 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
                   if (changed == true && context.mounted) _notify(context, tx(en: 'Password updated', pt: 'Senha atualizada', es: 'Contraseña actualizada'));
                 },
               ),
-              const Divider(color: AppColors.border, height: 1),
+              Divider(color: AppColors.border, height: 1),
               _ActionTile(
                 key: const ValueKey('settings_two_factor'),
                 icon: Icons.verified_user_outlined,
@@ -1813,9 +1853,9 @@ class _SecurityTabState extends ConsumerState<_SecurityTab> {
                   leading: Icon(Icons.key, color: session.current ? AppColors.neonGreen : AppColors.textMuted),
                   title: Text(
                     session.current ? tx(en: 'Current session', pt: 'Sessão atual', es: 'Sesión actual') : tx(en: 'Session', pt: 'Sessão', es: 'Sesión'),
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                   ),
-                  subtitle: Text(format.formatMediumDate(session.lastUsedAt), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  subtitle: Text(format.formatMediumDate(session.lastUsedAt), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                   trailing: session.current
                       ? null
                       : IconButton(
@@ -1873,14 +1913,14 @@ class _InfoRow extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Flexible(
-        child: Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+        child: Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
       ),
       const SizedBox(width: 8),
       Flexible(
         child: Text(
           value,
           textAlign: TextAlign.end,
-          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w500),
         ),
       ),
     ],
@@ -1897,24 +1937,6 @@ class _AppearanceTab extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeader(tx(en: 'ACCENT COLOR', pt: 'COR DE DESTAQUE', es: 'COLOR DE DESTACADO')),
-        _Card(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final option in AccentColorOption.values)
-                ChoiceChip(
-                  key: ValueKey('settings_accent_${option.name}'),
-                  label: Text(option.label),
-                  selected: appearance.accentColor == option,
-                  avatar: CircleAvatar(radius: 8, backgroundColor: option.color),
-                  onSelected: (_) => notifier.setAccentColor(option),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
         _SectionHeader(tx(en: 'MESSAGE SPACING', pt: 'ESPAÇAMENTO DE MENSAGENS', es: 'ESPACIADO DE MENSAJES')),
         _Card(
           child: Wrap(
@@ -1940,12 +1962,22 @@ class _AppearanceTab extends ConsumerWidget {
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: DropdownButtonHideUnderline(child: LanguageSelector()),
         ),
-        const SizedBox(height: 14),
-        _SectionHeader(tx(en: 'SYSTEM UPDATES', pt: 'ATUALIZAÇÕES DO SISTEMA', es: 'ACTUALIZACIONES DEL SISTEMA')),
-        const _Card(child: _UpdatePanel()),
       ],
     );
   }
+}
+
+class _VersionTab extends StatelessWidget {
+  const _VersionTab();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _SectionHeader(tx(en: 'SYSTEM UPDATES', pt: 'ATUALIZAÇÕES DO SISTEMA', es: 'ACTUALIZACIONES DEL SISTEMA')),
+      const _Card(child: _UpdatePanel()),
+    ],
+  );
 }
 
 class _UpdatePanel extends ConsumerWidget {
@@ -1993,12 +2025,12 @@ class _UpdatePanel extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.system_update_alt, color: AppColors.neonCyan, size: 20),
+            Icon(Icons.system_update_alt, color: AppColors.neonCyan, size: 20),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 tx(en: 'Continuous update system', pt: 'Sistema de Atualização Contínua', es: 'Sistema de actualización continua'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
               ),
             ),
           ],
@@ -2010,7 +2042,7 @@ class _UpdatePanel extends ConsumerWidget {
             pt: 'As atualizações são assinadas com Ed25519 e verificadas com SHA-256. Correções pequenas chegam como patches, sem reinstalar o app.',
             es: 'Las actualizaciones se firman con Ed25519 y se verifican con SHA-256. Las correcciones pequeñas llegan como parches, sin reinstalar la app.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: 12),
         _InfoRow(
@@ -2037,7 +2069,7 @@ class _UpdatePanel extends ConsumerWidget {
               key: const ValueKey('update_check'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.neonCyan,
-                side: const BorderSide(color: AppColors.neonCyan),
+                side: BorderSide(color: AppColors.neonCyan),
               ),
               onPressed: state.phase == UpdatePhase.checking || state.phase == UpdatePhase.downloading ? null : controller.check,
               icon: const Icon(Icons.refresh, size: 16),

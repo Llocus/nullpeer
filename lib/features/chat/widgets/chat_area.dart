@@ -34,7 +34,10 @@ import '../../calls/providers/call_providers.dart';
 import '../../calls/widgets/active_call.dart';
 import '../../calls/widgets/microphone_access.dart';
 import 'chat_input.dart';
+import '../../settings/widgets/themes_section.dart';
+import 'chat_backdrop.dart';
 import 'desktop_drop_zone.dart';
+import 'emoji_mix_bar.dart';
 import 'expressive_panel.dart';
 import 'forward_dialog.dart';
 import 'friend_profile_dialog.dart';
@@ -298,7 +301,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
         backgroundColor: AppColors.surfaceElevated,
         title: Text(
           tx(en: 'Delete message?', pt: 'Apagar mensagem?', es: '¿Borrar mensaje?'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
         ),
         actions: [
           TextButton(
@@ -403,6 +406,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
           await notes.add('', content: StickerContent(builtin: id));
         case SavedPick(:final sticker):
           await notes.add('', attachment: sticker.attachment, content: const StickerContent());
+        case KitchenPick(:final mix):
+          await notes.add('', attachment: await kitchenAttachment(ref, mix), content: const StickerContent());
       }
       return;
     }
@@ -413,6 +418,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
         await _chat.sendSticker(widget.peerId, builtin: id, replyTo: reply);
       case SavedPick(:final sticker):
         await _chat.sendSticker(widget.peerId, attachment: sticker.attachment, replyTo: reply);
+      case KitchenPick(:final mix):
+        await _chat.sendSticker(widget.peerId, attachment: await kitchenAttachment(ref, mix), replyTo: reply);
     }
   }
 
@@ -538,12 +545,15 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
       if (_group) GroupCallBanner(groupId: widget.peerId),
       if (warning) _IdentityWarning(onTrust: () => _chat.trustIdentity(widget.peerId)),
       Expanded(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: messages.isEmpty
-                ? _EmptyConversation(notes: _notes)
-                : ActivityConversation(conversation: widget.peerId, child: _messageList(messages, contact)),
+        child: StyledConversation(
+          peerId: widget.peerId,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: messages.isEmpty
+                  ? _EmptyConversation(notes: _notes)
+                  : ActivityConversation(conversation: widget.peerId, child: _messageList(messages, contact)),
+            ),
           ),
         ),
       ),
@@ -572,8 +582,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
         ),
     ];
     return DesktopDropZone(
-      onFilesDropped: (files) => _sendFiles(files, '', false),
-      onImagePasted: _pasteImage,
+      onSend: (files, caption) => _sendFiles(files, caption, false),
       child: Container(
         color: AppColors.mainBackground,
         child: Column(
@@ -620,14 +629,14 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
                   call: call,
                   onCall: _startCall,
                 ),
-              const Divider(color: AppColors.border, height: 1),
+              Divider(color: AppColors.border, height: 1),
             ],
             Expanded(
               child: sideBySide
                   ? Row(
                       children: [
                         Expanded(flex: 3, child: callView(beside: true)),
-                        const VerticalDivider(width: 1, color: AppColors.border),
+                        VerticalDivider(width: 1, color: AppColors.border),
                         SizedBox(width: 400, child: Column(children: conversation)),
                       ],
                     )
@@ -643,11 +652,6 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
         ),
       ),
     );
-  }
-
-  Future<void> _pasteImage(Uint8List bytes) async {
-    final file = PreparedFile(bytes: bytes, name: 'pasted_image.png', mime: 'image/png', kind: AttachmentKind.image);
-    await _sendFiles([file], '', false);
   }
 
   Future<void> _startCall(CallKind kind) async {
@@ -776,7 +780,7 @@ class _ContactHeader extends ConsumerWidget {
               IconButton(
                 key: const ValueKey('chat_back'),
                 tooltip: tx(en: 'Back', pt: 'Voltar', es: 'Volver'),
-                icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                icon: Icon(Icons.arrow_back, color: AppColors.textPrimary, size: 20),
                 padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 onPressed: onBack,
@@ -803,7 +807,7 @@ class _ContactHeader extends ConsumerWidget {
                               contact?.name ?? tx(en: 'Unknown', pt: 'Desconhecido', es: 'Desconocido'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: nameStyle(contact, const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                              style: nameStyle(contact, TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
                             ),
                             if (presence != null)
                               Row(
@@ -822,14 +826,14 @@ class _ContactHeader extends ConsumerWidget {
                                   ),
                                   if (contact!.note.isNotEmpty) ...[
                                     const SizedBox(width: 4),
-                                    const Text('•', style: TextStyle(color: AppColors.textSecondary, fontSize: 10)),
+                                    Text('•', style: TextStyle(color: AppColors.textSecondary, fontSize: 10)),
                                     const SizedBox(width: 4),
                                     Flexible(
                                       child: Text(
                                         contact.note,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
+                                        style: TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
                                       ),
                                     ),
                                   ],
@@ -847,7 +851,7 @@ class _ContactHeader extends ConsumerWidget {
             if (call != null && call!.outgoing && call!.phase == CallPhase.outgoing && call!.peerId == peerId) ...[
               Text(
                 tx(en: 'Calling...', pt: 'Chamando...', es: 'Llamando...'),
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
               ),
               const SizedBox(width: 4),
               Consumer(
@@ -887,7 +891,7 @@ class _ContactHeader extends ConsumerWidget {
               ],
             ] else ...[
               IconButton(
-                icon: const Icon(Icons.search, color: AppColors.textMuted, size: 20),
+                icon: Icon(Icons.search, color: AppColors.textMuted, size: 20),
                 padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 tooltip: tx(en: 'Search', pt: 'Pesquisar', es: 'Buscar'),
@@ -896,7 +900,7 @@ class _ContactHeader extends ConsumerWidget {
               if (contact != null)
                 PopupMenuButton<CallKind>(
                   key: const ValueKey('chat_call_menu'),
-                  icon: const Icon(Icons.call, color: AppColors.textMuted, size: 20),
+                  icon: Icon(Icons.call, color: AppColors.textMuted, size: 20),
                   tooltip: tx(en: 'Call', pt: 'Ligar', es: 'Llamar'),
                   color: AppColors.surface,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -912,7 +916,7 @@ class _ContactHeader extends ConsumerWidget {
                           children: [
                             Icon(icon, color: color, size: 18),
                             const SizedBox(width: 10),
-                            Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                            Text(label, style: TextStyle(color: AppColors.textPrimary, fontSize: 13)),
                           ],
                         ),
                       ),
@@ -920,7 +924,7 @@ class _ContactHeader extends ConsumerWidget {
                 ),
               if (contact != null)
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, color: AppColors.textMuted, size: 20),
+                  icon: Icon(Icons.more_vert, color: AppColors.textMuted, size: 20),
                   tooltip: tx(en: 'More options', pt: 'Mais opções', es: 'Más opciones'),
                   color: AppColors.surface,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -932,6 +936,8 @@ class _ContactHeader extends ConsumerWidget {
                         EphemeralSettingsDialog.showForConversation(context, ref, peerId);
                       case 'safety_number':
                         SafetyNumberDialog.showForPeer(context, ref, peerId: peerId, peerName: contact.name);
+                      case 'customize':
+                        showFriendStyleDialog(context, peerId, contact.name);
                     }
                   },
                   itemBuilder: (_) => [
@@ -939,11 +945,11 @@ class _ContactHeader extends ConsumerWidget {
                       value: 'profile',
                       child: Row(
                         children: [
-                          const Icon(Icons.person_outline, color: AppColors.neonCyan, size: 18),
+                          Icon(Icons.person_outline, color: AppColors.neonCyan, size: 18),
                           const SizedBox(width: 10),
                           Text(
                             tx(en: 'View profile', pt: 'Ver Perfil', es: 'Ver perfil'),
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                           ),
                         ],
                       ),
@@ -952,11 +958,25 @@ class _ContactHeader extends ConsumerWidget {
                       value: 'ephemeral',
                       child: Row(
                         children: [
-                          const Icon(Icons.timer_outlined, color: AppColors.neonCyan, size: 18),
+                          Icon(Icons.timer_outlined, color: AppColors.neonCyan, size: 18),
                           const SizedBox(width: 10),
                           Text(
                             tx(en: 'Disappearing messages', pt: 'Mensagens temporárias', es: 'Mensajes temporales'),
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      key: const ValueKey('chat_menu_customize'),
+                      value: 'customize',
+                      child: Row(
+                        children: [
+                          Icon(Icons.palette_outlined, color: AppColors.neonCyan, size: 18),
+                          const SizedBox(width: 10),
+                          Text(
+                            tx(en: 'Customize chat', pt: 'Personalizar conversa', es: 'Personalizar chat'),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                           ),
                         ],
                       ),
@@ -965,11 +985,11 @@ class _ContactHeader extends ConsumerWidget {
                       value: 'safety_number',
                       child: Row(
                         children: [
-                          const Icon(Icons.verified_user_outlined, color: AppColors.neonCyan, size: 18),
+                          Icon(Icons.verified_user_outlined, color: AppColors.neonCyan, size: 18),
                           const SizedBox(width: 10),
                           Text(
                             tx(en: 'Safety number', pt: 'Código de segurança', es: 'Número de seguridad'),
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                           ),
                         ],
                       ),
@@ -1004,7 +1024,7 @@ class _NotesHeader extends StatelessWidget {
               IconButton(
                 key: const ValueKey('chat_back'),
                 tooltip: tx(en: 'Back', pt: 'Voltar', es: 'Volver'),
-                icon: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
+                icon: Icon(Icons.arrow_back, color: AppColors.textPrimary, size: 22),
                 padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 onPressed: onBack,
@@ -1019,7 +1039,7 @@ class _NotesHeader extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.neonCyan.withValues(alpha: 0.6)),
               ),
-              child: const Icon(Icons.bookmark_rounded, color: AppColors.neonCyan, size: 20),
+              child: Icon(Icons.bookmark_rounded, color: AppColors.neonCyan, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1028,7 +1048,7 @@ class _NotesHeader extends StatelessWidget {
                 children: [
                   Text(
                     tx(en: 'Saved messages', pt: 'Mensagens Salvas', es: 'Mensajes guardados'),
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -1037,13 +1057,13 @@ class _NotesHeader extends StatelessWidget {
                       pt: 'Notas Pessoais • Criptografia de ponta a ponta',
                       es: 'Notas personales • Cifrado de extremo a extremo',
                     ),
-                    style: const TextStyle(color: AppColors.neonCyan, fontSize: 11, fontWeight: FontWeight.w500),
+                    style: TextStyle(color: AppColors.neonCyan, fontSize: 11, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.search, color: AppColors.textMuted, size: 22),
+              icon: Icon(Icons.search, color: AppColors.textMuted, size: 22),
               tooltip: tx(en: 'Search saved messages', pt: 'Pesquisar nas mensagens salvas', es: 'Buscar en mensajes guardados'),
               onPressed: onSearch,
             ),
@@ -1074,7 +1094,7 @@ class _SearchResults extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   tx(en: 'No messages found.', pt: 'Nenhuma mensagem encontrada.', es: 'No se encontraron mensajes.'),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
               )
             : ListView.builder(
@@ -1093,17 +1113,17 @@ class _SearchResults extends StatelessWidget {
                             result.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                           ),
                         ),
-                        Text(result.when, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                        Text(result.when, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                       ],
                     ),
                     subtitle: Text(
                       result.snippet,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                     ),
                   );
                 },
@@ -1145,7 +1165,7 @@ class _SearchBar extends StatelessWidget {
           children: [
             IconButton(
               tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+              icon: Icon(Icons.arrow_back, color: AppColors.textPrimary, size: 20),
               onPressed: onClose,
             ),
             Expanded(
@@ -1155,24 +1175,24 @@ class _SearchBar extends StatelessWidget {
                 focusNode: focusNode,
                 onChanged: onChanged,
                 onSubmitted: (_) => onNext(),
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 cursorColor: AppColors.neonCyan,
                 decoration: InputDecoration(
                   hintText: tx(en: 'Search in chat...', pt: 'Pesquisar na conversa...', es: 'Buscar en el chat...'),
-                  hintStyle: const TextStyle(color: AppColors.textSecondary),
+                  hintStyle: TextStyle(color: AppColors.textSecondary),
                   border: InputBorder.none,
                 ),
               ),
             ),
-            if (controller.text.isNotEmpty) Text(total == 0 ? '0/0' : '${index + 1}/$total', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            if (controller.text.isNotEmpty) Text(total == 0 ? '0/0' : '${index + 1}/$total', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
             IconButton(
               tooltip: tx(en: 'Older', pt: 'Anterior', es: 'Anterior'),
-              icon: const Icon(Icons.keyboard_arrow_up, color: AppColors.textMuted),
+              icon: Icon(Icons.keyboard_arrow_up, color: AppColors.textMuted),
               onPressed: total == 0 ? null : onNext,
             ),
             IconButton(
               tooltip: tx(en: 'Newer', pt: 'Próximo', es: 'Siguiente'),
-              icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted),
+              icon: Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted),
               onPressed: total == 0 ? null : onPrevious,
             ),
           ],
@@ -1204,7 +1224,7 @@ class _IdentityWarning extends StatelessWidget {
                   pt: 'A chave de segurança deste contato mudou. Confirme com ele antes de confiar na nova chave.',
                   es: 'La clave de seguridad de este contacto cambió. Confírmalo antes de confiar en la nueva clave.',
                 ),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
               ),
             ),
             TextButton(
@@ -1241,7 +1261,7 @@ class _EmptyConversation extends StatelessWidget {
                     es: 'Los mensajes están cifrados de extremo a extremo',
                   ),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold),
+            style: TextStyle(color: AppColors.ink(0.7), fontSize: 14, fontWeight: FontWeight.bold),
           ),
         ],
       ),

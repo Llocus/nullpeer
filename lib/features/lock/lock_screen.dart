@@ -61,7 +61,7 @@ class _LockHostState extends ConsumerState<LockHost> {
               ),
             )
           else if (covered)
-            const Positioned.fill(child: ColoredBox(color: AppColors.background)),
+            Positioned.fill(child: ColoredBox(color: AppColors.background)),
         ],
       );
     },
@@ -187,7 +187,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
         backgroundColor: AppColors.surface,
         title: Text(
           tx(en: 'Forgot PIN', pt: 'Esqueci o PIN', es: 'Olvidé el PIN'),
-          style: const TextStyle(color: Colors.white, fontSize: 16),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
         ),
         content: Text(
           tx(
@@ -195,19 +195,19 @@ class _LockScreenState extends ConsumerState<LockScreen> {
             pt: 'Não dá para recuperar o PIN. Para voltar a usar o app você precisa sair da sua conta neste aparelho e entrar de novo com o seu ID de login. O bloqueio é removido. Conversas guardadas só neste aparelho podem não voltar.',
             es: 'El PIN no se puede recuperar. Para volver a usar la app debes cerrar sesión en este dispositivo y entrar de nuevo con tu ID de acceso. El bloqueo se elimina. Las conversaciones guardadas solo en este dispositivo pueden no volver.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(
               tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-              style: const TextStyle(color: AppColors.textMuted),
+              style: TextStyle(color: AppColors.textMuted),
             ),
           ),
           FilledButton(
             key: const ValueKey('lock_forgot_confirm'),
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: AppColors.textPrimary),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(tx(en: 'Sign out', pt: 'Sair da conta', es: 'Cerrar sesión')),
           ),
@@ -257,16 +257,16 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.lock_rounded, size: 44, color: AppColors.neonCyan),
+                      Icon(Icons.lock_rounded, size: 44, color: AppColors.neonCyan),
                       const SizedBox(height: 12),
                       Text(
                         tx(en: 'NullPeer locked', pt: 'NullPeer bloqueado', es: 'NullPeer bloqueado'),
-                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         tx(en: 'Enter your PIN', pt: 'Digite o seu PIN', es: 'Escribe tu PIN'),
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+                        style: TextStyle(color: AppColors.textMuted, fontSize: 14),
                       ),
                       const SizedBox(height: 20),
                       Semantics(
@@ -361,7 +361,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                         onPressed: _forgot,
                         child: Text(
                           tx(en: 'Forgot PIN', pt: 'Esqueci o PIN', es: 'Olvidé el PIN'),
-                          style: const TextStyle(color: AppColors.textMuted),
+                          style: TextStyle(color: AppColors.textMuted),
                         ),
                       ),
                     ],
@@ -404,7 +404,7 @@ class _Key extends StatelessWidget {
             child: label != null
                 ? Text(
                     label!,
-                    style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.w600),
                   )
                 : Icon(icon, color: AppColors.neonCyan, size: 26),
           ),

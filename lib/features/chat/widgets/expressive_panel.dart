@@ -11,6 +11,7 @@ import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/expression_providers.dart';
+import '../services/emoji_kitchen.dart';
 import '../services/gif_service.dart';
 import '../services/sticker_library.dart';
 import 'attachments.dart';
@@ -34,6 +35,12 @@ class SavedPick extends StickerPick {
   const SavedPick(this.sticker);
 
   final SavedSticker sticker;
+}
+
+class KitchenPick extends StickerPick {
+  const KitchenPick(this.mix);
+
+  final KitchenMix mix;
 }
 
 class ExpressivePanel extends StatefulWidget {
@@ -87,9 +94,9 @@ class _ExpressivePanelState extends State<ExpressivePanel> {
   Widget _tabs(ExpressiveTab current) => Container(
     height: _tabHeight,
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: AppColors.surface,
-      border: Border(bottom: BorderSide(color: Colors.white10)),
+      border: Border(bottom: BorderSide(color: AppColors.ink(0.1))),
     ),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -123,12 +130,12 @@ class _ExpressivePanelState extends State<ExpressivePanel> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(selected ? activeIcon : icon, size: 18, color: selected ? AppColors.neonCyan : Colors.white60),
+              Icon(selected ? activeIcon : icon, size: 18, color: selected ? AppColors.neonCyan : AppColors.ink(0.6)),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: TextStyle(
-                  color: selected ? AppColors.neonCyan : Colors.white60,
+                  color: selected ? AppColors.neonCyan : AppColors.ink(0.6),
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.bold : FontWeight.normal,
                 ),
@@ -146,15 +153,15 @@ class _ExpressivePanelState extends State<ExpressivePanel> {
     config: Config(
       height: widget.height - _tabHeight,
       checkPlatformCompatibility: true,
-      emojiViewConfig: const EmojiViewConfig(backgroundColor: AppColors.background, columns: 9),
-      categoryViewConfig: const CategoryViewConfig(
+      emojiViewConfig: EmojiViewConfig(backgroundColor: AppColors.background, noRecents: const EmojiNoRecents(), columns: 9),
+      categoryViewConfig: CategoryViewConfig(
         backgroundColor: AppColors.surface,
         indicatorColor: AppColors.neonCyan,
         iconColorSelected: AppColors.neonCyan,
-        iconColor: Colors.white54,
+        iconColor: AppColors.ink(0.54),
       ),
-      bottomActionBarConfig: const BottomActionBarConfig(backgroundColor: AppColors.surface, buttonColor: AppColors.surface, buttonIconColor: Colors.white54),
-      searchViewConfig: const SearchViewConfig(backgroundColor: AppColors.background, buttonIconColor: AppColors.neonCyan),
+      bottomActionBarConfig: BottomActionBarConfig(backgroundColor: AppColors.surface, buttonColor: AppColors.surface, buttonIconColor: AppColors.ink(0.54)),
+      searchViewConfig: SearchViewConfig(backgroundColor: AppColors.background, buttonIconColor: AppColors.neonCyan),
     ),
   );
 }
@@ -178,24 +185,24 @@ class _SearchField extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white12),
+              border: Border.all(color: AppColors.ink(0.12)),
             ),
             child: TextField(
               controller: controller,
               onChanged: onChanged,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
               cursorColor: AppColors.neonCyan,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
-                prefixIcon: const Icon(Icons.search, size: 18, color: Colors.white54),
+                hintStyle: TextStyle(color: AppColors.ink(0.38), fontSize: 13),
+                prefixIcon: Icon(Icons.search, size: 18, color: AppColors.ink(0.54)),
                 suffixIcon: ListenableBuilder(
                   listenable: controller,
                   builder: (context, _) => controller.text.isEmpty
                       ? const SizedBox.shrink()
                       : IconButton(
                           tooltip: tx(en: 'Clear', pt: 'Limpar', es: 'Borrar'),
-                          icon: const Icon(Icons.close, size: 16, color: Colors.white54),
+                          icon: Icon(Icons.close, size: 16, color: AppColors.ink(0.54)),
                           onPressed: () {
                             controller.clear();
                             onChanged('');
@@ -235,13 +242,13 @@ class _Pill extends StatelessWidget {
         decoration: BoxDecoration(
           color: outlined ? (selected ? AppColors.neonCyan.withValues(alpha: 0.2) : Colors.transparent) : (selected ? AppColors.neonCyan : AppColors.surface),
           borderRadius: BorderRadius.circular(14),
-          border: outlined ? Border.all(color: selected ? AppColors.neonCyan : Colors.white10, width: selected ? 1.2 : 1) : null,
+          border: outlined ? Border.all(color: selected ? AppColors.neonCyan : AppColors.ink(0.1), width: selected ? 1.2 : 1) : null,
         ),
         child: Center(
           child: Text(
             label,
             style: TextStyle(
-              color: outlined ? (selected ? AppColors.neonCyan : Colors.white70) : (selected ? Colors.black : Colors.white70),
+              color: outlined ? (selected ? AppColors.neonCyan : AppColors.ink(0.7)) : (selected ? Colors.black : AppColors.ink(0.7)),
               fontSize: 11,
               fontWeight: selected ? FontWeight.bold : FontWeight.normal,
             ),
@@ -345,9 +352,9 @@ class _GifPickerState extends ConsumerState<_GifPicker> {
             decoration: BoxDecoration(
               color: Colors.black45,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(color: AppColors.ink(0.1)),
             ),
-            child: const Text(
+            child: Text(
               'GIPHY',
               style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1.0),
             ),
@@ -382,13 +389,13 @@ class _GifPickerState extends ConsumerState<_GifPicker> {
   );
 
   Widget _grid() {
-    if (_loading) return const Center(child: CircularProgressIndicator(color: AppColors.neonCyan));
+    if (_loading) return Center(child: CircularProgressIndicator(color: AppColors.neonCyan));
     if (_error != null || _gifs.isEmpty) {
       return Center(
         child: Text(
           _error ?? tx(en: 'No GIF found.', pt: 'Nenhum GIF encontrado.', es: 'No se encontró ningún GIF.'),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white38, fontSize: 13),
+          style: TextStyle(color: AppColors.ink(0.38), fontSize: 13),
         ),
       );
     }
@@ -432,7 +439,7 @@ class _GifTileState extends ConsumerState<_GifTile> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: AppColors.ink(0.1)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -442,8 +449,8 @@ class _GifTileState extends ConsumerState<_GifTile> {
               future: _preview,
               builder: (context, snapshot) => switch (snapshot) {
                 AsyncSnapshot(:final data?) => Image.memory(data, fit: BoxFit.cover, gaplessPlayback: true),
-                AsyncSnapshot(hasError: true) => const Center(child: Icon(Icons.broken_image, color: Colors.white24, size: 28)),
-                _ => const Center(
+                AsyncSnapshot(hasError: true) => Center(child: Icon(Icons.broken_image, color: AppColors.ink(0.24), size: 28)),
+                _ => Center(
                   child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
                 ),
               },
@@ -523,7 +530,7 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           tx(en: 'Delete sticker?', pt: 'Excluir figurinha?', es: '¿Eliminar sticker?'),
-          style: const TextStyle(color: Colors.white, fontSize: 16),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
         ),
         actions: [
           TextButton(
@@ -540,7 +547,7 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
           ),
           FilledButton(
             key: const ValueKey('sticker_delete'),
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: AppColors.textPrimary),
             onPressed: () => Navigator.pop(dialogContext, 'delete'),
             child: Text(tx(en: 'Delete', pt: 'Excluir', es: 'Eliminar')),
           ),
@@ -569,7 +576,8 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
           if (sticker.words.toLowerCase().contains(query)) _savedCell(sticker),
         for (final pack in packs)
           for (final sticker in pack.stickers)
-            if (sticker.name.toLowerCase().contains(query) || sticker.emoji.contains(query)) _builtinCell(sticker),
+            if (sticker.name.toLowerCase().contains(query) || sticker.text.toLowerCase().contains(query) || sticker.emoji.contains(query))
+              _builtinCell(sticker),
       ]);
     } else if (_pack == _custom) {
       grid = _grid([_createCell(), for (final sticker in saved) _savedCell(sticker)]);
@@ -612,7 +620,7 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
       return Center(
         child: Text(
           tx(en: 'No stickers found.', pt: 'Nenhuma figurinha encontrada.', es: 'No se encontraron stickers.'),
-          style: const TextStyle(color: Colors.white38, fontSize: 13),
+          style: TextStyle(color: AppColors.ink(0.38), fontSize: 13),
         ),
       );
     }
@@ -631,9 +639,9 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.03),
+          color: AppColors.textPrimary.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: AppColors.ink(0.1)),
         ),
         child: Center(child: child),
       ),
@@ -668,20 +676,20 @@ class _StickerPickerState extends ConsumerState<_StickerPicker> {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: AppColors.ink(0.12)),
         ),
         child: _creating
-            ? const Center(
+            ? Center(
                 child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
               )
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.add_rounded, size: 28, color: Colors.white70),
+                  Icon(Icons.add_rounded, size: 28, color: AppColors.ink(0.7)),
                   const SizedBox(height: 4),
                   Text(
                     tx(en: 'Create', pt: 'Criar', es: 'Crear'),
-                    style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500),
+                    style: TextStyle(color: AppColors.ink(0.7), fontSize: 12, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -733,14 +741,14 @@ class _StickerWordsDialogState extends State<_StickerWordsDialog> {
     backgroundColor: AppColors.surface,
     title: Text(
       tx(en: 'Sticker words', pt: 'Palavras da figurinha', es: 'Palabras del sticker'),
-      style: const TextStyle(color: Colors.white, fontSize: 16),
+      style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
     ),
     content: TextField(
       key: const ValueKey('sticker_words_field'),
       controller: _controller,
       autofocus: true,
       maxLength: SavedSticker.maxWords,
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(color: AppColors.textPrimary),
       decoration: InputDecoration(
         hintText: tx(en: 'E.g. good morning, hi', pt: 'Ex.: bom dia, oi, saudação', es: 'Ej.: buenos días, hola'),
         helperText: tx(en: 'Used when searching stickers.', pt: 'Usadas na busca de figurinhas.', es: 'Se usan al buscar stickers.'),
@@ -758,5 +766,17 @@ class _StickerWordsDialogState extends State<_StickerWordsDialog> {
         child: Text(tx(en: 'Save', pt: 'Salvar', es: 'Guardar')),
       ),
     ],
+  );
+}
+
+class EmojiNoRecents extends StatelessWidget {
+  const EmojiNoRecents({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Text(
+      tx(en: 'No recent emojis yet', pt: 'Nenhum emoji recente ainda', es: 'Aún no hay emojis recientes'),
+      style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+    ),
   );
 }

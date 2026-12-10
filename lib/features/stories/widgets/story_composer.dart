@@ -478,8 +478,8 @@ class _StoryComposerState extends ConsumerState<StoryComposer> {
                     TextButton.icon(
                       key: const ValueKey('story_privacy'),
                       onPressed: _publishing ? null : () => showStoryPrivacy(context),
-                      icon: const Icon(Icons.lock_outline, size: 16, color: AppColors.neonCyan),
-                      label: Text(privacyLabel(privacy), style: const TextStyle(color: AppColors.neonCyan, fontSize: 12)),
+                      icon: Icon(Icons.lock_outline, size: 16, color: AppColors.neonCyan),
+                      label: Text(privacyLabel(privacy), style: TextStyle(color: AppColors.neonCyan, fontSize: 12)),
                     ),
                     IconButton(
                       tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),

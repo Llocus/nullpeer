@@ -141,7 +141,7 @@ class ServerRail extends StatelessWidget {
                           width: 48,
                           height: 48,
                           decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(24)),
-                          child: const Icon(Icons.auto_awesome, color: AppColors.neonCyan, size: 22),
+                          child: Icon(Icons.auto_awesome, color: AppColors.neonCyan, size: 22),
                         ),
                       ),
                     ),
@@ -217,8 +217,8 @@ class _ServerIconState extends State<ServerIcon> {
                       duration: duration,
                       width: 4,
                       height: pill,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: AppColors.textPrimary,
                         borderRadius: BorderRadius.horizontal(right: Radius.circular(4)),
                       ),
                     ),
@@ -236,7 +236,7 @@ class _ServerIconState extends State<ServerIcon> {
                     child: iconImage == null
                         ? Text(
                             initialsOf(widget.server.name),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+                            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: 16),
                           )
                         : null,
                   ),
@@ -253,7 +253,7 @@ class _ServerIconState extends State<ServerIcon> {
                         ),
                         child: Text(
                           widget.unread > 99 ? '99+' : '${widget.unread}',
-                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                          style: TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),

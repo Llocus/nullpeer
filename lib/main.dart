@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'core/ui/app_scroll_behavior.dart';
 import 'core/app_navigator.dart';
 import 'core/files/file_export.dart';
 import 'core/accessibility/accessibility_service.dart';
@@ -46,6 +47,18 @@ Future<void> main() async {
   runApp(UncontrolledProviderScope(container: container, child: const App()));
 }
 
+MediaQueryData _scaled(MediaQueryData data, double scale) =>
+    scale == 1 ? data : data.copyWith(textScaler: TextScaler.linear(data.textScaler.scale(14) / 14 * scale));
+
+void _rebuildEverything() {
+  void visit(Element element) {
+    element.markNeedsBuild();
+    element.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+}
+
 class App extends ConsumerWidget {
   const App({super.key});
 
@@ -55,18 +68,23 @@ class App extends ConsumerWidget {
     ref.listen(authControllerProvider.select((auth) => auth.status), (previous, next) {
       if (previous != next && previous != AuthStatus.bootstrapping) appNavigatorKey.currentState?.popUntil((route) => route.isFirst);
     });
+    final look = ref.watch(appearanceProvider);
+    ref.listen(appearanceProvider.select((s) => (s.palette, s.accent, s.font)), (previous, next) {
+      if (previous != next) _rebuildEverything();
+    });
     return ListenableBuilder(
       listenable: Listenable.merge([AccessibilityService(), I18n.instance]),
       builder: (context, _) => MaterialApp(
         title: 'NullPeer',
         navigatorKey: appNavigatorKey,
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.dark(accent: ref.watch(appearanceProvider.select((s) => s.accentColor.color))),
+        scrollBehavior: const AppScrollBehavior(),
+        theme: AppTheme.build(palette: look.palette, accent: look.accent, fontFamily: look.font.family),
         locale: I18n.instance.locale,
         supportedLocales: I18n.supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => MediaQuery(
-          data: AccessibilityService().prefs.applyTo(MediaQuery.of(context)),
+          data: _scaled(AccessibilityService().prefs.applyTo(MediaQuery.of(context)), look.font.scale),
           child: LockHost(child: child!),
         ),
         home: KeyedSubtree(

@@ -294,7 +294,7 @@ static void my_application_activate(GApplication* application) {
   if (patch != nullptr) {
     fl_dart_project_set_aot_library_path(project, patch);
   }
-  fl_dart_project_set_enable_impeller(project, FALSE);
+  fl_dart_project_set_enable_impeller(project, TRUE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 

@@ -144,7 +144,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
         backgroundColor: AppColors.surfaceElevated,
         title: Text(
           tx(en: 'Delete chats?', pt: 'Excluir conversas?', es: '¿Eliminar chats?'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
         ),
         content: Text(
           tx(
@@ -152,7 +152,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
             pt: 'O histórico de ${list.length} conversa(s) será apagado deste dispositivo.',
             es: 'El historial de ${list.length} chat(s) se borrará de este dispositivo.',
           ),
-          style: const TextStyle(color: AppColors.textMuted),
+          style: TextStyle(color: AppColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -161,7 +161,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
           ),
           ElevatedButton(
             key: const ValueKey('chats_delete_confirm'),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(tx(en: 'Delete', pt: 'Excluir', es: 'Eliminar')),
           ),
@@ -213,13 +213,13 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
     }
   }
 
-  PopupMenuItem<String> _menuItem(String value, IconData icon, String label, {Color color = AppColors.menuText}) => PopupMenuItem(
+  PopupMenuItem<String> _menuItem(String value, IconData icon, String label, {Color? color}) => PopupMenuItem(
     value: value,
     child: Row(
       children: [
-        Icon(icon, size: 18, color: color),
+        Icon(icon, size: 18, color: color ?? AppColors.menuText),
         const SizedBox(width: 12),
-        Text(label, style: TextStyle(color: color, fontSize: 14)),
+        Text(label, style: TextStyle(color: color ?? AppColors.menuText, fontSize: 14)),
       ],
     ),
   );
@@ -237,7 +237,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.sidePanel,
-          border: widget.mobile ? null : const Border(right: BorderSide(color: AppColors.border, width: 0.5)),
+          border: widget.mobile ? null : Border(right: BorderSide(color: AppColors.border, width: 0.5)),
         ),
         child: SafeArea(
           bottom: false,
@@ -283,13 +283,13 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                       Expanded(
                         child: Text(
                           tx(en: 'DIRECT CHATS', pt: 'CONVERSAS DIRETAS', es: 'CHATS DIRECTOS'),
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ),
                       IconButton(
                         key: const ValueKey('sidebar_new_group'),
                         tooltip: tx(en: 'New group', pt: 'Novo grupo', es: 'Nuevo grupo'),
-                        icon: const Icon(Icons.group_add_outlined, size: 18, color: AppColors.textMuted),
+                        icon: Icon(Icons.group_add_outlined, size: 18, color: AppColors.textMuted),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => showCreateGroupSheet(context, onOpen: widget.onOpenChat),
                       ),
@@ -298,7 +298,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                 ),
               Expanded(
                 child: loading
-                    ? const Center(child: CircularProgressIndicator(color: AppColors.neonCyan))
+                    ? Center(child: CircularProgressIndicator(color: AppColors.neonCyan))
                     : _query.isNotEmpty
                     ? _searchResults(entries)
                     : _archivedView
@@ -316,7 +316,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
   Widget _searchField() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.border, width: 0.5)),
       ),
       child: Container(
@@ -327,7 +327,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
         ),
         child: Row(
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 10),
               child: Icon(Icons.search, color: AppColors.textSecondary, size: 16),
             ),
@@ -336,7 +336,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                 key: const ValueKey('dms_search'),
                 controller: _search,
                 focusNode: _searchFocus,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                 cursorColor: AppColors.neonCyan,
                 decoration: InputDecoration(
                   hintText: tx(
@@ -344,7 +344,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                     pt: 'Buscar conversas, amigos ou mensagens...',
                     es: 'Buscar chats, amigos o mensajes...',
                   ),
-                  hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  hintStyle: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   border: InputBorder.none,
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -359,7 +359,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                   setState(() => _query = '');
                 },
                 borderRadius: BorderRadius.circular(12),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
                   child: Icon(Icons.close, color: AppColors.textMuted, size: 16),
                 ),
@@ -385,12 +385,16 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
         decoration: BoxDecoration(color: selected ? AppColors.bubbleFriend : Colors.transparent, borderRadius: BorderRadius.circular(4)),
         child: Row(
           children: [
-            Icon(icon, color: selected ? Colors.white : AppColors.textMuted, size: 20),
+            Icon(icon, color: selected ? AppColors.textPrimary : AppColors.textMuted, size: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(color: selected ? Colors.white : AppColors.textMuted, fontWeight: selected ? FontWeight.bold : FontWeight.w600, fontSize: 14),
+                style: TextStyle(
+                  color: selected ? AppColors.textPrimary : AppColors.textMuted,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                  fontSize: 14,
+                ),
               ),
             ),
             if (badge > 0) _badge(badge),
@@ -405,7 +409,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
     decoration: BoxDecoration(color: AppColors.neonRed, borderRadius: BorderRadius.circular(10)),
     child: Text(
       '$count',
-      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+      style: TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.bold),
     ),
   );
 
@@ -437,17 +441,17 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.neonCyan.withValues(alpha: 0.6), width: 1.5),
             ),
-            child: const Icon(Icons.bookmark_rounded, color: AppColors.neonCyan, size: 20),
+            child: Icon(Icons.bookmark_rounded, color: AppColors.neonCyan, size: 20),
           ),
           title: Text(
             tx(en: 'Saved messages', pt: 'Mensagens Salvas', es: 'Mensajes guardados'),
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
             tx(en: 'My notes • End-to-end encrypted', pt: 'Minhas notas • Criptografia de ponta a ponta', es: 'Mis notas • Cifrado de extremo a extremo'),
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
           ),
         ),
       ),
@@ -478,11 +482,11 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.border),
             ),
-            child: const Icon(Icons.archive_outlined, color: AppColors.textMuted, size: 18),
+            child: Icon(Icons.archive_outlined, color: AppColors.textMuted, size: 18),
           ),
           title: Text(
             tx(en: 'Archived', pt: 'Arquivadas', es: 'Archivadas'),
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -574,20 +578,20 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
               setState(() => _archivedView = false);
             },
             borderRadius: BorderRadius.circular(4),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(4),
-              child: Icon(Icons.arrow_back, color: Colors.white, size: 18),
+              child: Icon(Icons.arrow_back, color: AppColors.textPrimary, size: 18),
             ),
           ),
           const SizedBox(width: 8),
           Text(
             tx(en: 'ARCHIVED CHATS', pt: 'CONVERSAS ARQUIVADAS', es: 'CHATS ARCHIVADOS'),
-            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5),
           ),
           const Spacer(),
           Text(
             '$count',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -606,14 +610,14 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold),
+              style: TextStyle(color: AppColors.ink(0.7), fontSize: 14, fontWeight: FontWeight.bold),
             ),
             if (body != null) ...[
               const SizedBox(height: 6),
               Text(
                 body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 10), action],
@@ -638,10 +642,10 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
     tx(en: 'No archived chats', pt: 'Nenhuma conversa arquivada', es: 'No hay chats archivados'),
     action: TextButton.icon(
       onPressed: () => setState(() => _archivedView = false),
-      icon: const Icon(Icons.arrow_back, size: 14, color: AppColors.neonCyan),
+      icon: Icon(Icons.arrow_back, size: 14, color: AppColors.neonCyan),
       label: Text(
         tx(en: 'Back to chats', pt: 'Voltar às conversas', es: 'Volver a los chats'),
-        style: const TextStyle(color: AppColors.neonCyan, fontSize: 12),
+        style: TextStyle(color: AppColors.neonCyan, fontSize: 12),
       ),
     ),
   );
@@ -705,7 +709,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                         shape: BoxShape.circle,
                         border: Border.all(color: checked ? AppColors.neonCyan : AppColors.textMuted, width: 2),
                       ),
-                      child: checked ? const Icon(Icons.check, size: 10, color: Colors.white) : null,
+                      child: checked ? Icon(Icons.check, size: 10, color: AppColors.textPrimary) : null,
                     )
                   : null,
             ),
@@ -716,7 +720,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                     entry.name,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: open ? Colors.white : AppColors.textMuted,
+                      color: open ? AppColors.textPrimary : AppColors.textMuted,
                       fontSize: 14,
                       fontStyle: contact?.nicknamed ?? false ? FontStyle.italic : null,
                       fontWeight: entry.unread > 0 ? FontWeight.bold : FontWeight.w500,
@@ -743,7 +747,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                       key: ValueKey('group_line_$id'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 11),
                     ),
                   ),
                 if (contact != null && contact.note.isNotEmpty)
@@ -753,7 +757,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                       contact.note,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
                     ),
                   ),
                 if (hasDraft)
@@ -770,7 +774,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   ),
               ],
             ),
@@ -881,10 +885,10 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                 child: Text(
                   contact.name,
                   overflow: TextOverflow.ellipsis,
-                  style: nameStyle(contact, const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: nameStyle(contact, TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
               ),
-              if (contact.name != handle) Text(handle, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+              if (contact.name != handle) Text(handle, style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
             ],
           ),
           subtitle: contact.note.isNotEmpty
@@ -892,7 +896,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                   contact.note,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
                 )
               : Text(contact.presence.label, style: TextStyle(color: contact.online ? contact.presence.color : AppColors.textSecondary, fontSize: 11)),
         ),
@@ -929,10 +933,10 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
                 child: Text(
                   hit.title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
                 ),
               ),
-              Text(time, style: const TextStyle(color: AppColors.textSecondary, fontSize: 10)),
+              Text(time, style: TextStyle(color: AppColors.textSecondary, fontSize: 10)),
             ],
           ),
           subtitle: Padding(
@@ -941,7 +945,7 @@ class _DmsSidebarState extends ConsumerState<DmsSidebar> {
               hit.message.text,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ),
         ),

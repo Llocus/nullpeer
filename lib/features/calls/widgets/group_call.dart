@@ -19,6 +19,7 @@ import '../providers/group_call_providers.dart';
 import 'active_call.dart';
 import 'fullscreen_stream.dart';
 import 'incoming_call.dart';
+import 'soundboard_panel.dart';
 
 class GroupIncomingLayer extends ConsumerWidget {
   const GroupIncomingLayer({super.key});
@@ -524,6 +525,8 @@ class _Controls extends ConsumerWidget {
                 },
               ),
             ],
+            const SizedBox(width: 10),
+            SoundboardButton(size: 52, deafened: call.deafened, enabled: call.joined),
             const SizedBox(width: 18),
             CallButton(
               key: const ValueKey('group_call_leave'),

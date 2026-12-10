@@ -82,12 +82,12 @@ class _InitialPermissionsScreenState extends State<InitialPermissionsScreen> wit
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.verified_user_rounded, size: 44, color: AppColors.neonCyan),
+                  Icon(Icons.verified_user_rounded, size: 44, color: AppColors.neonCyan),
                   const SizedBox(height: 12),
                   Text(
                     tx(en: 'NullPeer permissions', pt: 'Permissões do NullPeer', es: 'Permisos de NullPeer'),
                     key: const ValueKey('permissoes_titulo'),
-                    style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -96,7 +96,7 @@ class _InitialPermissionsScreenState extends State<InitialPermissionsScreen> wit
                       pt: 'Para tudo funcionar sem interrupções, pedimos agora, de uma vez, o que o app usa. Você pode negar qualquer uma: o resto continua funcionando, e dá para mudar depois em Configurações.',
                       es: 'Para que todo funcione sin interrupciones, pedimos ahora, de una vez, lo que usa la app. Puedes negar cualquiera: lo demás sigue funcionando, y puedes cambiarlo después en Ajustes.',
                     ),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 14),
                   ),
                   const SizedBox(height: 16),
                   for (final p in AppPermission.values)
@@ -119,10 +119,10 @@ class _InitialPermissionsScreenState extends State<InitialPermissionsScreen> wit
                               children: [
                                 Text(
                                   p.title,
-                                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                                  style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(p.reason, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                                Text(p.reason, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                               ],
                             ),
                           ),
@@ -203,7 +203,7 @@ class _InitialPermissionsScreenState extends State<InitialPermissionsScreen> wit
                           pt: 'O app fica conectado em segundo plano para receber mensagens e chamadas, e o Android mostra um aviso fixo por isso. Se ele incomodar, abra esta tela e desligue o canal "Conexão em segundo plano": você continua recebendo tudo.',
                           es: 'La app se mantiene conectada en segundo plano para recibir mensajes y llamadas, y Android muestra un aviso fijo por eso. Si te molesta, abre esta pantalla y desactiva el canal "Conexión en segundo plano": sigues recibiendo todo.',
                         ),
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                        style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                       ),
                     ),
                   ],
@@ -228,7 +228,7 @@ class _InitialPermissionsScreenState extends State<InitialPermissionsScreen> wit
                       onPressed: widget.onFinish,
                       child: Text(
                         tx(en: 'Not now', pt: 'Agora não', es: 'Ahora no'),
-                        style: const TextStyle(color: AppColors.textMuted),
+                        style: TextStyle(color: AppColors.textMuted),
                       ),
                     ),
                 ],

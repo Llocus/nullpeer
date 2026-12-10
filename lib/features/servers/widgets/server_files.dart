@@ -67,7 +67,7 @@ class _ServerFilesState extends ConsumerState<ServerFiles> {
               Expanded(
                 child: Text(
                   tx(en: 'Server files', pt: 'Arquivos do servidor', es: 'Archivos del servidor'),
-                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
@@ -99,7 +99,7 @@ class _ServerFilesState extends ConsumerState<ServerFiles> {
               ? Center(
                   child: Text(
                     tx(en: 'No files here yet.', pt: 'Nenhum arquivo por aqui ainda.', es: 'Aún no hay archivos aquí.'),
-                    style: const TextStyle(color: AppColors.textMuted),
+                    style: TextStyle(color: AppColors.textMuted),
                   ),
                 )
               : ListView.builder(
@@ -151,13 +151,13 @@ class _FileRow extends ConsumerWidget {
         attachment.name,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: AppColors.textPrimary),
       ),
       subtitle: Text(
         '${formatBytes(attachment.size)} · #${channel.name} · $author · ${clockOf(message.at)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 12),
       ),
       onTap: () => showDialog<void>(
         context: context,
@@ -175,7 +175,7 @@ class _FileRow extends ConsumerWidget {
       trailing: IconButton(
         key: ValueKey('server_file_save_${attachment.blobId}'),
         tooltip: tx(en: 'Download', pt: 'Baixar', es: 'Descargar'),
-        icon: const Icon(Icons.download_rounded, color: Colors.white70),
+        icon: Icon(Icons.download_rounded, color: AppColors.ink(0.7)),
         onPressed: () => saveAttachment(context, ref, attachment, holders: holders),
       ),
     );

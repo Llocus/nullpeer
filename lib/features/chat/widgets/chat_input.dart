@@ -15,8 +15,12 @@ import '../services/emoji_shortcuts.dart';
 import '../services/gif_service.dart';
 import '../services/media_service.dart';
 import '../services/voice_recorder.dart';
+import '../../../core/audio/media_effects.dart';
+import '../../../core/audio/voice_effects.dart';
+import '../services/emoji_kitchen.dart';
 import 'attachments.dart';
 import 'chat_area.dart';
+import 'emoji_mix_bar.dart';
 import 'expressive_flyout.dart';
 import 'expressive_panel.dart';
 import 'voice_note.dart';
@@ -63,6 +67,8 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   bool _uploading = false;
   List<EmojiCandidate> _emojiCandidates = const [];
   VoiceRecorder? _recorder;
+  VoiceEffect _voiceEffect = VoiceEffect.none;
+  bool _applyingEffect = false;
   Timer? _ticker;
 
   bool get _recording => _recorder?.recording ?? false;
@@ -130,9 +136,59 @@ class _ChatInputState extends ConsumerState<ChatInput> {
 
   Future<void> _finishRecording() async {
     _ticker?.cancel();
-    final file = await _recorder?.stop();
+    var file = await _recorder?.stop();
+    if (file != null && _voiceEffect != VoiceEffect.none) {
+      if (mounted) setState(() => _applyingEffect = true);
+      try {
+        final bytes = await VoiceEffects.applyToWav(file.bytes, _voiceEffect);
+        final rate = Wav.decode(bytes)?.sampleRate ?? 16000;
+        file = PreparedFile(
+          bytes: bytes,
+          name: file.name,
+          mime: file.mime,
+          kind: file.kind,
+          durationMs: ((bytes.length - 44) / 2 / rate * 1000).round(),
+          waveform: file.waveform,
+        );
+      } finally {
+        if (mounted) setState(() => _applyingEffect = false);
+      }
+    }
     if (mounted) setState(() {});
     if (file != null && mounted) await _upload([file], '');
+  }
+
+  Future<void> _pickVoiceEffect(BuildContext anchor) async {
+    final box = anchor.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (box == null || overlay == null) return;
+    final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final chosen = await showMenu<VoiceEffect>(
+      context: context,
+      color: AppColors.dialogBackground,
+      position: RelativeRect.fromLTRB(origin.dx, origin.dy - 8, overlay.size.width - origin.dx - box.size.width, overlay.size.height - origin.dy),
+      items: [
+        for (final effect in VoiceEffect.values)
+          PopupMenuItem(
+            key: ValueKey('voice_effect_${effect.name}'),
+            value: effect,
+            child: Row(
+              children: [
+                Icon(effect.icon, size: 18, color: effect == _voiceEffect ? AppColors.neonCyan : AppColors.textSecondary),
+                const SizedBox(width: 10),
+                Text(
+                  effect.label,
+                  style: TextStyle(
+                    color: effect == _voiceEffect ? AppColors.neonCyan : AppColors.textPrimary,
+                    fontWeight: effect == _voiceEffect ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+    if (chosen != null && mounted) setState(() => _voiceEffect = chosen);
   }
 
   Future<void> _cancelRecording() async {
@@ -179,7 +235,9 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   @override
   void initState() {
     super.initState();
+    unawaited(mediaEffectsAvailable());
     _controller.addListener(_handleInputChanged);
+    unawaited(EmojiKitchen.instance.load());
   }
 
   void _handleInputChanged() {
@@ -236,7 +294,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
       decoration: BoxDecoration(
         color: AppColors.chatBackground,
         borderRadius: BorderRadius.circular(8),
-        border: const Border(left: BorderSide(color: AppColors.neonCyan, width: 4)),
+        border: Border(left: BorderSide(color: AppColors.neonCyan, width: 4)),
       ),
       child: Row(
         children: [
@@ -249,14 +307,14 @@ class _ChatInputState extends ConsumerState<ChatInput> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(color: AppColors.neonCyan, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.neonCyan, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   snippet,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: AppColors.ink(0.7), fontSize: 13),
                 ),
               ],
             ),
@@ -264,7 +322,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
           IconButton(
             key: const ValueKey('composer_cancel'),
             tooltip: tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-            icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+            icon: Icon(Icons.close, color: AppColors.ink(0.54), size: 18),
             onPressed: widget.onCancelComposer,
           ),
         ],
@@ -304,7 +362,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                 children: [
                   Text(candidate.emoji, style: const TextStyle(fontSize: 18)),
                   const SizedBox(width: 4),
-                  Text(':${candidate.name}:', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  Text(':${candidate.name}:', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 ],
               ),
             ),
@@ -355,25 +413,37 @@ class _ChatInputState extends ConsumerState<ChatInput> {
               Text(
                 formatClock(elapsed),
                 key: const ValueKey('chat_record_timer'),
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
               ),
               const SizedBox(width: 10),
               Flexible(
                 child: Text(
-                  tx(en: 'Recording…', pt: 'Gravando…', es: 'Grabando…'),
+                  _applyingEffect
+                      ? tx(en: 'Applying effect…', pt: 'Aplicando efeito…', es: 'Aplicando efecto…')
+                      : _voiceEffect == VoiceEffect.none
+                      ? tx(en: 'Recording…', pt: 'Gravando…', es: 'Grabando…')
+                      : '${tx(en: 'Recording', pt: 'Gravando', es: 'Grabando')} · ${_voiceEffect.label}',
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
               ),
             ],
           ),
         ),
       ),
+      Builder(
+        builder: (anchor) => IconButton(
+          key: const ValueKey('chat_record_effect'),
+          tooltip: tx(en: 'Voice effect', pt: 'Efeito de voz', es: 'Efecto de voz'),
+          onPressed: () => _pickVoiceEffect(anchor),
+          icon: Icon(_voiceEffect.icon, color: _voiceEffect == VoiceEffect.none ? AppColors.textMuted : AppColors.neonCyan, size: 22),
+        ),
+      ),
       IconButton(
         key: const ValueKey('chat_record_send'),
         tooltip: tx(en: 'Send', pt: 'Enviar', es: 'Enviar'),
         onPressed: _finishRecording,
-        icon: const Icon(Icons.send, color: AppColors.neonCyan, size: 24),
+        icon: Icon(Icons.send, color: AppColors.neonCyan, size: 24),
       ),
     ];
   }
@@ -395,6 +465,11 @@ class _ChatInputState extends ConsumerState<ChatInput> {
       text: text.replaceRange(start, end, ''),
       selection: TextSelection.collapsed(offset: start),
     );
+  }
+
+  void _sendMix(StickerPick pick) {
+    _controller.clear();
+    _expressive(() => widget.onSendSticker!(pick));
   }
 
   Future<void> _expressive(Future<void> Function() send) async {
@@ -442,17 +517,22 @@ class _ChatInputState extends ConsumerState<ChatInput> {
               ),
             ),
           _emojiSuggestionsBar(),
+          if (widget.onSendSticker != null && widget.editing == null)
+            ValueListenableBuilder(
+              valueListenable: _controller,
+              builder: (context, value, _) => EmojiMixBar(text: value.text, onPick: _sendMix),
+            ),
           _composerBar(),
           if (_uploading)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
+                  SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
                   const SizedBox(width: 10),
                   Text(
                     tx(en: 'Encrypting and sending…', pt: 'Criptografando e enviando…', es: 'Cifrando y enviando…'),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -473,7 +553,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                       key: _attachButton,
                       tooltip: tx(en: 'Attach...', pt: 'Anexar...', es: 'Adjuntar...'),
                       onPressed: _uploading ? null : _attach,
-                      icon: const Icon(Icons.add_circle, color: AppColors.textMuted),
+                      icon: Icon(Icons.add_circle, color: AppColors.textMuted),
                     )
                   else
                     const SizedBox(width: 8),
@@ -508,11 +588,11 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                           keyboardType: TextInputType.multiline,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.newline,
-                          style: const TextStyle(color: Colors.white, fontSize: 16),
+                          style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
                           decoration: InputDecoration(
                             hintText: tx(en: 'Send secure message...', pt: 'Enviar mensagem segura...', es: 'Enviar mensaje seguro...'),
                             hintMaxLines: 1,
-                            hintStyle: const TextStyle(color: AppColors.textSecondary, overflow: TextOverflow.ellipsis),
+                            hintStyle: TextStyle(color: AppColors.textSecondary, overflow: TextOverflow.ellipsis),
                             border: InputBorder.none,
                             contentPadding: const EdgeInsets.symmetric(vertical: 12),
                           ),
@@ -529,7 +609,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                           key: const ValueKey('chat_record'),
                           tooltip: tx(en: 'Record voice message', pt: 'Gravar mensagem de voz', es: 'Grabar mensaje de voz'),
                           onPressed: _uploading ? null : _startRecording,
-                          icon: const Icon(Icons.mic, color: AppColors.textMuted, size: 24),
+                          icon: Icon(Icons.mic, color: AppColors.textMuted, size: 24),
                         );
                       }
                       return IconButton(
@@ -545,7 +625,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                       key: const ValueKey('chat_leave_view_once'),
                       tooltip: tx(en: 'Leave one-time view', pt: 'Sair da visualização única', es: 'Salir de la visualización única'),
                       onPressed: () => setState(() => _viewOnce = false),
-                      icon: const Icon(Icons.close_rounded, color: AppColors.neonCyan, size: 20),
+                      icon: Icon(Icons.close_rounded, color: AppColors.neonCyan, size: 20),
                     ),
                   ExpressiveFlyout(
                     open: _emojis && isDesktop,

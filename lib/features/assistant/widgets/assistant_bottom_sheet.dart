@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme.dart';
+
 import '../../../core/i18n/translations.dart';
 import '../services/action_catalog.dart';
 import '../services/device_capabilities.dart';
@@ -95,8 +97,8 @@ class _AssistantBottomSheetState extends State<AssistantBottomSheet> {
   Widget build(BuildContext context) {
     final c = widget.capabilities;
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF161B22),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(
@@ -110,7 +112,7 @@ class _AssistantBottomSheetState extends State<AssistantBottomSheet> {
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                  decoration: BoxDecoration(color: AppColors.ink(0.24), borderRadius: BorderRadius.circular(2)),
                 ),
               ),
               const SizedBox(height: 16),
@@ -127,7 +129,7 @@ class _AssistantBottomSheetState extends State<AssistantBottomSheet> {
                     c.measured
                         ? tx(en: '${c.ramTotalMb} MB RAM', pt: '${c.ramTotalMb} MB de RAM', es: '${c.ramTotalMb} MB de RAM')
                         : tx(en: 'memory not measured', pt: 'memória não medida', es: 'memoria no medida'),
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF8B93A0)),
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],
               ),
@@ -143,10 +145,10 @@ class _AssistantBottomSheetState extends State<AssistantBottomSheet> {
                         hintText: tx(en: 'e.g. "make the text bigger"', pt: 'ex.: "aumente o texto"', es: 'ej.: "haz el texto más grande"'),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF2A2A2A)),
+                          borderSide: BorderSide(color: AppColors.border),
                         ),
                         filled: true,
-                        fillColor: const Color(0xFF0D1117),
+                        fillColor: AppColors.background,
                       ),
                     ),
                   ),
@@ -161,7 +163,7 @@ class _AssistantBottomSheetState extends State<AssistantBottomSheet> {
               const SizedBox(height: 16),
               Text(
                 tx(en: 'Models for this device', pt: 'Modelos para este aparelho', es: 'Modelos para este dispositivo'),
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8B93A0)),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 8),
               for (final e in widget.evaluations) _ModelRow(evaluation: e),
@@ -184,7 +186,7 @@ class _ActionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1F22),
+        color: AppColors.surfaceElevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.3)),
       ),
@@ -241,7 +243,7 @@ class _ModelRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(e.model.name, style: const TextStyle(fontSize: 14)),
-                Text(e.reason, style: const TextStyle(fontSize: 12, color: Color(0xFF8B93A0))),
+                Text(e.reason, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               ],
             ),
           ),

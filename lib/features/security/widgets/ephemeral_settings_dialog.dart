@@ -44,7 +44,7 @@ class EphemeralSettingsDialog extends StatelessWidget {
       backgroundColor: AppColors.dialogBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Colors.white12, width: 0.8),
+        side: BorderSide(color: AppColors.ink(0.12), width: 0.8),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -54,16 +54,16 @@ class EphemeralSettingsDialog extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.timer_outlined, color: AppColors.neonCyan, size: 22),
+                Icon(Icons.timer_outlined, color: AppColors.neonCyan, size: 22),
                 const SizedBox(width: 10),
                 Text(
                   tx(en: 'Disappearing Messages', pt: 'Mensagens Temporárias', es: 'Mensajes Temporales'),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 const Spacer(),
                 IconButton(
                   tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                  icon: Icon(Icons.close_rounded, color: AppColors.ink(0.7), size: 20),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -75,7 +75,7 @@ class EphemeralSettingsDialog extends StatelessWidget {
                 pt: 'Novas mensagens nesta conversa desaparecerão após o período escolhido.',
                 es: 'Los nuevos mensajes en esta conversación desaparecerán después del tiempo seleccionado.',
               ),
-              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
             const SizedBox(height: 20),
             _Option(
@@ -136,13 +136,13 @@ class _Option extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? AppColors.neonCyan : Colors.white38, size: 20),
+              Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? AppColors.neonCyan : AppColors.ink(0.38), size: 20),
               const SizedBox(width: 12),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 15,
-                  color: selected ? Colors.white : AppColors.textSecondary,
+                  color: selected ? AppColors.textPrimary : AppColors.textSecondary,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),

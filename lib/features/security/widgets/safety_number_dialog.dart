@@ -99,7 +99,7 @@ class _SafetyNumberDialogState extends State<SafetyNumberDialog> {
       backgroundColor: AppColors.dialogBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Colors.white12, width: 0.8),
+        side: BorderSide(color: AppColors.ink(0.12), width: 0.8),
       ),
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -112,12 +112,12 @@ class _SafetyNumberDialogState extends State<SafetyNumberDialog> {
                 const SizedBox(width: 10),
                 Text(
                   tx(en: 'Safety Number', pt: 'Código de Segurança', es: 'Número de Seguridad'),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
                 ),
                 const Spacer(),
                 IconButton(
                   tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                  icon: Icon(Icons.close_rounded, color: AppColors.ink(0.7), size: 20),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -129,12 +129,12 @@ class _SafetyNumberDialogState extends State<SafetyNumberDialog> {
                 pt: 'Verifique se as mensagens e chamadas com ${widget.peerName} são cifradas de ponta a ponta.',
                 es: 'Verifica que los mensajes y llamadas con ${widget.peerName} están cifrados de extremo a extremo.',
               ),
-              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
             if (_loading)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(32),
                 child: CircularProgressIndicator(color: AppColors.neonCyan, strokeWidth: 2.5),
               )
@@ -147,7 +147,7 @@ class _SafetyNumberDialogState extends State<SafetyNumberDialog> {
                     pt: 'Nenhuma chave verificada disponível para este contato ainda.',
                     es: 'Aún no hay claves verificadas disponibles para este contacto.',
                   ),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   textAlign: TextAlign.center,
                 ),
               )
@@ -159,11 +159,11 @@ class _SafetyNumberDialogState extends State<SafetyNumberDialog> {
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white12),
+                  border: Border.all(color: AppColors.ink(0.12)),
                 ),
                 child: SelectableText(
                   _safetyNumber!,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: Colors.white),
+                  style: TextStyle(fontFamily: 'monospace', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: AppColors.textPrimary),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -182,10 +182,10 @@ class _SafetyNumberDialogState extends State<SafetyNumberDialog> {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.copy_rounded, size: 16, color: AppColors.neonCyan),
+                    icon: Icon(Icons.copy_rounded, size: 16, color: AppColors.neonCyan),
                     label: Text(
                       tx(en: 'Copy', pt: 'Copiar', es: 'Copiar'),
-                      style: const TextStyle(color: AppColors.neonCyan, fontSize: 13),
+                      style: TextStyle(color: AppColors.neonCyan, fontSize: 13),
                     ),
                   ),
                   const SizedBox(width: 8),

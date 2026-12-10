@@ -58,14 +58,14 @@ class StatusTile extends ConsumerWidget {
               color: unseen > 0
                   ? AppColors.neonCyan
                   : any
-                  ? Colors.white70
+                  ? AppColors.ink(0.7)
                   : AppColors.textMuted,
               size: 18,
             ),
           ),
           title: Text(
             tx(en: 'Status', pt: 'Status', es: 'Estado'),
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -76,7 +76,7 @@ class StatusTile extends ConsumerWidget {
                   margin: const EdgeInsets.only(right: 6),
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [AppColors.neonCyan, AppColors.cyanSecondary]),
+                    gradient: LinearGradient(colors: [AppColors.neonCyan, AppColors.cyanSecondary]),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -91,13 +91,13 @@ class StatusTile extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: AppColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white24, width: 0.8),
+                    border: Border.all(color: AppColors.ink(0.24), width: 0.8),
                   ),
                   child: Text(
                     total > 0
                         ? (total == 1 ? tx(en: '1 seen', pt: '1 visto', es: '1 visto') : tx(en: '$total seen', pt: '$total vistos', es: '$total vistos'))
                         : (mine == 1 ? tx(en: '1 active', pt: '1 ativo', es: '1 activo') : tx(en: '$mine active', pt: '$mine ativos', es: '$mine activos')),
-                    style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w500),
+                    style: TextStyle(color: AppColors.ink(0.7), fontSize: 10, fontWeight: FontWeight.w500),
                   ),
                 ),
               Icon(expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: AppColors.textSecondary, size: 18),
@@ -123,7 +123,7 @@ class StoryBar extends ConsumerWidget {
       key: const ValueKey('story_bar'),
       height: 86,
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.sidePanel,
         border: Border(bottom: BorderSide(color: AppColors.border, width: 0.5)),
       ),
@@ -183,7 +183,7 @@ class StoryBar extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w500),
+                    style: TextStyle(color: AppColors.ink(0.7), fontSize: 10, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -223,13 +223,13 @@ class _FriendBubble extends ConsumerWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: unseen
-                    ? const LinearGradient(colors: [AppColors.neonCyan, AppColors.cyanSecondary], begin: Alignment.topLeft, end: Alignment.bottomRight)
+                    ? LinearGradient(colors: [AppColors.neonCyan, AppColors.cyanSecondary], begin: Alignment.topLeft, end: Alignment.bottomRight)
                     : null,
                 border: unseen ? null : Border.all(color: AppColors.neonCyan.withValues(alpha: 0.45), width: 1.5),
               ),
               child: Container(
                 padding: const EdgeInsets.all(1.5),
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.sidePanel),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.sidePanel),
                 child: AppAvatar(photo: member.photo, name: member.name, radius: 19),
               ),
             ),
@@ -239,7 +239,11 @@ class _FriendBubble extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: TextStyle(color: unseen ? Colors.white : Colors.white70, fontSize: 10, fontWeight: unseen ? FontWeight.bold : FontWeight.w500),
+              style: TextStyle(
+                color: unseen ? AppColors.textPrimary : AppColors.ink(0.7),
+                fontSize: 10,
+                fontWeight: unseen ? FontWeight.bold : FontWeight.w500,
+              ),
             ),
           ],
         ),

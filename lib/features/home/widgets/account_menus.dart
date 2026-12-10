@@ -35,15 +35,21 @@ final ownIdentityProvider = Provider<OwnIdentity>((ref) {
 });
 
 class OwnAvatar extends ConsumerWidget {
-  const OwnAvatar({super.key, this.radius = 14, this.borderColor = AppColors.serverBackground});
+  const OwnAvatar({super.key, this.radius = 14, this.borderColor});
 
   final double radius;
-  final Color borderColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final own = ref.watch(ownIdentityProvider);
-    return AppAvatar(photo: own.profile.photoBytes, name: own.name, radius: radius, presence: own.presence, statusBorderColor: borderColor);
+    return AppAvatar(
+      photo: own.profile.photoBytes,
+      name: own.name,
+      radius: radius,
+      presence: own.presence,
+      statusBorderColor: borderColor ?? AppColors.serverBackground,
+    );
   }
 }
 
@@ -60,7 +66,7 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
           const SizedBox(width: 10),
           Text(
             tx(en: 'Log out', pt: 'Sair da conta', es: 'Cerrar sesión'),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
           ),
         ],
       ),
@@ -70,14 +76,14 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
           pt: 'Deseja realmente desconectar da sua conta NullPeer?',
           es: '¿Seguro que quieres cerrar sesión en tu cuenta de NullPeer?',
         ),
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 14),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
           child: Text(
             tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-            style: const TextStyle(color: AppColors.textMuted),
+            style: TextStyle(color: AppColors.textMuted),
           ),
         ),
         ElevatedButton(
@@ -85,7 +91,7 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
           onPressed: () => Navigator.pop(dialogContext, true),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.neonRed,
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.textPrimary,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           child: Text(tx(en: 'Log out', pt: 'Desconectar', es: 'Cerrar sesión')),
@@ -115,11 +121,11 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Colors.white12),
+          side: BorderSide(color: AppColors.ink(0.12)),
         ),
         title: Text(
           tx(en: 'Remove saved profile', pt: 'Remover Perfil Salvo', es: 'Quitar perfil guardado'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
         ),
         content: Text(
           tx(
@@ -127,7 +133,7 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
             pt: '${account.handle} deixará de aparecer na lista deste dispositivo. A conta em si não é apagada.',
             es: '${account.handle} dejará de aparecer en la lista de este dispositivo. La cuenta no se elimina.',
           ),
-          style: const TextStyle(color: AppColors.textMuted),
+          style: TextStyle(color: AppColors.textMuted),
         ),
         actions: [
           TextButton(
@@ -136,7 +142,7 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
             child: Text(tx(en: 'Remove', pt: 'Remover', es: 'Quitar')),
           ),
         ],
@@ -182,24 +188,24 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
       backgroundColor: const Color(0xFF161722),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Colors.white12),
+        side: BorderSide(color: AppColors.ink(0.12)),
       ),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 16, 8),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       actionsPadding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       title: Row(
         children: [
-          const Icon(Icons.switch_account_rounded, color: AppColors.neonCyan, size: 24),
+          Icon(Icons.switch_account_rounded, color: AppColors.neonCyan, size: 24),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               tx(en: 'Switch profile', pt: 'Trocar de Perfil', es: 'Cambiar de perfil'),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
             ),
           ),
           IconButton(
             tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-            icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+            icon: Icon(Icons.close, color: AppColors.ink(0.54), size: 20),
             onPressed: () => Navigator.pop(context),
           ),
         ],
@@ -217,14 +223,14 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
                   pt: 'Selecione uma conta para alternar inserindo apenas a senha:',
                   es: 'Selecciona una cuenta para cambiar, ingresando solo la contraseña:',
                 ),
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 13),
               ),
               const SizedBox(height: 16),
               if (_accounts.isEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: AppColors.textPrimary.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(12)),
                   child: Text(
                     tx(
                       en: 'No other saved account on this device.',
@@ -232,7 +238,7 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
                       es: 'No hay otra cuenta guardada en este dispositivo.',
                     ),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
                 )
               else
@@ -270,7 +276,7 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
       decoration: BoxDecoration(
         color: current ? AppColors.neonCyan.withValues(alpha: 0.08) : const Color(0xFF1E202C),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: current ? AppColors.neonCyan.withValues(alpha: 0.4) : Colors.white10, width: current ? 1.2 : 0.8),
+        border: Border.all(color: current ? AppColors.neonCyan.withValues(alpha: 0.4) : AppColors.ink(0.1), width: current ? 1.2 : 0.8),
       ),
       child: Row(
         children: [
@@ -288,7 +294,7 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
                   account.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 Text(
                   account.handle,
@@ -315,7 +321,7 @@ class _AccountSwitcherState extends ConsumerState<_AccountSwitcher> {
           else ...[
             IconButton(
               tooltip: tx(en: 'Remove profile from this device', pt: 'Remover perfil deste dispositivo', es: 'Quitar perfil de este dispositivo'),
-              icon: const Icon(Icons.delete_outline, color: Colors.white38, size: 18),
+              icon: Icon(Icons.delete_outline, color: AppColors.ink(0.38), size: 18),
               onPressed: () => _forget(account),
             ),
             ElevatedButton(
@@ -368,7 +374,7 @@ class _PasswordPromptState extends State<_PasswordPrompt> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(
         widget.account.label,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
       ),
       content: SizedBox(
         width: 360,
@@ -378,7 +384,7 @@ class _PasswordPromptState extends State<_PasswordPrompt> {
           autofocus: true,
           obscureText: _obscure,
           onSubmitted: (_) => _submit(),
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: AppColors.textPrimary),
           decoration: AppUi.field(
             label: tx(en: 'Password', pt: 'Senha', es: 'Contraseña'),
             icon: Icons.lock_outline,
@@ -447,8 +453,8 @@ class _MobileProfileSheet extends ConsumerWidget {
                       statusBorderColor: AppColors.surfaceElevated,
                       badge: Container(
                         padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(color: AppColors.cyanSecondary, shape: BoxShape.circle),
-                        child: const Icon(Icons.edit, size: 12, color: Colors.white),
+                        decoration: BoxDecoration(color: AppColors.cyanSecondary, shape: BoxShape.circle),
+                        child: Icon(Icons.edit, size: 12, color: AppColors.textPrimary),
                       ),
                     ),
                   ),
@@ -461,16 +467,16 @@ class _MobileProfileSheet extends ConsumerWidget {
                           own.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
+                          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 17),
                         ),
-                        Text(own.handle, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                        Text(own.handle, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
                         if (own.profile.note.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
                             own.profile.note,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
+                            style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
                           ),
                         ],
                       ],
@@ -484,7 +490,7 @@ class _MobileProfileSheet extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.cyanSecondary,
-                    side: const BorderSide(color: AppColors.cyanSecondary, width: 1.2),
+                    side: BorderSide(color: AppColors.cyanSecondary, width: 1.2),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
@@ -500,7 +506,7 @@ class _MobileProfileSheet extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Divider(color: AppColors.border, height: 1),
+              Divider(color: AppColors.border, height: 1),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -518,7 +524,7 @@ class _MobileProfileSheet extends ConsumerWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                             decoration: BoxDecoration(
-                              color: own.presence == status ? Colors.white10 : Colors.transparent,
+                              color: own.presence == status ? AppColors.ink(0.1) : Colors.transparent,
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: own.presence == status ? status.color : Colors.transparent),
                             ),
@@ -529,7 +535,7 @@ class _MobileProfileSheet extends ConsumerWidget {
                                 const SizedBox(height: 4),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
-                                  child: Text(status.label, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                                  child: Text(status.label, maxLines: 1, style: TextStyle(color: AppColors.textPrimary, fontSize: 12)),
                                 ),
                               ],
                             ),
@@ -540,17 +546,17 @@ class _MobileProfileSheet extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              const Divider(color: AppColors.border, height: 1),
+              Divider(color: AppColors.border, height: 1),
               const SizedBox(height: 8),
               ListTile(
-                leading: const Icon(Icons.switch_account_rounded, color: AppColors.neonCyan),
+                leading: Icon(Icons.switch_account_rounded, color: AppColors.neonCyan),
                 title: Text(
                   tx(en: 'Switch profile', pt: 'Trocar de Perfil', es: 'Cambiar de perfil'),
-                  style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(
                   tx(en: 'Switch to another saved account', pt: 'Alternar para outra conta salva', es: 'Cambiar a otra cuenta guardada'),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
                 onTap: () {
                   Navigator.pop(context);
@@ -586,7 +592,7 @@ class _ProfileMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final own = ref.watch(ownIdentityProvider);
-    const card = AppColors.surfaceElevated;
+    final card = AppColors.surfaceElevated;
     return _Anchored(
       width: 330,
       radius: 12,
@@ -615,7 +621,7 @@ class _ProfileMenu extends ConsumerWidget {
                   left: 16,
                   child: Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(color: card, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: card, shape: BoxShape.circle),
                     child: AppAvatar(photo: own.profile.photoBytes, name: own.name, radius: 40),
                   ),
                 ),
@@ -660,9 +666,9 @@ class _ProfileMenu extends ConsumerWidget {
                   Text(
                     own.name,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.bold),
                   ),
-                  Text(own.handle, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  Text(own.handle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
                 ],
               ),
             ),
@@ -723,7 +729,7 @@ class _ProfileMenu extends ConsumerWidget {
     );
   }
 
-  static final _divider = Divider(height: 1, color: Colors.white.withValues(alpha: 0.05), indent: 12, endIndent: 12);
+  static final _divider = Divider(height: 1, color: AppColors.textPrimary.withValues(alpha: 0.05), indent: 12, endIndent: 12);
 }
 
 class _StatusMenu extends ConsumerWidget {
@@ -753,9 +759,9 @@ class _StatusMenu extends ConsumerWidget {
                   children: [
                     Icon(Icons.circle, size: 14, color: status.color),
                     const SizedBox(width: 12),
-                    Text(status.label, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                    Text(status.label, style: TextStyle(color: AppColors.textPrimary, fontSize: 14)),
                     const Spacer(),
-                    if (current == status) const Icon(Icons.check, size: 16, color: Colors.white),
+                    if (current == status) Icon(Icons.check, size: 16, color: AppColors.textPrimary),
                   ],
                 ),
               ),
@@ -800,12 +806,12 @@ class _Anchored extends StatelessWidget {
 }
 
 class MenuOption extends StatelessWidget {
-  const MenuOption({super.key, required this.icon, required this.text, required this.onTap, this.iconColor = AppColors.menuIcon, this.arrow = false});
+  const MenuOption({super.key, required this.icon, required this.text, required this.onTap, this.iconColor, this.arrow = false});
 
   final IconData icon;
   final String text;
   final VoidCallback onTap;
-  final Color iconColor;
+  final Color? iconColor;
   final bool arrow;
 
   @override
@@ -818,15 +824,15 @@ class MenuOption extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: iconColor),
+            Icon(icon, size: 20, color: iconColor ?? AppColors.menuIcon),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 text,
-                style: const TextStyle(color: AppColors.menuText, fontSize: 15, fontWeight: FontWeight.w500),
+                style: TextStyle(color: AppColors.menuText, fontSize: 15, fontWeight: FontWeight.w500),
               ),
             ),
-            if (arrow) const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.menuIcon),
+            if (arrow) Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.menuIcon),
           ],
         ),
       ),

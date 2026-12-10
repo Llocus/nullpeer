@@ -139,7 +139,7 @@ class _WordViewerScreenState extends State<WordViewerScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
                     d.truncated ? 'Very long document: showing only the beginning.' : 'Only the text is shown (no formatting or images).',
-                    style: const TextStyle(color: Colors.white38, fontSize: 12),
+                    style: TextStyle(color: AppColors.ink(0.38), fontSize: 12),
                   ),
                 );
               }

@@ -71,11 +71,11 @@ class CopyImage extends StatelessWidget {
               value: 'copy',
               child: Row(
                 children: [
-                  const Icon(Icons.copy_rounded, size: 18, color: AppColors.neonCyan),
+                  Icon(Icons.copy_rounded, size: 18, color: AppColors.neonCyan),
                   const SizedBox(width: 10),
                   Text(
                     tx(en: 'Copy image', pt: 'Copiar imagem', es: 'Copiar imagen'),
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: AppColors.textPrimary),
                   ),
                 ],
               ),

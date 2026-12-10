@@ -104,14 +104,14 @@ class _MenuCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 3),
-                        Text(description, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                        Text(description, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                  Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
                 ],
               ),
             ),

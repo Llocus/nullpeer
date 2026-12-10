@@ -103,27 +103,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 24),
                     Text(
                       'NULLPEER',
-                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 4),
+                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 4),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       tx(en: 'Access your account', pt: 'Acesso à sua conta', es: 'Acceso a tu cuenta'),
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 15),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 15),
                     ),
                     const SizedBox(height: 32),
                     Container(
                       padding: const EdgeInsets.all(32),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
+                        color: AppColors.textPrimary.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                        border: Border.all(color: AppColors.textPrimary.withValues(alpha: 0.08)),
                       ),
                       child: Column(
                         children: [
                           TextFormField(
                             key: const ValueKey('login_identifier'),
                             controller: _identifierController,
-                            style: const TextStyle(color: Colors.white, fontSize: 14, fontFamily: 'system-ui'),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontFamily: 'system-ui'),
                             enableSuggestions: false,
                             autocorrect: false,
                             spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
@@ -140,13 +140,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             key: const ValueKey('login_password'),
                             controller: _passwordController,
                             obscureText: _obscure,
-                            style: const TextStyle(color: Colors.white, fontSize: 14, fontFamily: 'system-ui'),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontFamily: 'system-ui'),
                             enableSuggestions: false,
                             autocorrect: false,
                             spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
                             autofillHints: const [],
                             decoration: AppUi.field(
-                              label: tx(en: 'Access Key', pt: 'Chave de Acesso', es: 'Clave de Acceso'),
+                              label: tx(en: 'Password', pt: 'Senha', es: 'Contraseña'),
                               hint: '••••••••',
                               icon: Icons.lock_outline,
                               suffix: AppUi.passwordToggle(
@@ -171,7 +171,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 key: const ValueKey('login_forgot'),
                                 onPressed: _forgotKey,
                                 child: Text(
-                                  tx(en: 'Forgot key', pt: 'Esqueci a chave', es: 'Olvidé mi llave'),
+                                  tx(en: 'Forgot password', pt: 'Esqueci a senha', es: 'Olvidé mi contraseña'),
                                   style: const TextStyle(fontSize: 12),
                                 ),
                               ),
@@ -200,14 +200,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: _toggleRegister,
                       child: Text.rich(
                         TextSpan(
-                          style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 14),
                           children: [
                             TextSpan(
                               text: '${tx(en: "Don't have an account?", pt: 'Não possui uma conta?', es: '¿No tienes una cuenta?')} ',
                             ),
                             TextSpan(
                               text: tx(en: 'Create account.', pt: 'Criar conta.', es: 'Crear cuenta.'),
-                              style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
+                              style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),

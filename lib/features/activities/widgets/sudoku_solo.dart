@@ -222,7 +222,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
     if (cell == selected) return AppColors.neonCyan.withValues(alpha: 0.32);
     final value = game.values[selected];
     if (value != 0 && game.values[cell] == value) return AppColors.neonCyan.withValues(alpha: 0.16);
-    if (sudokuPeers(cell, selected)) return Colors.white.withValues(alpha: 0.06);
+    if (sudokuPeers(cell, selected)) return AppColors.textPrimary.withValues(alpha: 0.06);
     return null;
   }
 
@@ -230,8 +230,8 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
     final value = game.values[cell];
     final row = sudokuRow(cell);
     final column = sudokuColumn(cell);
-    const thick = BorderSide(color: Colors.white54, width: 1.6);
-    const thin = BorderSide(color: Colors.white12, width: 0.6);
+    final thick = BorderSide(color: AppColors.ink(0.54), width: 1.6);
+    final thin = BorderSide(color: AppColors.ink(0.12), width: 0.6);
     return GestureDetector(
       key: ValueKey('sudoku_cell_$cell'),
       behavior: HitTestBehavior.opaque,
@@ -261,7 +261,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
                     color: game.isWrong(cell)
                         ? AppColors.neonRed
                         : game.isGiven(cell)
-                        ? Colors.white
+                        ? AppColors.textPrimary
                         : AppColors.neonCyan,
                   ),
                 ),
@@ -294,7 +294,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
       key: const ValueKey('sudoku_board'),
       decoration: BoxDecoration(
         color: AppColors.surfaceElevated,
-        border: Border.all(color: Colors.white70, width: 2),
+        border: Border.all(color: AppColors.ink(0.7), width: 2),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
@@ -316,7 +316,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
     child: TextButton(
       key: ValueKey('sudoku_$id'),
       style: TextButton.styleFrom(
-        foregroundColor: on ? AppColors.neonCyan : Colors.white70,
+        foregroundColor: on ? AppColors.neonCyan : AppColors.ink(0.7),
         backgroundColor: on ? AppColors.neonCyan.withValues(alpha: 0.12) : null,
         padding: const EdgeInsets.symmetric(vertical: 6),
       ),
@@ -344,7 +344,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
                 return TextButton(
                   key: ValueKey('sudoku_digit_$digit'),
                   style: TextButton.styleFrom(
-                    backgroundColor: Colors.white.withValues(alpha: 0.06),
+                    backgroundColor: AppColors.textPrimary.withValues(alpha: 0.06),
                     foregroundColor: _notes ? AppColors.textSecondary : AppColors.neonCyan,
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     minimumSize: const Size(0, 48),
@@ -355,7 +355,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('$digit', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.1)),
-                      Text(left <= 0 ? '' : '$left', style: const TextStyle(fontSize: 9, color: AppColors.textMuted)),
+                      Text(left <= 0 ? '' : '$left', style: TextStyle(fontSize: 9, color: AppColors.textMuted)),
                     ],
                   ),
                 );
@@ -383,7 +383,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
           '${tx(en: 'Mistakes', pt: 'Erros', es: 'Errores')}: ${game.mistakes} · '
           '${tx(en: 'Hints', pt: 'Dicas', es: 'Pistas')}: ${game.hints}',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
+          style: TextStyle(color: AppColors.ink(0.7), fontSize: 12),
         ),
         const SizedBox(height: 8),
         FilledButton(
@@ -422,15 +422,15 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
                   children: [
                     const Icon(Icons.grid_on_rounded, color: sudokuColor),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Sudoku',
-                        style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
                       ),
                     ),
                     IconButton(
                       tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                      icon: const Icon(Icons.close, color: Colors.white70),
+                      icon: Icon(Icons.close, color: AppColors.ink(0.7)),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -461,7 +461,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
                           const SizedBox(height: 12),
                           Text(
                             tx(en: 'Creating the puzzle...', pt: 'Criando o desafio...', es: 'Creando el desafío...'),
-                            style: const TextStyle(color: AppColors.textMuted),
+                            style: TextStyle(color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -480,7 +480,7 @@ class _SudokuDialogState extends State<SudokuDialog> with WidgetsBindingObserver
                       Text(
                         _clock(game.seconds),
                         key: const ValueKey('sudoku_clock'),
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()]),
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()]),
                       ),
                     ],
                   ),

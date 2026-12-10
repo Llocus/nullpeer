@@ -126,7 +126,7 @@ class _Loading extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(color: AppColors.neonCyan),
+              CircularProgressIndicator(color: AppColors.neonCyan),
               const SizedBox(height: 12),
               Text(
                 tx(en: 'Loading over P2P...', pt: 'Carregando via P2P...', es: 'Cargando por P2P...'),

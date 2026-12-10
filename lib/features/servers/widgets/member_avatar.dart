@@ -29,7 +29,7 @@ class MemberAvatar extends StatelessWidget {
             backgroundColor: AppColors.forId(userId),
             child: Text(
               initialsOf(name.replaceAll('#', '')),
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: size * 0.38),
+              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: size * 0.38),
             ),
           );
     final ring = (size * 0.08).clamp(2.0, 4.0);

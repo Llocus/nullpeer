@@ -50,6 +50,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         context,
         title: tx(en: 'Verify your email', pt: 'Verifique seu e-mail', es: 'Verifica tu correo'),
         message: tx(en: 'Enter the code sent to $email', pt: 'Digite o código enviado para $email', es: 'Escribe el código enviado a $email'),
+        fromEmail: true,
         maxLength: 6,
         fieldKey: const ValueKey('otp_code'),
       );
@@ -73,7 +74,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       key: key ?? ValueKey<String>(label),
       controller: controller,
       obscureText: pass && _obscure,
-      style: const TextStyle(color: Colors.white, fontSize: 14, fontFamily: 'system-ui'),
+      style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontFamily: 'system-ui'),
       enableSuggestions: false,
       autocorrect: false,
       spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
@@ -103,11 +104,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: active ? Colors.black : Colors.white38, size: 16),
+              Icon(icon, color: active ? Colors.black : AppColors.ink(0.38), size: 16),
               const SizedBox(width: 8),
               Text(
                 label,
-                style: TextStyle(color: active ? Colors.black : Colors.white38, fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(color: active ? Colors.black : AppColors.ink(0.38), fontSize: 12, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -126,14 +127,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         onPressed: () => Navigator.of(context).pop(),
         child: Text.rich(
           TextSpan(
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
             children: [
               TextSpan(
                 text: '${tx(en: 'Already have an identity?', pt: 'Já possui identidade?', es: '¿Ya tienes identidad?')} ',
               ),
               TextSpan(
                 text: tx(en: 'Log in.', pt: 'Fazer login.', es: 'Iniciar sesión.'),
-                style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -173,7 +174,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 16),
             _field(
               _password,
-              tx(en: 'Access Key', pt: 'Chave de Acesso', es: 'Llave de Acceso'),
+              tx(en: 'Your Password', pt: 'Sua Senha', es: 'Tu Contraseña'),
               Icons.lock_outline,
               pass: true,
               key: const ValueKey('auth_password'),

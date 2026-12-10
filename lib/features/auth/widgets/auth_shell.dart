@@ -23,7 +23,7 @@ class AuthShell extends StatelessWidget {
       floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
       floatingActionButton: const SafeArea(child: AccessibilityButton()),
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -49,23 +49,23 @@ class AuthShell extends StatelessWidget {
                   const SizedBox(height: 24),
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 4),
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.textPrimary, letterSpacing: 4),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 8),
                     Text(
                       subtitle!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 15),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 15),
                     ),
                   ],
                   const SizedBox(height: 32),
                   Container(
                     padding: const EdgeInsets.all(32),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: AppColors.textPrimary.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                      border: Border.all(color: AppColors.textPrimary.withValues(alpha: 0.08)),
                     ),
                     child: child,
                   ),

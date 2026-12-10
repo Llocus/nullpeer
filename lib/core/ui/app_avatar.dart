@@ -7,23 +7,14 @@ import '../accessibility/accessibility_service.dart';
 import '../theme.dart';
 
 class AppAvatar extends StatelessWidget {
-  const AppAvatar({
-    super.key,
-    this.photo,
-    this.name = '',
-    this.radius = 18,
-    this.presence,
-    this.statusBorderColor = AppColors.sidePanel,
-    this.backgroundColor = AppColors.cyanSecondary,
-    this.badge,
-  });
+  const AppAvatar({super.key, this.photo, this.name = '', this.radius = 18, this.presence, this.statusBorderColor, this.backgroundColor, this.badge});
 
   final Uint8List? photo;
   final String name;
   final double radius;
   final PresenceStatus? presence;
-  final Color statusBorderColor;
-  final Color backgroundColor;
+  final Color? statusBorderColor;
+  final Color? backgroundColor;
   final Widget? badge;
 
   @override
@@ -68,22 +59,22 @@ class AppAvatar extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: backgroundColor, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: backgroundColor ?? AppColors.cyanSecondary, shape: BoxShape.circle),
       alignment: Alignment.center,
       child: Text(
         trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase(),
-        style: TextStyle(color: Colors.white, fontSize: radius * 0.8, fontWeight: FontWeight.bold),
+        style: TextStyle(color: AppColors.textPrimary, fontSize: radius * 0.8, fontWeight: FontWeight.bold),
       ),
     );
   }
 }
 
 class StatusDot extends StatelessWidget {
-  const StatusDot({super.key, required this.status, this.size = 12, this.borderColor = AppColors.sidePanel});
+  const StatusDot({super.key, required this.status, this.size = 12, this.borderColor});
 
   final PresenceStatus status;
   final double size;
-  final Color borderColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +88,7 @@ class StatusDot extends StatelessWidget {
           decoration: BoxDecoration(
             color: status.color,
             shape: BoxShape.circle,
-            border: Border.all(color: borderColor, width: 2),
+            border: Border.all(color: borderColor ?? AppColors.sidePanel, width: 2),
           ),
           child: symbol == null ? null : Icon(symbol, size: size - 4, color: Colors.black),
         ),

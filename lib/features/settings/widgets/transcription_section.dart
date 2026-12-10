@@ -73,7 +73,7 @@ class _TranscriptionSectionState extends ConsumerState<TranscriptionSection> {
           pt: 'A transcrição de mensagens de voz está disponível no Android e no Linux.',
           es: 'La transcripción de mensajes de voz está disponible en Android y Linux.',
         ),
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 13),
       );
     }
     final active = controller.activeModel;
@@ -86,7 +86,7 @@ class _TranscriptionSectionState extends ConsumerState<TranscriptionSection> {
             pt: 'Transforma mensagens de voz em texto neste aparelho. Escolha um modelo para baixar; nada é enviado a servidor nenhum.',
             es: 'Convierte mensajes de voz en texto en este dispositivo. Elige un modelo para descargar; nada se envía a ningún servidor.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: 8),
         for (final model in transcriptionModels)
@@ -107,23 +107,23 @@ class _TranscriptionSectionState extends ConsumerState<TranscriptionSection> {
                     Expanded(
                       child: Text(
                         '${model.name} · ${formatBytes(model.size)}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
                       ),
                     ),
-                    if (active == model.id) const Icon(Icons.check_circle_rounded, color: AppColors.neonCyan, size: 18),
+                    if (active == model.id) Icon(Icons.check_circle_rounded, color: AppColors.neonCyan, size: 18),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(model.description, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                Text(model.description, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 const SizedBox(height: 8),
                 if (state.downloads[model.id] case final fraction?)
                   Row(
                     children: [
                       Expanded(
-                        child: LinearProgressIndicator(value: fraction, color: AppColors.neonCyan, backgroundColor: Colors.white12),
+                        child: LinearProgressIndicator(value: fraction, color: AppColors.neonCyan, backgroundColor: AppColors.ink(0.12)),
                       ),
                       const SizedBox(width: 8),
-                      Text('${(fraction * 100).round()}%', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                      Text('${(fraction * 100).round()}%', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                       TextButton(
                         onPressed: () => controller.cancel(model.id),
                         child: Text(tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar')),
@@ -184,7 +184,7 @@ class _TranscriptionSectionState extends ConsumerState<TranscriptionSection> {
             Expanded(
               child: Text(
                 tx(en: 'Language', pt: 'Idioma', es: 'Idioma'),
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: AppColors.textPrimary),
               ),
             ),
             Flexible(
@@ -220,7 +220,7 @@ class _TranscriptionSectionState extends ConsumerState<TranscriptionSection> {
               pt: 'Transcrever minhas mensagens de voz ao enviar',
               es: 'Transcribir mis mensajes de voz al enviar',
             ),
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
           ),
           subtitle: Text(
             tx(
@@ -228,7 +228,7 @@ class _TranscriptionSectionState extends ConsumerState<TranscriptionSection> {
               pt: 'O texto vai junto com o áudio, e os amigos leem sem precisar de modelo.',
               es: 'El texto va con el audio, así tus amigos lo leen sin necesitar un modelo.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
           onChanged: active.isEmpty
               ? null

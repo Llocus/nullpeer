@@ -11,8 +11,8 @@ abstract final class AppUi {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      labelStyle: const TextStyle(color: AppColors.textMuted),
-      hintStyle: const TextStyle(color: AppColors.textSecondary),
+      labelStyle: TextStyle(color: AppColors.textMuted),
+      hintStyle: TextStyle(color: AppColors.textSecondary),
       prefixIcon: icon == null ? null : Icon(icon, color: AppColors.textMuted, size: 20),
       suffixIcon: suffix,
       filled: true,
@@ -22,7 +22,7 @@ abstract final class AppUi {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(radius), borderSide: BorderSide.none),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderSide: BorderSide(color: AppColors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(radius),
@@ -69,7 +69,7 @@ abstract final class AppUi {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
         ),
         child: loading
-            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan))
+            ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan))
             : Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
       ),
     );

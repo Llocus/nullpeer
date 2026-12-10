@@ -176,7 +176,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('login_submit')));
     await tester.pumpAndSettle();
     expect(auth.logins.single, ('ABCD-EFGH-JKLM', 'secret password'));
-    expect(find.text('Invalid ID or access key'), findsOneWidget);
+    expect(find.text('Invalid ID or password'), findsOneWidget);
   });
 
   testWidgets('login screen follows the chosen language', (tester) async {

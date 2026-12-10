@@ -69,6 +69,10 @@ import '../../servers/services/server_node.dart';
 import '../../servers/services/servers_api.dart';
 import '../../servers/services/servers_hub.dart';
 import '../../../core/storage/sealed_documents.dart';
+import '../../settings/providers/appearance_provider.dart';
+import '../../settings/services/theme_sync.dart';
+import '../../calls/providers/soundboard_providers.dart';
+import '../../calls/services/soundboard_service.dart';
 import 'expression_providers.dart';
 import 'friends_providers.dart';
 import '../services/image_depth.dart';
@@ -196,6 +200,8 @@ class ChatController extends Notifier<ChatState> {
   final _serversHubs = StreamController<ServersHub?>.broadcast();
   ServersHub? _serversHub;
   StickerSync? _stickerSync;
+  ThemeSync? _themeSync;
+  SoundboardService? _soundboard;
 
   ServersHub? get serversHub => _serversHub;
   Stream<ServersHub?> get serversHubs => _serversHubs.stream;
@@ -272,6 +278,8 @@ class ChatController extends Notifier<ChatState> {
       history: EncryptedChatHistory(session.userId),
       onAttachmentReleased: media.release,
       backlog: transport.bufferedAmount,
+      linkOpen: transport.linkOpen,
+      wake: transport.wake,
     )..readReceipts = preferences.readReceipts(session.userId);
     final calls = CallService(
       userId: session.userId,
@@ -440,6 +448,45 @@ class ChatController extends Notifier<ChatState> {
       _subscriptions.add(transport.peerReady.listen(stickerSync.peerReady));
       _stickerSync = stickerSync;
     }
+    final themeSync = ThemeSync(
+      userId: session.userId,
+      notifier: ref.read(appearanceProvider.notifier),
+      send: (type, body) => service.sendLive(session.userId, type, body),
+      photos: ThemePhotos.device(),
+    );
+    for (final type in ThemeSync.frames) {
+      service.handle(type, (sender, body, {required copy}) async {
+        if (!copy) await themeSync.onFrame(sender, type, body);
+      });
+    }
+    _subscriptions.add(transport.peerReady.listen(themeSync.peerReady));
+    _themeSync = themeSync;
+    final soundboard = SoundboardService(
+      userId: session.userId,
+      transport: transport,
+      keys: keys,
+      cipher: cipher,
+      peers: () {
+        final call = calls.call;
+        if (call != null && call.phase == CallPhase.active && call.peerDevice.isNotEmpty) return [(call.peerId, call.peerDevice)];
+        final group = groupCalls.call;
+        if (group != null && group.joined) return [for (final participant in group.participants.values) (participant.userId, participant.deviceId)];
+        final voice = _serversHub?.voice.session;
+        if (voice != null) {
+          return [
+            for (final key in voice.connected)
+              if (key.split('|') case [final user, final device]) (user, device),
+          ];
+        }
+        return const [];
+      },
+      onPlay: (bytes, name, from) {
+        final deafened = (calls.call?.deafened ?? false) || (groupCalls.call?.deafened ?? false) || (_serversHub?.voice.session?.deafened ?? false);
+        if (!deafened) unawaited(ref.read(soundboardPlayerProvider).play(bytes, ref.read(soundboardVolumeProvider)));
+      },
+    );
+    _soundboard = soundboard;
+    ref.read(soundboardServiceProvider.notifier).set(soundboard);
     final notes = ref.read(savedNotesProvider.notifier);
     final noteStore = notes.store;
     if (noteStore != null) {
@@ -798,8 +845,13 @@ class ChatController extends Notifier<ChatState> {
 
   bool get _inCall => _calls?.call != null || (_groupCalls?.call?.joined ?? false) || (_serversHub?.voice.active ?? false);
 
+  static bool get _alwaysOn =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS);
+
   void _applyIdle() {
-    final idle = !_onScreen && !_inCall;
+    final idle = !_alwaysOn && !_onScreen && !_inCall;
+    _service?.idle = idle;
     _client?.background = idle;
     _transport?.background = idle;
     _serversHub?.background = idle;
@@ -848,6 +900,10 @@ class ChatController extends Notifier<ChatState> {
     if (!_activityServices.isClosed) _activityServices.add(null);
     unawaited(_stickerSync?.dispose());
     _stickerSync = null;
+    unawaited(_themeSync?.dispose());
+    _themeSync = null;
+    unawaited(_soundboard?.dispose());
+    _soundboard = null;
     final serversHub = _serversHub;
     _serversHub = null;
     if (!_serversHubs.isClosed) _serversHubs.add(null);

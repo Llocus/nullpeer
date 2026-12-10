@@ -39,7 +39,7 @@ class BlobExchange {
   static const busyMemory = Duration(minutes: 2);
 
   static const chunkSize = 16 << 10;
-  static const highWater = 1 << 20;
+  static const highWater = 256 << 10;
   static const linkWait = Duration(seconds: 12);
   static const stallTimeout = Duration(seconds: 30);
   static const maxSegmentsPerRequest = 16;

@@ -200,7 +200,7 @@ class _StickerEditorDialogState extends State<StickerEditorDialog> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.auto_awesome, color: AppColors.neonCyan, size: 20),
+          Icon(Icons.auto_awesome, color: AppColors.neonCyan, size: 20),
           const SizedBox(width: 8),
           Text(
             tx(en: 'Sticker Editor', pt: 'Editor de Figurinhas', es: 'Editor de Stickers'),
@@ -245,13 +245,13 @@ class _StickerEditorDialogState extends State<StickerEditorDialog> {
           children: [
             const _CheckerboardBackground(),
             if (_processing)
-              const CircularProgressIndicator(color: AppColors.neonCyan)
+              CircularProgressIndicator(color: AppColors.neonCyan)
             else if (preview != null)
               Image.memory(preview, fit: BoxFit.contain)
             else
               Text(
                 tx(en: 'Loading image...', pt: 'Carregando imagem...', es: 'Cargando imagen...'),
-                style: const TextStyle(color: AppColors.textMuted),
+                style: TextStyle(color: AppColors.textMuted),
               ),
           ],
         ),
@@ -383,7 +383,7 @@ class _StickerEditorDialogState extends State<StickerEditorDialog> {
               style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 hintText: tx(en: 'Meme caption...', pt: 'Legenda da figurinha...', es: 'Texto del sticker...'),
-                hintStyle: const TextStyle(color: AppColors.textMuted),
+                hintStyle: TextStyle(color: AppColors.textMuted),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),

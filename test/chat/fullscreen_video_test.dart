@@ -109,9 +109,16 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     expect(platform.position, const Duration(seconds: 5));
+    final hover = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await hover.addPointer(location: tester.getCenter(find.byKey(const ValueKey('fullscreen_video_mute'))));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await hover.moveTo(tester.getCenter(find.byKey(const ValueKey('fullscreen_video_volume'))));
+    await tester.pump();
     await tester.drag(find.byKey(const ValueKey('fullscreen_video_volume')), const Offset(-200, 0));
     await tester.pump();
     expect(platform.volume, 0);
+    await hover.removePointer();
     await tester.pump(const Duration(seconds: 4));
   });
 }

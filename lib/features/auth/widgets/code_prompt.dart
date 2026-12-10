@@ -5,7 +5,35 @@ import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
 import '../providers/auth_providers.dart';
 
-Future<String?> promptCode(BuildContext context, {required String title, required String message, String? error, int maxLength = 32, Key? fieldKey}) {
+String emailSpamHint() => tx(
+  en: "Didn't get it? Check your spam or junk folder.",
+  pt: 'Não chegou? Confira a caixa de spam ou lixo eletrônico.',
+  es: '¿No llegó? Revisa la carpeta de spam o correo no deseado.',
+);
+
+class EmailSpamHint extends StatelessWidget {
+  const EmailSpamHint({super.key, this.textAlign = TextAlign.start});
+
+  final TextAlign textAlign;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    emailSpamHint(),
+    key: const ValueKey('email_spam_hint'),
+    textAlign: textAlign,
+    style: const TextStyle(color: AppColors.statusAway, fontSize: 12),
+  );
+}
+
+Future<String?> promptCode(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String? error,
+  bool fromEmail = false,
+  int maxLength = 32,
+  Key? fieldKey,
+}) {
   final controller = TextEditingController();
   return showDialog<String>(
     context: context,
@@ -18,7 +46,7 @@ Future<String?> promptCode(BuildContext context, {required String title, require
       ),
       title: Text(
         title,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -26,8 +54,9 @@ Future<String?> promptCode(BuildContext context, {required String title, require
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70),
+            style: TextStyle(color: AppColors.ink(0.7)),
           ),
+          if (fromEmail) ...[const SizedBox(height: 8), const EmailSpamHint(textAlign: TextAlign.center)],
           if (error != null) ...[const SizedBox(height: 8), Text(error, style: const TextStyle(color: AppColors.neonRed, fontSize: 13))],
           const SizedBox(height: 20),
           TextField(
@@ -36,7 +65,7 @@ Future<String?> promptCode(BuildContext context, {required String title, require
             autofocus: true,
             maxLength: maxLength,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.neonCyan, fontSize: 24, letterSpacing: 6, fontWeight: FontWeight.bold),
+            style: TextStyle(color: AppColors.neonCyan, fontSize: 24, letterSpacing: 6, fontWeight: FontWeight.bold),
             decoration: InputDecoration(
               counterText: '',
               filled: true,
@@ -53,7 +82,7 @@ Future<String?> promptCode(BuildContext context, {required String title, require
           onPressed: () => Navigator.of(dialogContext).pop(),
           child: Text(
             tx(en: 'CANCEL', pt: 'CANCELAR', es: 'CANCELAR'),
-            style: const TextStyle(color: Colors.white54),
+            style: TextStyle(color: AppColors.ink(0.54)),
           ),
         ),
         ElevatedButton(

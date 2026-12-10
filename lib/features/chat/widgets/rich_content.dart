@@ -23,20 +23,20 @@ import '../../servers/providers/servers_providers.dart';
 const pollColor = Color(0xFFFFB300);
 const locationColor = Color(0xFF00E676);
 
-InputDecoration _outlined({String? label, String? hint, Widget? prefix, Color focus = AppColors.neonCyan}) => InputDecoration(
+InputDecoration _outlined({String? label, String? hint, Widget? prefix, Color? focus}) => InputDecoration(
   labelText: label,
   hintText: hint,
-  labelStyle: const TextStyle(color: Colors.white60),
-  hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+  labelStyle: TextStyle(color: AppColors.ink(0.6)),
+  hintStyle: TextStyle(color: AppColors.ink(0.38), fontSize: 13),
   prefixIcon: prefix,
   isDense: true,
   enabledBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: const BorderSide(color: Colors.white12),
+    borderSide: BorderSide(color: AppColors.ink(0.12)),
   ),
   focusedBorder: OutlineInputBorder(
     borderRadius: BorderRadius.circular(12),
-    borderSide: BorderSide(color: focus),
+    borderSide: BorderSide(color: focus ?? AppColors.neonCyan),
   ),
   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
 );
@@ -52,12 +52,12 @@ Widget _dialogHeader(BuildContext context, IconData icon, Color color, String ti
       Expanded(
         child: Text(
           title,
-          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
       IconButton(
         tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-        icon: const Icon(Icons.close_rounded, color: Colors.white70),
+        icon: Icon(Icons.close_rounded, color: AppColors.ink(0.7)),
         onPressed: () => Navigator.pop(context),
       ),
     ],
@@ -129,7 +129,7 @@ class _CreatePollDialogState extends State<_CreatePollDialog> {
                       key: const ValueKey('poll_question'),
                       controller: _question,
                       maxLength: PollContent.maxQuestionLength,
-                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
                       decoration: _outlined(
                         label: tx(en: 'Ask a question...', pt: 'Faça uma pergunta...', es: 'Haz una pregunta...'),
                         prefix: const Icon(Icons.help_outline_rounded, color: pollColor),
@@ -139,7 +139,7 @@ class _CreatePollDialogState extends State<_CreatePollDialog> {
                     const SizedBox(height: 8),
                     Text(
                       tx(en: 'Answer options', pt: 'Opções de resposta', es: 'Opciones de respuesta'),
-                      style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: AppColors.ink(0.7), fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 10),
                     for (final (index, option) in _options.indexed)
@@ -153,10 +153,10 @@ class _CreatePollDialogState extends State<_CreatePollDialog> {
                                 controller: option,
                                 maxLength: PollContent.maxOptionLength,
                                 buildCounter: (_, {required currentLength, required isFocused, required maxLength}) => null,
-                                style: const TextStyle(color: Colors.white, fontSize: 14),
+                                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                                 decoration: _outlined(
                                   hint: tx(en: 'Option ${index + 1}', pt: 'Opção ${index + 1}', es: 'Opción ${index + 1}'),
-                                  prefix: const Icon(Icons.radio_button_unchecked, size: 18, color: Colors.white38),
+                                  prefix: Icon(Icons.radio_button_unchecked, size: 18, color: AppColors.ink(0.38)),
                                 ),
                               ),
                             ),
@@ -180,7 +180,7 @@ class _CreatePollDialogState extends State<_CreatePollDialog> {
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
-                    const Divider(color: Colors.white10),
+                    Divider(color: AppColors.ink(0.1)),
                     SwitchListTile(
                       key: const ValueKey('poll_multiple'),
                       contentPadding: EdgeInsets.zero,
@@ -189,7 +189,7 @@ class _CreatePollDialogState extends State<_CreatePollDialog> {
                       onChanged: (value) => setState(() => _multiple = value),
                       title: Text(
                         tx(en: 'Allow multiple answers', pt: 'Permitir várias respostas', es: 'Permitir varias respuestas'),
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                       ),
                     ),
                     if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
@@ -266,7 +266,7 @@ class _ShareContactDialogState extends ConsumerState<_ShareContactDialog> {
                       padding: const EdgeInsets.all(24),
                       child: Text(
                         tx(en: 'No friends to share.', pt: 'Nenhum amigo para compartilhar.', es: 'No hay amigos para compartir.'),
-                        style: const TextStyle(color: Colors.white38),
+                        style: TextStyle(color: AppColors.ink(0.38)),
                       ),
                     )
                   : ListView.builder(
@@ -279,9 +279,9 @@ class _ShareContactDialogState extends ConsumerState<_ShareContactDialog> {
                           leading: AppAvatar(photo: contact.photo, name: contact.name),
                           title: Text(
                             contact.name,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
                           ),
-                          subtitle: Text(contact.friend.displayName, style: const TextStyle(color: Colors.white38, fontSize: 12)),
+                          subtitle: Text(contact.friend.displayName, style: TextStyle(color: AppColors.ink(0.38), fontSize: 12)),
                           onTap: () => Navigator.pop(context, ContactContent(userId: contact.id, handle: contact.friend.handle, name: contact.realName)),
                         );
                       },
@@ -433,7 +433,7 @@ class _ShareLocationDialogState extends State<_ShareLocationDialog> {
                     key: const ValueKey('location_label'),
                     controller: _label,
                     maxLength: LocationContent.maxLabelLength,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: AppColors.textPrimary),
                     decoration: _outlined(
                       label: tx(en: 'Place name (optional)', pt: 'Nome do local (opcional)', es: 'Nombre del lugar (opcional)'),
                       focus: locationColor,
@@ -453,7 +453,7 @@ class _ShareLocationDialogState extends State<_ShareLocationDialog> {
                     const SizedBox(height: 12),
                     Text(
                       tx(en: 'Live location for', pt: 'Localização em tempo real por', es: 'Ubicación en tiempo real durante'),
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -495,7 +495,7 @@ class _ShareLocationDialogState extends State<_ShareLocationDialog> {
                             controller: _latitude,
                             inputFormatters: numeric,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                            style: const TextStyle(color: Colors.white),
+                            style: TextStyle(color: AppColors.textPrimary),
                             decoration: _outlined(
                               label: tx(en: 'Latitude', pt: 'Latitude', es: 'Latitud'),
                               focus: locationColor,
@@ -509,7 +509,7 @@ class _ShareLocationDialogState extends State<_ShareLocationDialog> {
                             controller: _longitude,
                             inputFormatters: numeric,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                            style: const TextStyle(color: Colors.white),
+                            style: TextStyle(color: AppColors.textPrimary),
                             decoration: _outlined(
                               label: tx(en: 'Longitude', pt: 'Longitude', es: 'Longitud'),
                               focus: locationColor,
@@ -608,7 +608,7 @@ class _PollCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   poll.question,
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -618,7 +618,7 @@ class _PollCard extends StatelessWidget {
             poll.multiple
                 ? tx(en: 'Multiple choice', pt: 'Múltipla escolha', es: 'Opción múltiple')
                 : tx(en: 'Single choice', pt: 'Escolha única', es: 'Opción única'),
-            style: const TextStyle(color: Colors.white38, fontSize: 11),
+            style: TextStyle(color: AppColors.ink(0.38), fontSize: 11),
           ),
           const SizedBox(height: 10),
           for (final (index, option) in poll.options.indexed)
@@ -637,7 +637,7 @@ class _PollCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: voted ? AppColors.neonCyan.withValues(alpha: 0.6) : Colors.white10, width: voted ? 1.5 : 1),
+                        border: Border.all(color: voted ? AppColors.neonCyan.withValues(alpha: 0.6) : AppColors.ink(0.1), width: voted ? 1.5 : 1),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Stack(
@@ -646,7 +646,7 @@ class _PollCard extends StatelessWidget {
                             child: FractionallySizedBox(
                               alignment: Alignment.centerLeft,
                               widthFactor: percent.clamp(0.0, 1.0),
-                              child: Container(color: voted ? AppColors.neonCyan.withValues(alpha: 0.25) : Colors.white.withValues(alpha: 0.08)),
+                              child: Container(color: voted ? AppColors.neonCyan.withValues(alpha: 0.25) : AppColors.textPrimary.withValues(alpha: 0.08)),
                             ),
                           ),
                           Padding(
@@ -658,20 +658,20 @@ class _PollCard extends StatelessWidget {
                                       ? (voted ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded)
                                       : (voted ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded),
                                   size: 18,
-                                  color: voted ? AppColors.neonCyan : Colors.white38,
+                                  color: voted ? AppColors.neonCyan : AppColors.ink(0.38),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     option,
-                                    style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: voted ? FontWeight.w600 : FontWeight.normal),
+                                    style: TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: voted ? FontWeight.w600 : FontWeight.normal),
                                   ),
                                 ),
                                 if (total > 0) ...[
                                   const SizedBox(width: 8),
                                   Text(
                                     '$votes (${(percent * 100).toStringAsFixed(0)}%)',
-                                    style: TextStyle(color: voted ? AppColors.neonCyan : Colors.white54, fontSize: 11, fontWeight: FontWeight.w500),
+                                    style: TextStyle(color: voted ? AppColors.neonCyan : AppColors.ink(0.54), fontSize: 11, fontWeight: FontWeight.w500),
                                   ),
                                 ],
                               ],
@@ -688,7 +688,7 @@ class _PollCard extends StatelessWidget {
             0 => tx(en: 'No votes yet', pt: 'Nenhum voto ainda', es: 'Aún no hay votos'),
             1 => tx(en: '1 person voted', pt: '1 pessoa votou', es: '1 persona votó'),
             final count => tx(en: '$count people voted', pt: '$count pessoas votaram', es: '$count personas votaron'),
-          }, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+          }, style: TextStyle(color: AppColors.ink(0.38), fontSize: 11)),
         ],
       ),
     );
@@ -743,13 +743,13 @@ class _ContactCard extends ConsumerWidget {
                       contact.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       contact.handle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -757,7 +757,7 @@ class _ContactCard extends ConsumerWidget {
             ],
           ),
           if (!self) ...[
-            const Divider(color: Colors.white10, height: 20),
+            Divider(color: AppColors.ink(0.1), height: 20),
             if (friend?.accepted ?? false)
               TextButton.icon(
                 key: ValueKey('contact_chat_${contact.userId}'),
@@ -770,7 +770,7 @@ class _ContactCard extends ConsumerWidget {
               Center(
                 child: Text(
                   tx(en: 'Request pending', pt: 'Pedido pendente', es: 'Solicitud pendiente'),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
               )
             else
@@ -841,9 +841,9 @@ class _LocationCard extends ConsumerWidget {
                         location.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                       ),
-                      Text(location.coordinates, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                      Text(location.coordinates, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                       const SizedBox(height: 2),
                       if (location.live)
                         Row(
@@ -993,7 +993,7 @@ class _ServerInviteCardState extends ConsumerState<ServerInviteCard> {
                 alignment: Alignment.center,
                 child: Text(
                   widget.invite.serverName.characters.take(2).toString().toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1003,13 +1003,13 @@ class _ServerInviteCardState extends ConsumerState<ServerInviteCard> {
                   children: [
                     Text(
                       tx(en: 'SERVER INVITE', pt: 'CONVITE PARA SERVIDOR', es: 'INVITACIÓN A SERVIDOR'),
-                      style: const TextStyle(color: AppColors.neonCyan, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+                      style: TextStyle(color: AppColors.neonCyan, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8),
                     ),
                     Text(
                       widget.invite.serverName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                      style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
                     ),
                   ],
                 ),
@@ -1022,7 +1022,7 @@ class _ServerInviteCardState extends ConsumerState<ServerInviteCard> {
               widget.invite.description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
             ),
           ],
           const SizedBox(height: 10),
@@ -1033,7 +1033,7 @@ class _ServerInviteCardState extends ConsumerState<ServerInviteCard> {
                 ? OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.neonCyan,
-                      side: const BorderSide(color: AppColors.neonCyan),
+                      side: BorderSide(color: AppColors.neonCyan),
                     ),
                     icon: const Icon(Icons.check_rounded, size: 16),
                     label: Text(tx(en: 'Joined', pt: 'Entrou', es: 'Unido')),

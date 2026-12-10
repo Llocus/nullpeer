@@ -15,10 +15,10 @@ class AppHealthCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       child: ListTile(
         key: const ValueKey('cartao_saude'),
-        leading: const Icon(Icons.monitor_heart_outlined, color: AppColors.neonCyan),
+        leading: Icon(Icons.monitor_heart_outlined, color: AppColors.neonCyan),
         title: Text(
           tx(en: 'App health', pt: 'Saúde do app', es: 'Salud de la app'),
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: AppColors.textPrimary),
         ),
         subtitle: Text(
           tx(
@@ -26,9 +26,9 @@ class AppHealthCard extends StatelessWidget {
             pt: 'Mostra se as mensagens estão chegando e o que o app detectou de errado. Nada sai do aparelho.',
             es: 'Muestra si los mensajes llegan y qué detectó la app como error. Nada sale del dispositivo.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
-        trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+        trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
         onTap: () => showDialog<void>(context: context, builder: (_) => const AppHealthDialog()),
       ),
     );
@@ -59,7 +59,7 @@ class AppHealthDialog extends StatelessWidget {
       backgroundColor: AppColors.dialogBackground,
       title: Text(
         tx(en: 'App health', pt: 'Saúde do app', es: 'Salud de la app'),
-        style: const TextStyle(color: Colors.white, fontSize: 16),
+        style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
       ),
       content: SizedBox(
         width: 420,
@@ -85,7 +85,7 @@ class AppHealthDialog extends StatelessWidget {
                               pt: 'O app detectou problemas. O relatório abaixo ajuda a achar a causa.',
                               es: 'La app detectó problemas. El informe ayuda a encontrar la causa.',
                             ),
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                     ),
                   ),
                 ],
@@ -97,12 +97,12 @@ class AppHealthDialog extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(_label(entry.key), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                        child: Text(_label(entry.key), style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                       ),
                       Text(
                         '${entry.value}',
                         key: ValueKey('saude_${entry.key}'),
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -114,7 +114,7 @@ class AppHealthDialog extends StatelessWidget {
                   pt: 'O relatório não tem mensagens, nomes, contas, chaves nem endereços. Só vai a alguém se você copiar e enviar.',
                   es: 'El informe no tiene mensajes, nombres, cuentas, claves ni direcciones. Solo llega a alguien si lo copias y lo envías.',
                 ),
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
               ),
             ],
           ),

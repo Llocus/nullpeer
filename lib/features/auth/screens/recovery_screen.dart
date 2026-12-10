@@ -29,6 +29,7 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
   bool _obscure = true;
   bool _proc = false;
   bool _otpSending = false;
+  bool _otpSent = false;
 
   @override
   void dispose() {
@@ -43,7 +44,7 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
       key: fieldKey,
       controller: ctrl,
       obscureText: pass && _obscure,
-      style: const TextStyle(color: Colors.white, fontSize: 14, fontFamily: 'system-ui'),
+      style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontFamily: 'system-ui'),
       enableSuggestions: false,
       autocorrect: false,
       spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
@@ -75,7 +76,7 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: TextStyle(color: active ? AppColors.neonCyan : Colors.white24, fontWeight: FontWeight.bold, fontSize: 13),
+            style: TextStyle(color: active ? AppColors.neonCyan : AppColors.ink(0.24), fontWeight: FontWeight.bold, fontSize: 13),
           ),
         ),
       ),
@@ -92,16 +93,16 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
           decoration: BoxDecoration(
             color: active ? AppColors.neonCyan.withValues(alpha: 0.1) : Colors.black26,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: active ? AppColors.neonCyan : Colors.white12),
+            border: Border.all(color: active ? AppColors.neonCyan : AppColors.ink(0.12)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 14, color: active ? AppColors.neonCyan : Colors.white30),
+              Icon(icon, size: 14, color: active ? AppColors.neonCyan : AppColors.ink(0.3)),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(color: active ? AppColors.neonCyan : Colors.white30, fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(color: active ? AppColors.neonCyan : AppColors.ink(0.3), fontSize: 11, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -120,7 +121,10 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
     setState(() => _otpSending = true);
     final sent = await ref.read(authControllerProvider.notifier).requestOtp(email, action: 'recovery');
     if (!mounted) return;
-    setState(() => _otpSending = false);
+    setState(() {
+      _otpSending = false;
+      _otpSent = _otpSent || sent;
+    });
     _notify(
       sent
           ? tx(
@@ -143,9 +147,9 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
     if (password.length < 8) {
       _notify(
         tx(
-          en: 'The new key needs at least 8 characters',
-          pt: 'A nova chave precisa de pelo menos 8 caracteres',
-          es: 'La nueva clave necesita al menos 8 caracteres',
+          en: 'The new password needs at least 8 characters',
+          pt: 'A nova senha precisa de pelo menos 8 caracteres',
+          es: 'La nueva contraseña necesita al menos 8 caracteres',
         ),
       );
       return;
@@ -188,11 +192,11 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+        side: BorderSide(color: AppColors.textPrimary.withValues(alpha: 0.05)),
       ),
       title: Text(
         tx(en: 'Recover Identity', pt: 'Recuperar Identidade', es: 'Recuperar Identidad'),
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w900),
       ),
       content: SizedBox(
         width: 400,
@@ -266,6 +270,7 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
                       ),
                     ),
                   ),
+                  if (_otpSent) ...[const SizedBox(height: 8), const EmailSpamHint()],
                 ],
               ],
               const SizedBox(height: 12),
@@ -281,7 +286,7 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
             tx(en: 'CANCEL', pt: 'CANCELAR', es: 'CANCELAR'),
-            style: const TextStyle(color: Colors.white38),
+            style: TextStyle(color: AppColors.ink(0.38)),
           ),
         ),
         ElevatedButton(
@@ -293,7 +298,7 @@ class _RecoveryDialogState extends ConsumerState<_RecoveryDialog> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           child: _proc
-              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.background))
+              ? SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.background))
               : Text(
                   tx(en: 'RESET', pt: 'REDEFINIR', es: 'REINICIAR'),
                   style: const TextStyle(fontWeight: FontWeight.bold),

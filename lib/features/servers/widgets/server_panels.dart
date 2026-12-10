@@ -14,7 +14,6 @@ import '../../chat/providers/chat_providers.dart';
 import '../../chat/providers/expression_providers.dart';
 import '../../chat/services/emoji_shortcuts.dart';
 import '../../chat/services/gif_service.dart';
-import '../../chat/models/attachment.dart';
 import '../../chat/models/message_content.dart';
 import '../../chat/services/media_service.dart';
 import '../../chat/services/voice_recorder.dart';
@@ -23,6 +22,7 @@ import '../../chat/widgets/attachments.dart';
 import '../../chat/widgets/desktop_drop_zone.dart';
 import '../../chat/widgets/confirm_link.dart';
 import '../../chat/widgets/expressive_flyout.dart';
+import '../../chat/widgets/emoji_mix_bar.dart';
 import '../../chat/widgets/expressive_messages.dart';
 import '../../chat/widgets/expressive_panel.dart';
 import '../../chat/widgets/link_safety.dart';
@@ -154,7 +154,7 @@ class _ChannelListState extends ConsumerState<ChannelList> {
                           label.toUpperCase(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+                          style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.4),
                         ),
                       ),
                     ],
@@ -168,7 +168,7 @@ class _ChannelListState extends ConsumerState<ChannelList> {
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 tooltip: tx(en: 'Rename category', pt: 'Renomear categoria', es: 'Renombrar categoría'),
-                icon: const Icon(Icons.edit_outlined, size: 15, color: AppColors.textSecondary),
+                icon: Icon(Icons.edit_outlined, size: 15, color: AppColors.textSecondary),
                 onPressed: () => _renameCategory(node, key),
               ),
             if (manage)
@@ -177,7 +177,7 @@ class _ChannelListState extends ConsumerState<ChannelList> {
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 tooltip: tx(en: 'Create channel', pt: 'Criar canal', es: 'Crear canal'),
-                icon: const Icon(Icons.add, size: 18, color: AppColors.textSecondary),
+                icon: Icon(Icons.add, size: 18, color: AppColors.textSecondary),
                 onPressed: () => showChannelDialog(context, node, kind: kinds.length == 1 ? kinds.first : null, category: loose ? '' : key),
               ),
           ],
@@ -196,7 +196,7 @@ class _ChannelListState extends ConsumerState<ChannelList> {
             decoration: BoxDecoration(color: AppColors.surfaceElevated, borderRadius: BorderRadius.circular(8)),
             child: Row(
               children: [
-                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -205,7 +205,7 @@ class _ChannelListState extends ConsumerState<ChannelList> {
                       pt: 'Esperando um membro ficar online para trazer os canais e mensagens.',
                       es: 'Esperando que un miembro se conecte para traer los canales y mensajes.',
                     ),
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   ),
                 ),
               ],
@@ -276,13 +276,16 @@ class _ChannelTile extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: bright ? Colors.white : AppColors.textSecondary, fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w500),
+                    style: TextStyle(
+                      color: bright ? AppColors.textPrimary : AppColors.textSecondary,
+                      fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                 ),
                 if (onEdit != null && selected)
                   InkWell(
                     onTap: onEdit,
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4),
                       child: Icon(Icons.settings_outlined, size: 16, color: AppColors.textMuted),
                     ),
@@ -293,7 +296,7 @@ class _ChannelTile extends StatelessWidget {
                     decoration: BoxDecoration(color: AppColors.neonRed, borderRadius: BorderRadius.circular(10)),
                     child: Text(
                       unread > 99 ? '99+' : '$unread',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 11, fontWeight: FontWeight.w700),
                     ),
                   ),
               ],
@@ -339,7 +342,7 @@ class MemberList extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
           child: Text(
             '$label — ${list.length}',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5),
           ),
         ),
         for (final member in list)
@@ -388,7 +391,7 @@ class MemberList extends ConsumerWidget {
                         ),
                       ),
                     if (node.mutedUntil(member.userId) != null)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(left: 4),
                         child: Icon(Icons.volume_off_rounded, color: AppColors.textMuted, size: 14),
                       ),
@@ -442,7 +445,7 @@ class _ChannelSearchBar extends StatelessWidget {
           children: [
             IconButton(
               tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-              icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+              icon: Icon(Icons.arrow_back, color: AppColors.textPrimary, size: 20),
               onPressed: onClose,
             ),
             Expanded(
@@ -452,24 +455,24 @@ class _ChannelSearchBar extends StatelessWidget {
                 focusNode: focusNode,
                 onChanged: onChanged,
                 onSubmitted: (_) => onNext(),
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 cursorColor: AppColors.neonCyan,
                 decoration: InputDecoration(
                   hintText: tx(en: 'Search in channel...', pt: 'Pesquisar no canal...', es: 'Buscar en el canal...'),
-                  hintStyle: const TextStyle(color: AppColors.textSecondary),
+                  hintStyle: TextStyle(color: AppColors.textSecondary),
                   border: InputBorder.none,
                 ),
               ),
             ),
-            if (controller.text.isNotEmpty) Text(total == 0 ? '0/0' : '${index + 1}/$total', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            if (controller.text.isNotEmpty) Text(total == 0 ? '0/0' : '${index + 1}/$total', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
             IconButton(
               tooltip: tx(en: 'Older', pt: 'Anterior', es: 'Anterior'),
-              icon: const Icon(Icons.keyboard_arrow_up, color: AppColors.textMuted),
+              icon: Icon(Icons.keyboard_arrow_up, color: AppColors.textMuted),
               onPressed: total == 0 ? null : onNext,
             ),
             IconButton(
               tooltip: tx(en: 'Newer', pt: 'Próximo', es: 'Siguiente'),
-              icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted),
+              icon: Icon(Icons.keyboard_arrow_down, color: AppColors.textMuted),
               onPressed: total == 0 ? null : onPrevious,
             ),
           ],
@@ -638,7 +641,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                 children: [
                   Text(candidate.emoji, style: const TextStyle(fontSize: 18)),
                   const SizedBox(width: 4),
-                  Text(':${candidate.name}:', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  Text(':${candidate.name}:', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                 ],
               ),
             ),
@@ -738,19 +741,20 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
     await sendFiles(node, files);
   }
 
-  Future<void> sendFiles(ServerNode node, List<PreparedFile> files) async {
+  Future<void> sendFiles(ServerNode node, List<PreparedFile> files, {String? caption}) async {
     final messenger = ScaffoldMessenger.of(context);
     final media = ref.read(mediaServiceProvider);
-    final caption = _input.text.trim();
+    final fromInput = caption == null;
+    final text = caption ?? _input.text.trim();
     setState(() => _sending = true);
     try {
       for (final (index, file) in files.indexed) {
         final attachment = await media.upload(file);
         final last = index == files.length - 1;
-        await node.send(widget.channelId, text: last ? caption : '', attachment: attachment, replyTo: index == 0 ? _replying?.id ?? '' : '');
+        await node.send(widget.channelId, text: last ? text : '', attachment: attachment, replyTo: index == 0 ? _replying?.id ?? '' : '');
       }
       if (mounted) {
-        _input.clear();
+        if (fromInput) _input.clear();
         setState(() => _replying = null);
       }
     } on Exception catch (error) {
@@ -915,6 +919,8 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
           await node.send(widget.channelId, content: StickerContent(builtin: id));
         case SavedPick(:final sticker):
           await node.send(widget.channelId, attachment: sticker.attachment, content: const StickerContent());
+        case KitchenPick(:final mix):
+          await node.send(widget.channelId, attachment: await kitchenAttachment(ref, mix), content: const StickerContent());
       }
     } on Exception catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(mediaError(error)), backgroundColor: AppColors.neonRed));
@@ -946,14 +952,14 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
               Text(
                 _formatClock(elapsed),
                 key: const ValueKey('server_record_timer'),
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
               ),
               const SizedBox(width: 10),
               Flexible(
                 child: Text(
                   tx(en: 'Recording…', pt: 'Gravando…', es: 'Grabando…'),
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
               ),
             ],
@@ -964,7 +970,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
         key: const ValueKey('server_record_send'),
         tooltip: tx(en: 'Send', pt: 'Enviar', es: 'Enviar'),
         onPressed: () => _finishRecording(node),
-        icon: const Icon(Icons.send, color: AppColors.neonCyan, size: 24),
+        icon: Icon(Icons.send, color: AppColors.neonCyan, size: 24),
       ),
     ];
   }
@@ -982,7 +988,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
           ),
           child: Text(
             ChatTime.dateHeader(date),
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
           ),
         ),
       ),
@@ -1026,9 +1032,9 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                 leading: MemberAvatar(userId: member.userId, name: name, photo: lookOf(member.userId).photo, size: 24),
                 title: Text(
                   name,
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-                subtitle: member.nickname.isNotEmpty ? Text(member.userId, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)) : null,
+                subtitle: member.nickname.isNotEmpty ? Text(member.userId, style: TextStyle(color: AppColors.textMuted, fontSize: 11)) : null,
                 onTap: () => _applyMention(member, query, name),
               );
             },
@@ -1067,7 +1073,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                     key: const ValueKey('server_react_more'),
                     borderRadius: BorderRadius.circular(24),
                     onTap: () => Navigator.pop(sheetContext, 'react_more'),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.add_reaction_outlined, size: 24, color: AppColors.neonCyan),
                     ),
@@ -1179,11 +1185,11 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.tag, size: 48, color: AppColors.textMuted),
+                        Icon(Icons.tag, size: 48, color: AppColors.textMuted),
                         const SizedBox(height: 12),
                         Text(
                           tx(en: 'Welcome to #${channel?.name ?? ''}', pt: 'Boas-vindas a #${channel?.name ?? ''}', es: 'Bienvenido a #${channel?.name ?? ''}'),
-                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+                          style: TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -1193,7 +1199,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                             es: 'Los mensajes aquí están cifrados de extremo a extremo y solo viajan entre miembros.',
                           ),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: AppColors.textMuted),
+                          style: TextStyle(color: AppColors.textMuted),
                         ),
                       ],
                     ),
@@ -1274,7 +1280,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                             pt: 'Respondendo a ${nameOf(_replying!.author)}',
                             es: 'Respondiendo a ${nameOf(_replying!.author)}',
                           ),
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   ),
                 ),
                 IconButton(
@@ -1301,6 +1307,20 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
             ),
           ),
         if (_emojiCandidates.isNotEmpty) _emojiSuggestionsPopup(),
+        if (_editing == null && _blocked(node) == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: ValueListenableBuilder(
+              valueListenable: _input,
+              builder: (context, value, _) => EmojiMixBar(
+                text: value.text,
+                onPick: (pick) {
+                  _input.clear();
+                  _sendSticker(node, pick);
+                },
+              ),
+            ),
+          ),
         if (_mentionQuery != null) _mentionsPopup(node, _mentionQuery!, lookOf),
         if (_blocked(node) case final reason?)
           SafeArea(
@@ -1314,7 +1334,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
               child: Text(
                 reason,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textMuted),
+                style: TextStyle(color: AppColors.textMuted),
               ),
             ),
           )
@@ -1333,7 +1353,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                       IconButton(
                         key: _attachButtonKey,
                         tooltip: tx(en: 'Attach', pt: 'Anexar', es: 'Adjuntar'),
-                        icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.textMuted),
+                        icon: Icon(Icons.add_circle_outline_rounded, color: AppColors.textMuted),
                         onPressed: node.synced && !_sending ? () => _attach(node) : null,
                       ),
                       Expanded(
@@ -1379,7 +1399,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                             return IconButton(
                               key: const ValueKey('server_voice_record'),
                               tooltip: tx(en: 'Record voice message', pt: 'Gravar mensagem de voz', es: 'Grabar mensaje de voz'),
-                              icon: const Icon(Icons.mic, color: AppColors.textMuted),
+                              icon: Icon(Icons.mic, color: AppColors.textMuted),
                               onPressed: node.synced ? _startRecording : null,
                             );
                           }
@@ -1387,8 +1407,8 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
                             key: const ValueKey('server_send'),
                             tooltip: tx(en: 'Send', pt: 'Enviar', es: 'Enviar'),
                             icon: _sending
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan))
-                                : const Icon(Icons.send_rounded, color: AppColors.neonCyan),
+                                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan))
+                                : Icon(Icons.send_rounded, color: AppColors.neonCyan),
                             onPressed: node.synced ? () => _send(node) : null,
                           );
                         },
@@ -1403,9 +1423,7 @@ class _ChannelChatState extends ConsumerState<ChannelChat> {
     );
     if (!writable) return content;
     return DesktopDropZone(
-      onFilesDropped: (files) => _sending ? Future.value() : sendFiles(node, files),
-      onImagePasted: (bytes) =>
-          _sending ? Future.value() : sendFiles(node, [PreparedFile(bytes: bytes, name: 'pasted_image.png', mime: 'image/png', kind: AttachmentKind.image)]),
+      onSend: (files, caption) => _sending ? Future.value() : sendFiles(node, files, caption: caption),
       child: content,
     );
   }
@@ -1493,7 +1511,7 @@ class _MessageRowState extends State<_MessageRow> {
           spans.add(
             TextSpan(
               text: segment.substring(matchIdx, matchIdx + searchQuery.length),
-              style: const TextStyle(backgroundColor: Color(0x66F0B232), fontWeight: FontWeight.w700, color: Colors.white),
+              style: TextStyle(backgroundColor: Color(0x66F0B232), fontWeight: FontWeight.w700, color: AppColors.textPrimary),
             ),
           );
           pos = matchIdx + searchQuery.length;
@@ -1509,7 +1527,7 @@ class _MessageRowState extends State<_MessageRow> {
         spans.add(
           TextSpan(
             text: segment.substring(m.start, m.end),
-            style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
+            style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.bold),
           ),
         );
         mentionPos = m.end;
@@ -1532,7 +1550,7 @@ class _MessageRowState extends State<_MessageRow> {
         allSpans.add(
           TextSpan(
             text: link.originalTextIn(text),
-            style: const TextStyle(color: AppColors.neonCyan, decoration: TextDecoration.underline),
+            style: TextStyle(color: AppColors.neonCyan, decoration: TextDecoration.underline),
             recognizer: TapGestureRecognizer()
               ..onTap = () {
                 confirmAndOpenLink(context, link.uri);
@@ -1550,7 +1568,7 @@ class _MessageRowState extends State<_MessageRow> {
       allSpans.add(
         TextSpan(
           text: ' ${tx(en: '(edited)', pt: '(editada)', es: '(editado)')}',
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 11),
         ),
       );
     }
@@ -1567,7 +1585,7 @@ class _MessageRowState extends State<_MessageRow> {
     final body = message.deleted
         ? Text(
             tx(en: 'Message deleted', pt: 'Mensagem apagada', es: 'Mensaje eliminado'),
-            style: const TextStyle(color: AppColors.textMuted, fontStyle: FontStyle.italic),
+            style: TextStyle(color: AppColors.textMuted, fontStyle: FontStyle.italic),
           )
         : _buildBody(context, message.text ?? '', widget.searchQuery);
 
@@ -1597,7 +1615,7 @@ class _MessageRowState extends State<_MessageRow> {
                           padding: const EdgeInsets.only(left: 48, bottom: 2),
                           child: Row(
                             children: [
-                              const Icon(Icons.subdirectory_arrow_right_rounded, size: 14, color: AppColors.textMuted),
+                              Icon(Icons.subdirectory_arrow_right_rounded, size: 14, color: AppColors.textMuted),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
@@ -1608,7 +1626,7 @@ class _MessageRowState extends State<_MessageRow> {
                                       : widget.reply!.content?.preview ?? ''}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                                 ),
                               ),
                             ],
@@ -1657,7 +1675,7 @@ class _MessageRowState extends State<_MessageRow> {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Text(clockOf(message.at), style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                                      Text(clockOf(message.at), style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                                     ],
                                   ),
                                 if (message.deleted || (message.text?.isNotEmpty ?? false)) body,
@@ -1722,7 +1740,7 @@ class _MessageRowState extends State<_MessageRow> {
                                                 borderRadius: BorderRadius.circular(10),
                                                 border: Border.all(color: entry.value.contains(widget.myId) ? AppColors.neonCyan : Colors.transparent),
                                               ),
-                                              child: Text('${entry.key} ${entry.value.length}', style: const TextStyle(fontSize: 12, color: Colors.white)),
+                                              child: Text('${entry.key} ${entry.value.length}', style: TextStyle(fontSize: 12, color: AppColors.textPrimary)),
                                             ),
                                           ),
                                       ],
@@ -1757,19 +1775,19 @@ class _MessageRowState extends State<_MessageRow> {
                     _hoverBtn('❤️', () => widget.onReact('❤️')),
                     IconButton(
                       key: ValueKey('server_hover_react_more_${widget.message.id}'),
-                      icon: const Icon(Icons.add_reaction_outlined, size: 16, color: AppColors.textSecondary),
+                      icon: Icon(Icons.add_reaction_outlined, size: 16, color: AppColors.textSecondary),
                       tooltip: tx(en: 'Add reaction', pt: 'Adicionar reação', es: 'Añadir reacción'),
                       onPressed: () => showFullEmojiPicker(context, widget.onReact),
                       visualDensity: VisualDensity.compact,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.reply_rounded, size: 16, color: AppColors.textSecondary),
+                      icon: Icon(Icons.reply_rounded, size: 16, color: AppColors.textSecondary),
                       tooltip: tx(en: 'Reply', pt: 'Responder', es: 'Responder'),
                       onPressed: widget.onReply,
                       visualDensity: VisualDensity.compact,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.more_horiz, size: 16, color: AppColors.textSecondary),
+                      icon: Icon(Icons.more_horiz, size: 16, color: AppColors.textSecondary),
                       tooltip: tx(en: 'More actions', pt: 'Mais ações', es: 'Más acciones'),
                       onPressed: widget.onActions,
                       visualDensity: VisualDensity.compact,
@@ -1823,7 +1841,7 @@ class ServerProfileBar extends ConsumerWidget {
                             look.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                           ),
                           Text(
                             connected == 0
@@ -1831,7 +1849,7 @@ class ServerProfileBar extends ConsumerWidget {
                                 : tx(en: '$connected connected', pt: '$connected conectados', es: '$connected conectados'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                            style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
                           ),
                         ],
                       ),

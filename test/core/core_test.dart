@@ -75,7 +75,7 @@ void main() {
       expect(tx(en: 'a', pt: 'b', es: 'c'), 'c');
       expect((await SharedPreferences.getInstance()).getString('nullpeer.language'), 'spanish');
       await I18n.instance.setPreference(AppLanguage.portuguese);
-      expect(txError('ERR_INVALID_CREDENTIALS'), 'ID ou chave de acesso inválida');
+      expect(txError('ERR_INVALID_CREDENTIALS'), 'ID ou senha inválidos');
       expect(txError('ERR_DOES_NOT_EXIST'), txError('ERR_UNKNOWN'));
       await I18n.instance.setPreference(AppLanguage.auto);
     });

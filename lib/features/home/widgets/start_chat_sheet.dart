@@ -68,11 +68,11 @@ class _StartChatSheetState extends ConsumerState<_StartChatSheet> {
                 children: [
                   Text(
                     tx(en: 'New chat', pt: 'Nova Conversa', es: 'Nuevo chat'),
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.person_add_alt_1, color: AppColors.neonCyan),
+                    icon: Icon(Icons.person_add_alt_1, color: AppColors.neonCyan),
                     tooltip: tx(en: 'Add friend', pt: 'Adicionar Amigo', es: 'Agregar amigo'),
                     onPressed: _addFriend,
                   ),
@@ -88,18 +88,18 @@ class _StartChatSheetState extends ConsumerState<_StartChatSheet> {
                   onChanged: (value) => setState(() => _query = value.trim()),
                 ),
               ),
-            const Divider(color: AppColors.border, height: 1),
+            Divider(color: AppColors.border, height: 1),
             Expanded(
               child: contacts.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.people_outline, size: 48, color: Colors.white38),
+                          Icon(Icons.people_outline, size: 48, color: AppColors.ink(0.38)),
                           const SizedBox(height: 12),
                           Text(
                             tx(en: 'No friends added yet', pt: 'Nenhum amigo adicionado ainda', es: 'Aún no has agregado amigos'),
-                            style: const TextStyle(color: Colors.white70, fontSize: 14),
+                            style: TextStyle(color: AppColors.ink(0.7), fontSize: 14),
                           ),
                           const SizedBox(height: 12),
                           ElevatedButton.icon(
@@ -118,7 +118,7 @@ class _StartChatSheetState extends ConsumerState<_StartChatSheet> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.search_off, size: 44, color: AppColors.textSecondary),
+                            Icon(Icons.search_off, size: 44, color: AppColors.textSecondary),
                             const SizedBox(height: 10),
                             Text(
                               tx(
@@ -127,7 +127,7 @@ class _StartChatSheetState extends ConsumerState<_StartChatSheet> {
                                 es: 'No se encontraron amigos para "$_query"',
                               ),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+                              style: TextStyle(color: AppColors.textMuted, fontSize: 14),
                             ),
                           ],
                         ),
@@ -140,14 +140,14 @@ class _StartChatSheetState extends ConsumerState<_StartChatSheet> {
                         if (index == 0) {
                           return ListTile(
                             key: const ValueKey('start_group'),
-                            leading: const CircleAvatar(
+                            leading: CircleAvatar(
                               radius: 20,
                               backgroundColor: AppColors.bubbleFriend,
                               child: Icon(Icons.group_add, color: AppColors.neonCyan),
                             ),
                             title: Text(
                               tx(en: 'New group', pt: 'Novo grupo', es: 'Nuevo grupo'),
-                              style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.w600, fontSize: 15),
+                              style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.w600, fontSize: 15),
                             ),
                             onTap: _newGroup,
                           );
@@ -164,14 +164,14 @@ class _StartChatSheetState extends ConsumerState<_StartChatSheet> {
                           ),
                           title: Text(
                             contact.name,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
+                            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 15),
                           ),
                           subtitle: contact.note.isNotEmpty
                               ? Text(
                                   contact.note,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
+                                  style: TextStyle(color: AppColors.textMuted, fontSize: 12, fontStyle: FontStyle.italic),
                                 )
                               : Text(
                                   contact.presence.label,

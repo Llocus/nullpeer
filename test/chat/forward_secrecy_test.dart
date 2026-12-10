@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:nullpeer/core/crypto/identity.dart';
 import 'package:nullpeer/core/realtime/peer_link.dart';
 import 'package:nullpeer/core/storage/json_store.dart';
@@ -43,14 +45,18 @@ void main() {
         : DoubleRatchetService(storage: StoredRatchetSessions(store), myDeviceId: user.identity.deviceId, myIdentity: user.identity.encryptionPair),
   );
 
-  Future<ChatService> chat(TestUser user, {JsonStore? store}) async {
+  Future<ChatService> chat(TestUser user, {JsonStore? store, Duration retryEvery = const Duration(seconds: 20)}) async {
     final sealing = cipher(user, store);
+    final link = transport(user, sealing);
     final service = ChatService(
       userId: user.id,
-      transport: transport(user, sealing),
+      transport: link,
       keys: KeyDirectory(directory.client(), ownerId: user.id),
       cipher: sealing,
       history: MemoryChatHistory(),
+      linkOpen: link.linkOpen,
+      wake: link.wake,
+      retryEvery: retryEvery,
     );
     await service.start();
     return service;
@@ -113,6 +119,67 @@ void main() {
     expect(restored.conversations['alice']?.map((message) => message.text), contains('after'));
     expect(aliceChat.conversations['bob']!.firstWhere((message) => message.text == 'after').status, DeliveryStatus.delivered);
     expect((aliceStore.stored[bobKey] as Map)['active'], isNot(before));
+  });
+
+  test('a session that no longer decrypts heals itself and the messages still arrive', () async {
+    final aliceStore = MemoryJsonStore();
+    final aliceChat = await chat(alice, store: aliceStore);
+    final bobStore = MemoryJsonStore();
+    final bobChat = await chat(bob, store: bobStore);
+    await aliceChat.send('bob', 'before');
+    await settleAll();
+    await bobChat.send('alice', 'ack the session');
+    await settleAll();
+    expect(bobChat.conversations['alice']!.first.text, 'before');
+
+    final aliceKey = DoubleRatchetService.peerKeyOf('alice', alice.identity.deviceId);
+    final record = jsonDecode(jsonEncode(bobStore.stored[aliceKey])) as Map<String, dynamic>;
+    for (final session in (record['sessions'] as Map).values) {
+      (session as Map)['rk'] = base64Encode(List.filled(32, 7));
+      session['ckr'] = base64Encode(List.filled(32, 9));
+      session['dhr'] = base64Encode(List.filled(32, 3));
+    }
+    await bobChat.dispose();
+    bobStore.stored = {...bobStore.stored, aliceKey: record};
+    final restored = await chat(bob, store: bobStore);
+
+    await aliceChat.send('bob', 'one');
+    await aliceChat.send('bob', 'two');
+    for (var round = 0; round < 60 && !(restored.conversations['alice']?.any((message) => message.text == 'two') ?? false); round++) {
+      await settle();
+    }
+    expect(restored.conversations['alice']!.map((message) => message.text), containsAll(['one', 'two']));
+  });
+
+  test('retries while the other device is offline do not use up the session, so the message decrypts when it returns', () async {
+    final aliceStore = MemoryJsonStore();
+    final aliceChat = await chat(alice, store: aliceStore, retryEvery: const Duration(milliseconds: 20));
+    final bobStore = MemoryJsonStore();
+    final bobChat = await chat(bob, store: bobStore);
+    await aliceChat.send('bob', 'before');
+    await settleAll();
+    await bobChat.send('alice', 'ack the session');
+    await settleAll();
+    final bobKey = DoubleRatchetService.peerKeyOf('bob', bob.identity.deviceId);
+    int sentCount() =>
+        ((aliceStore.stored[bobKey] as Map)['sessions'] as Map).values.map((session) => (session as Map)['ns'] as int).reduce((a, b) => a > b ? a : b);
+
+    await bobChat.dispose();
+    await transports.remove('bob')!.dispose();
+    await settleAll();
+    final before = sentCount();
+    await aliceChat.send('bob', 'while away');
+    for (var round = 0; round < 20; round++) {
+      await settle();
+    }
+    expect(sentCount() - before, lessThanOrEqualTo(1));
+
+    final back = await chat(bob, store: bobStore);
+    transports['bob']!.reach('alice');
+    for (var round = 0; round < 60 && !(back.conversations['alice']?.any((message) => message.text == 'while away') ?? false); round++) {
+      await settle();
+    }
+    expect(back.conversations['alice']!.map((message) => message.text), contains('while away'));
   });
 
   test('a protocol claim without the device signature falls back to v1 and still delivers', () async {

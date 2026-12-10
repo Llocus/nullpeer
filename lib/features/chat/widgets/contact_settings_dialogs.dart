@@ -62,7 +62,7 @@ class _NicknameDialogState extends ConsumerState<_NicknameDialog> {
       backgroundColor: AppColors.surface,
       title: Text(
         tx(en: 'Nickname', pt: 'Apelido', es: 'Apodo'),
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: AppColors.textPrimary),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -75,7 +75,7 @@ class _NicknameDialogState extends ConsumerState<_NicknameDialog> {
                 pt: 'Nome: $real. Só você vê este apelido; a pessoa não é avisada.',
                 es: 'Nombre: $real. Solo tú ves este apodo; no se le avisa.',
               ),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -84,7 +84,7 @@ class _NicknameDialogState extends ConsumerState<_NicknameDialog> {
               autofocus: true,
               maxLength: Nickname.maxLength,
               textInputAction: TextInputAction.done,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: AppColors.textPrimary),
               decoration: InputDecoration(
                 labelText: tx(en: 'Nickname', pt: 'Apelido', es: 'Apodo'),
                 hintText: tx(en: 'E.g. Mom, Boss', pt: 'Ex.: Mãe, Chefe', es: 'Ej.: Mamá, Jefe'),
@@ -147,7 +147,7 @@ class _MuteDialogState extends ConsumerState<_MuteDialog> {
       backgroundColor: AppColors.surface,
       title: Text(
         tx(en: 'Mute $name', pt: 'Silenciar $name', es: 'Silenciar a $name'),
-        style: const TextStyle(color: Colors.white, fontSize: 16),
+        style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -160,7 +160,7 @@ class _MuteDialogState extends ConsumerState<_MuteDialog> {
                 pt: 'As mensagens continuam chegando e as ligações ficam como perdidas, só sem som nem aviso. A pessoa não é avisada.',
                 es: 'Los mensajes siguen llegando y las llamadas quedan como perdidas, solo sin sonido ni aviso. No se le avisa.',
               ),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
             CheckboxListTile(
               key: const ValueKey('mute_messages'),
@@ -168,7 +168,7 @@ class _MuteDialogState extends ConsumerState<_MuteDialog> {
               activeColor: AppColors.neonCyan,
               title: Text(
                 tx(en: 'Messages', pt: 'Mensagens', es: 'Mensajes'),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
               ),
               value: _messages,
               onChanged: (value) => setState(() => _messages = value ?? false),
@@ -179,7 +179,7 @@ class _MuteDialogState extends ConsumerState<_MuteDialog> {
               activeColor: AppColors.neonCyan,
               title: Text(
                 tx(en: 'Calls', pt: 'Ligações', es: 'Llamadas'),
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
               ),
               value: _calls,
               onChanged: (value) => setState(() => _calls = value ?? false),
@@ -211,7 +211,7 @@ class _MuteDialogState extends ConsumerState<_MuteDialog> {
             },
             child: Text(
               tx(en: 'Unmute', pt: 'Reativar som', es: 'Reactivar sonido'),
-              style: const TextStyle(color: AppColors.neonCyan),
+              style: TextStyle(color: AppColors.neonCyan),
             ),
           ),
         TextButton(
@@ -248,14 +248,14 @@ class MutedFriendsSection extends ConsumerWidget {
             pt: 'Para silenciar alguém, abra o perfil dele na conversa e escolha "Silenciar". Quem está silenciado aparece aqui.',
             es: 'Para silenciar a alguien, abre su perfil en la conversación y elige "Silenciar". Quien está silenciado aparece aquí.',
           ),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         const SizedBox(height: 10),
         if (muted.isEmpty)
           Text(
             key: const ValueKey('muted_empty'),
             tx(en: 'Nobody muted.', pt: 'Ninguém silenciado.', es: 'Nadie silenciado.'),
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           )
         else
           for (final contact in muted)
@@ -264,14 +264,14 @@ class MutedFriendsSection extends ConsumerWidget {
               contentPadding: EdgeInsets.zero,
               dense: true,
               leading: const Icon(Icons.volume_off, color: Colors.orangeAccent, size: 20),
-              title: Text(contact.name, style: nameStyle(contact, const TextStyle(color: Colors.white, fontSize: 13))),
-              subtitle: Text(muteSummary(contact.mute!), style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+              title: Text(contact.name, style: nameStyle(contact, TextStyle(color: AppColors.textPrimary, fontSize: 13))),
+              subtitle: Text(muteSummary(contact.mute!), style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
               trailing: TextButton(
                 key: ValueKey('unmute_${contact.id}'),
                 onPressed: () => ref.read(chatControllerProvider.notifier).unmute(contact.id),
                 child: Text(
                   tx(en: 'Unmute', pt: 'Reativar', es: 'Reactivar'),
-                  style: const TextStyle(color: AppColors.neonCyan),
+                  style: TextStyle(color: AppColors.neonCyan),
                 ),
               ),
             ),

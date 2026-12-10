@@ -87,7 +87,7 @@ class ActivityCard extends ConsumerWidget {
                   children: [
                     Text(
                       '${ActivityContent.activityName(content.kind)}$language',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                     ),
                     Text(
                       mine
@@ -95,7 +95,7 @@ class ActivityCard extends ConsumerWidget {
                           : tx(en: '$hostName invited you', pt: '$hostName convidou você', es: '$hostName te invitó'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -114,7 +114,7 @@ class ActivityCard extends ConsumerWidget {
                         es: '${(state['moves'] as List?)?.length ?? 0} movimientos',
                       )
                     : reasonText(state['reason'] as String),
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
               ),
             ),
           const SizedBox(height: 10),
@@ -145,7 +145,7 @@ Future<(ActivityType, String)?> pickActivity(BuildContext context) => showModalB
           padding: const EdgeInsets.all(16),
           child: Text(
             tx(en: 'Start an activity', pt: 'Iniciar uma atividade', es: 'Iniciar una actividad'),
-            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),
         for (final type in ActivityType.values)
@@ -154,14 +154,14 @@ Future<(ActivityType, String)?> pickActivity(BuildContext context) => showModalB
               ListTile(
                 key: ValueKey('activity_pick_word_$language'),
                 leading: Icon(activityIcon(type.name), color: AppColors.neonCyan),
-                title: Text('${ActivityContent.activityName(type.name)} · ${language.toUpperCase()}', style: const TextStyle(color: Colors.white)),
+                title: Text('${ActivityContent.activityName(type.name)} · ${language.toUpperCase()}', style: TextStyle(color: AppColors.textPrimary)),
                 onTap: () => Navigator.pop(sheetContext, (type, language)),
               )
           else
             ListTile(
               key: ValueKey('activity_pick_${type.name}'),
               leading: Icon(activityIcon(type.name), color: AppColors.neonCyan),
-              title: Text(ActivityContent.activityName(type.name), style: const TextStyle(color: Colors.white)),
+              title: Text(ActivityContent.activityName(type.name), style: TextStyle(color: AppColors.textPrimary)),
               onTap: () => Navigator.pop(sheetContext, (type, '')),
             ),
       ],

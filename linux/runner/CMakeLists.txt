@@ -13,6 +13,7 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 add_definitions(-DFLUTTER_VERSION="${FLUTTER_VERSION}")
 
+target_link_options(${BINARY_NAME} BEFORE PRIVATE "LINKER:--push-state,--no-as-needed" "-lgcc_s" "LINKER:--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 

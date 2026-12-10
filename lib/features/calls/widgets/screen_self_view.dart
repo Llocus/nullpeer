@@ -79,7 +79,7 @@ class _ScreenSelfViewState extends State<ScreenSelfView> with WidgetsBindingObse
         if (frame != null)
           Image.memory(frame, fit: BoxFit.contain, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink())
         else
-          const Center(child: Icon(Icons.screen_share_rounded, color: AppColors.neonCyan, size: 40)),
+          Center(child: Icon(Icons.screen_share_rounded, color: AppColors.neonCyan, size: 40)),
         Positioned(
           left: 6,
           right: 6,

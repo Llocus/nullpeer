@@ -30,7 +30,7 @@ class ProfileBar extends ConsumerWidget {
                 child: Text(
                   own.name,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
               const DeviceButtons(),

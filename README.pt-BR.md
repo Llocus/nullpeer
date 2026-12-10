@@ -32,6 +32,23 @@
 > [!NOTE]
 > **O NullPeer é um projeto de portfólio.** Eu o criei para aprender e para mostrar o que sei fazer com Flutter, redes em tempo real e criptografia aplicada. Ele funciona de verdade em [nullpeer.com](https://nullpeer.com), mas é oferecido no estado em que se encontra, sem garantia e sem fins comerciais. Não tem ligação com WhatsApp, Meta, Discord ou qualquer outra empresa, nem é apoiado por elas; esses nomes só descrevem o tipo de app que ele é.
 
+## Veja funcionando
+
+<p align="center">
+  <img src="docs/media/trailer.gif" alt="Trailer do NullPeer" width="720">
+</p>
+
+### Do seu jeito
+
+17 temas, qualquer cor de destaque que você quiser, 9 fontes, mais de 20 fundos de conversa e visuais diferentes para áudios, fotos e o player de vídeo. Suas escolhas vão junto para os seus outros aparelhos.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/media/themes.png" alt="Temas e cores de destaque"><br><sub>Temas e cores de destaque</sub></td>
+    <td align="center" width="50%"><img src="docs/media/media-looks.png" alt="Visuais para áudios e fotos"><br><sub>Visuais para áudios e fotos</sub></td>
+  </tr>
+</table>
+
 ## Apoie o projeto
 
 O NullPeer é gratuito, sem anúncios, sem rastreamento e sem planos pagos. Se você gostou dele, ou se algo neste código foi útil, você pode [me pagar um café](https://buymeacoffee.com/llocus). Isso ajuda a manter o servidor no ar. ☕
@@ -40,8 +57,8 @@ O NullPeer é gratuito, sem anúncios, sem rastreamento e sem planos pagos. Se v
 
 O NullPeer junta as conversas do dia a dia do WhatsApp e as comunidades do Discord num só app, feito para que **as suas conversas fiquem nos seus aparelhos e em nenhum outro lugar**.
 
-* **Conversas** com amigos e grupos: fotos, vídeos, arquivos, áudios, figurinhas, GIFs, respostas, encaminhamentos, mídia de visualização única e mensagens temporárias.
-* **Chamadas de voz e vídeo**, individuais ou em grupo, com compartilhamento de tela.
+* **Conversas** com amigos e grupos: fotos, vídeos, arquivos, áudios com efeitos de voz, figurinhas, GIFs, respostas, encaminhamentos, mídia de visualização única e mensagens temporárias.
+* **Chamadas de voz e vídeo**, individuais ou em grupo, com compartilhamento de tela e um painel de sons que todos na chamada ouvem, inclusive com os seus próprios áudios.
 * **Servidores** com canais de texto, voz e mídia, cargos, permissões, convites e perfis de membros.
 * **Stories** que somem depois de 24 horas, com privacidade própria.
 * **Atividades dentro da conversa**: xadrez, damas, sudoku e um jogo de palavras para jogar com os amigos.

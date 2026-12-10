@@ -79,7 +79,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
     value: value,
     activeColor: AppColors.neonCyan,
     checkColor: Colors.black,
-    side: const BorderSide(color: Colors.white38, width: 2),
+    side: BorderSide(color: AppColors.ink(0.38), width: 2),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
     onChanged: (_) => onTap(),
   );
@@ -102,7 +102,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: AppColors.ink(0.12)),
       ),
       child: Row(
         children: [
@@ -113,7 +113,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
               label,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: TextStyle(color: AppColors.ink(0.7), fontSize: 13),
             ),
           ),
         ],
@@ -143,26 +143,26 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
     final field = InputDecoration(
       filled: true,
       fillColor: AppColors.background,
-      hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+      hintStyle: TextStyle(color: AppColors.ink(0.38), fontSize: 13),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Colors.white12),
+        borderSide: BorderSide(color: AppColors.ink(0.12)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Colors.white12),
+        borderSide: BorderSide(color: AppColors.ink(0.12)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.neonCyan),
+        borderSide: BorderSide(color: AppColors.neonCyan),
       ),
     );
     return Dialog(
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Colors.white12),
+        side: BorderSide(color: AppColors.ink(0.12)),
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
@@ -180,19 +180,19 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                     children: [
                       Text(
                         tx(en: 'Forward to', pt: 'Encaminhar para', es: 'Reenviar a'),
-                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         tx(en: 'Choose the contacts to send to', pt: 'Escolha os contatos para enviar', es: 'Elige los contactos a los que enviar'),
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+                        style: TextStyle(color: AppColors.textPrimary.withValues(alpha: 0.6), fontSize: 12),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                  icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+                  icon: Icon(Icons.close, color: AppColors.ink(0.54), size: 20),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -202,10 +202,10 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
             const SizedBox(height: 12),
             TextField(
               key: const ValueKey('forward_search'),
-              style: const TextStyle(color: Colors.white, fontSize: 13),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
               decoration: field.copyWith(
                 hintText: tx(en: 'Search contact...', pt: 'Buscar contato...', es: 'Buscar contacto...'),
-                prefixIcon: const Icon(Icons.search, color: Colors.white38, size: 18),
+                prefixIcon: Icon(Icons.search, color: AppColors.ink(0.38), size: 18),
               ),
               onChanged: (value) => setState(() => _query = value),
             ),
@@ -215,7 +215,7 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                   ? Center(
                       child: Text(
                         tx(en: 'No contacts found.', pt: 'Nenhum contato encontrado.', es: 'No se encontraron contactos.'),
-                        style: const TextStyle(color: Colors.white38, fontSize: 13),
+                        style: TextStyle(color: AppColors.ink(0.38), fontSize: 13),
                       ),
                     )
                   : ListView.builder(
@@ -231,15 +231,15 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                             leading: CircleAvatar(
                               radius: 19,
                               backgroundColor: AppColors.neonCyan.withValues(alpha: 0.2),
-                              child: const Icon(Icons.bookmark_rounded, color: AppColors.neonCyan, size: 19),
+                              child: Icon(Icons.bookmark_rounded, color: AppColors.neonCyan, size: 19),
                             ),
                             title: Text(
                               notesName,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 14),
                             ),
                             subtitle: Text(
                               tx(en: 'My notes', pt: 'Minhas notas', es: 'Mis notas'),
-                              style: const TextStyle(color: Colors.white38, fontSize: 11),
+                              style: TextStyle(color: AppColors.ink(0.38), fontSize: 11),
                             ),
                             trailing: _checkbox(selected, () => _toggle(_notesTarget)),
                           );
@@ -253,21 +253,21 @@ class _ForwardDialogState extends ConsumerState<_ForwardDialog> {
                           leading: AppAvatar(photo: target.photo, name: target.name, radius: 19, backgroundColor: AppColors.neonCyan.withValues(alpha: 0.2)),
                           title: Text(
                             target.name,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 14),
                           ),
-                          subtitle: Text(target.detail, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                          subtitle: Text(target.detail, style: TextStyle(color: AppColors.ink(0.38), fontSize: 11)),
                           trailing: _checkbox(_selected.contains(target.id), () => _toggle(target.id)),
                         );
                       },
                     ),
             ),
-            const Divider(color: Colors.white10, height: 20),
+            Divider(color: AppColors.ink(0.1), height: 20),
             Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _note,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                     decoration: field.copyWith(
                       hintText: tx(en: 'Optional message...', pt: 'Mensagem opcional...', es: 'Mensaje opcional...'),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

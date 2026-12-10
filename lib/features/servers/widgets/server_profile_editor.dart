@@ -171,7 +171,7 @@ class _ServerProfileEditorState extends ConsumerState<_ServerProfileEditor> {
                 value: _accountName,
                 onChanged: _busy ? null : (value) => setState(() => _accountName = value ?? false),
                 title: Text(tx(en: 'Use my account name', pt: 'Usar o nome da conta', es: 'Usar el nombre de la cuenta')),
-                subtitle: Text(own.name, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                subtitle: Text(own.name, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
               ),
               if (_error != null)
                 Padding(

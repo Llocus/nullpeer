@@ -2,7 +2,7 @@ name: nullpeer
 description: "NullPeer end-to-end encrypted messenger."
 publish_to: 'none'
 
-version: 0.0.1+1
+version: 0.0.2+1
 
 environment:
   sdk: ^3.13.5
@@ -80,6 +80,9 @@ flutter:
   assets:
     - assets/images/
     - assets/sounds/
+    - assets/soundboard/
+    - assets/data/
+    - assets/stickers/
 
   fonts:
     - family: Roboto
@@ -97,6 +100,15 @@ flutter:
     - family: Orbitron
       fonts:
         - asset: assets/fonts/Orbitron-Regular.ttf
+    - family: SourceSans
+      fonts:
+        - asset: assets/fonts/SourceSans3-Regular.otf
+    - family: LiberationSerif
+      fonts:
+        - asset: assets/fonts/LiberationSerif-Regular.ttf
+    - family: Hack
+      fonts:
+        - asset: assets/fonts/Hack-Regular.ttf
 
 dependency_overrides:
   flutter_webrtc:

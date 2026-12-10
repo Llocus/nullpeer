@@ -138,7 +138,7 @@ class _MemberProfile extends ConsumerWidget {
                       offset: const Offset(0, -28),
                       child: Container(
                         padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(color: AppColors.dialogBackground, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: AppColors.dialogBackground, shape: BoxShape.circle),
                         child: MemberAvatar(userId: userId, name: look.name, size: 64, photo: look.photo),
                       ),
                     ),
@@ -164,7 +164,7 @@ class _MemberProfile extends ConsumerWidget {
                                 pt: 'Neste servidor: ${member.displayName}',
                                 es: 'En este servidor: ${member.displayName}',
                               ),
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                             ),
                           const SizedBox(height: 6),
                           Wrap(
@@ -214,7 +214,7 @@ class _MemberProfile extends ConsumerWidget {
                       const SizedBox(height: 20),
                       Text(
                         tx(en: 'Role', pt: 'Cargo', es: 'Cargo'),
-                        style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -242,7 +242,7 @@ class _MemberProfile extends ConsumerWidget {
                       const SizedBox(height: 16),
                       Text(
                         tx(en: 'Custom role', pt: 'Cargo personalizado', es: 'Cargo personalizado'),
-                        style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -279,7 +279,7 @@ class _MemberProfile extends ConsumerWidget {
                       const SizedBox(height: 20),
                       Text(
                         tx(en: 'Mute', pt: 'Silenciar', es: 'Silenciar'),
-                        style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -464,7 +464,7 @@ Future<int?> showPermissionsDialog(BuildContext context, {required ServerRole ro
                     pt: 'Você só pode dar o que você mesmo tem.',
                     es: 'Solo puedes dar lo que tú mismo tienes.',
                   ),
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                 ),
                 for (var bit = 0; bit < 8; bit++)
                   CheckboxListTile(
@@ -573,7 +573,7 @@ class _HandleSectionState extends ConsumerState<_HandleSection> {
       children: [
         Text(
           tx(en: 'IDENTIFIER', pt: 'IDENTIFICADOR', es: 'IDENTIFICADOR'),
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.4),
         ),
         const SizedBox(height: 6),
         if (info.isLoading && !info.hasValue)
@@ -584,7 +584,7 @@ class _HandleSectionState extends ConsumerState<_HandleSection> {
                 ? tx(en: 'Could not load now.', pt: 'Não foi possível carregar agora.', es: 'No se pudo cargar ahora.')
                 : tx(en: 'Not shared in this server.', pt: 'Não compartilhado neste servidor.', es: 'No compartido en este servidor.'),
             key: const ValueKey('member_handle_hidden'),
-            style: const TextStyle(color: AppColors.textMuted),
+            style: TextStyle(color: AppColors.textMuted),
           )
         else ...[
           Row(
@@ -593,13 +593,13 @@ class _HandleSectionState extends ConsumerState<_HandleSection> {
                 child: SelectableText(
                   handle.handle,
                   key: const ValueKey('member_handle'),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
                 ),
               ),
               IconButton(
                 tooltip: tx(en: 'Copy', pt: 'Copiar', es: 'Copiar'),
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.textMuted),
+                icon: Icon(Icons.copy_rounded, size: 18, color: AppColors.textMuted),
                 onPressed: () => Clipboard.setData(ClipboardData(text: handle.handle)),
               ),
             ],
@@ -611,7 +611,7 @@ class _HandleSectionState extends ConsumerState<_HandleSection> {
                 pt: 'Oculto para os membros. Você vê por ser dono ou administrador.',
                 es: 'Oculto para los miembros. Lo ves por ser dueño o administrador.',
               ),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           if (widget.mine)
             SwitchListTile(
@@ -626,7 +626,7 @@ class _HandleSectionState extends ConsumerState<_HandleSection> {
                   pt: 'Permite que te adicionem como amigo. O dono e os administradores sempre veem.',
                   es: 'Permite que te agreguen como amigo. El dueño y los administradores siempre lo ven.',
                 ),
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               ),
             )
           else if (!widget.friend)
@@ -643,7 +643,7 @@ class _HandleSectionState extends ConsumerState<_HandleSection> {
         if (_notice != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(_notice!, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            child: Text(_notice!, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
           ),
       ],
     );
@@ -822,7 +822,7 @@ class _ChannelDialogState extends State<_ChannelDialog> {
               const SizedBox(height: 8),
               Text(
                 tx(en: 'Who can see it', pt: 'Quem pode ver', es: 'Quién puede verlo'),
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -842,7 +842,7 @@ class _ChannelDialogState extends State<_ChannelDialog> {
                 const SizedBox(height: 10),
                 Text(
                   tx(en: 'Also open to these custom roles', pt: 'Liberar também para estes cargos', es: 'Abrir también a estos cargos'),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -869,7 +869,7 @@ class _ChannelDialogState extends State<_ChannelDialog> {
                       pt: 'Canais privados têm chave própria: quem não tem permissão não consegue ler, nem por outros aparelhos.',
                       es: 'Los canales privados tienen su propia clave: quien no tiene permiso no puede leerlos, ni desde otros dispositivos.',
                     ),
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                    style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   ),
                 ),
               if (editing) ...[
@@ -877,7 +877,7 @@ class _ChannelDialogState extends State<_ChannelDialog> {
                   const SizedBox(height: 12),
                   Text(
                     tx(en: 'Slow mode', pt: 'Modo lento', es: 'Modo lento'),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
                   DropdownButton<int>(
                     key: const ValueKey('channel_slow_mode'),
@@ -1085,7 +1085,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
                       image: iconBytes != null ? DecorationImage(image: MemoryImage(iconBytes), fit: BoxFit.cover) : null,
                     ),
                     alignment: Alignment.center,
-                    child: iconBytes == null ? const Icon(Icons.dns_rounded, color: Colors.white, size: 30) : null,
+                    child: iconBytes == null ? Icon(Icons.dns_rounded, color: AppColors.textPrimary, size: 30) : null,
                   ),
                   const SizedBox(height: 6),
                   TextButton(
@@ -1123,7 +1123,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
                       child: bannerBytes == null
                           ? Text(
                               tx(en: 'No banner', pt: 'Sem banner', es: 'Sin banner'),
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                             )
                           : null,
                     ),
@@ -1191,7 +1191,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
             ),
           ),
           const SizedBox(height: 20),
-          const Divider(color: AppColors.border),
+          Divider(color: AppColors.border),
           const SizedBox(height: 10),
           ListTile(
             key: const ValueKey('srv_config_excluir'),
@@ -1207,7 +1207,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
                 pt: 'Apaga o servidor e os convites para todos. As conversas só existem nos aparelhos: quem quiser guarda uma cópia.',
                 es: 'Elimina el servidor y las invitaciones para todos. Las conversaciones solo existen en los dispositivos: cada uno puede guardar una copia.',
               ),
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             onTap: _busy ? null : _deleteServer,
           ),
@@ -1219,7 +1219,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
   Widget _invitesTab(ServerNode node) {
     if (!node.can(Permission.createInvite)) {
       return Center(
-        child: Text(adminError('ERR_FORBIDDEN'), style: const TextStyle(color: AppColors.textMuted)),
+        child: Text(adminError('ERR_FORBIDDEN'), style: TextStyle(color: AppColors.textMuted)),
       );
     }
     final invites = _invites;
@@ -1290,7 +1290,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
                   _created!,
                   key: const ValueKey('invite_created_value'),
                   maxLines: 4,
-                  style: const TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan, fontSize: 12),
+                  style: TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan, fontSize: 12),
                 ),
                 TextButton.icon(
                   onPressed: () => Clipboard.setData(ClipboardData(text: _created!)),
@@ -1307,7 +1307,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
             Expanded(
               child: Text(
                 tx(en: 'Active invites', pt: 'Convites ativos', es: 'Invitaciones activas'),
-                style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
+                style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w700),
               ),
             ),
             if (node.can(Permission.revokeInvite) && (invites?.isNotEmpty ?? false))
@@ -1327,7 +1327,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
         ),
         if (_invitesError != null) Text(_invitesError!, style: const TextStyle(color: AppColors.neonRed)),
         if (invites == null && _invitesError == null)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(16),
             child: Center(child: CircularProgressIndicator(color: AppColors.neonCyan)),
           ),
@@ -1336,14 +1336,14 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
               tx(en: 'No active invites.', pt: 'Nenhum convite ativo.', es: 'No hay invitaciones activas.'),
-              style: const TextStyle(color: AppColors.textMuted),
+              style: TextStyle(color: AppColors.textMuted),
             ),
           ),
         for (final invite in invites ?? const <ServerInviteInfo>[])
           ListTile(
             key: ValueKey('invite_${invite.hash}'),
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.link, color: AppColors.textMuted),
+            leading: Icon(Icons.link, color: AppColors.textMuted),
             title: Text(
               invite.maxUses == 0 ? tx(en: '${invite.uses} uses', pt: '${invite.uses} usos', es: '${invite.uses} usos') : '${invite.uses}/${invite.maxUses}',
             ),
@@ -1406,7 +1406,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
               pt: 'Toque num membro para mudar o cargo, o cargo personalizado, silenciar ou banir. Você só mexe em quem está abaixo de você.',
               es: 'Toca un miembro para cambiar su cargo, su cargo personalizado, silenciar o banear. Solo cambias a quien está por debajo de ti.',
             ),
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
           ),
         ),
         Expanded(
@@ -1472,7 +1472,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
             pt: 'Cargos personalizados têm nome e cor e podem liberar canais privados. Os poderes de moderação vêm dos cargos Dono, Administrador e Moderador.',
             es: 'Los cargos personalizados tienen nombre y color y pueden abrir canales privados. Los poderes de moderación vienen de los cargos Dueño, Administrador y Moderador.',
           ),
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
         const SizedBox(height: 12),
         if (roles.isEmpty)
@@ -1480,7 +1480,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
               tx(en: 'No custom roles yet.', pt: 'Nenhum cargo personalizado ainda.', es: 'Aún no hay cargos personalizados.'),
-              style: const TextStyle(color: AppColors.textMuted),
+              style: TextStyle(color: AppColors.textMuted),
             ),
           ),
         for (final role in roles)
@@ -1570,7 +1570,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
                           decoration: BoxDecoration(
                             color: Color(option),
                             shape: BoxShape.circle,
-                            border: Border.all(color: option == color ? Colors.white : Colors.transparent, width: 2),
+                            border: Border.all(color: option == color ? AppColors.textPrimary : Colors.transparent, width: 2),
                           ),
                         ),
                       ),
@@ -1645,7 +1645,7 @@ class _ServerSettingsDialogState extends ConsumerState<ServerSettingsDialog> wit
       return Center(
         child: Text(
           tx(en: 'Nobody is banned.', pt: 'Ninguém está banido.', es: 'Nadie está baneado.'),
-          style: const TextStyle(color: AppColors.textMuted),
+          style: TextStyle(color: AppColors.textMuted),
         ),
       );
     }
@@ -1770,7 +1770,7 @@ class _ConfirmDeleteServerDialogState extends State<ConfirmDeleteServerDialog> {
               pt: 'Isso não pode ser desfeito. Para confirmar, digite o nome do servidor:',
               es: 'Esto no se puede deshacer. Para confirmar, escribe el nombre del servidor:',
             ),
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 12),
           TextField(

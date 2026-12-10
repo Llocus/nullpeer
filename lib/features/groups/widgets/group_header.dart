@@ -65,7 +65,7 @@ class GroupHeader extends ConsumerWidget {
               IconButton(
                 key: const ValueKey('chat_back'),
                 tooltip: tx(en: 'Back', pt: 'Voltar', es: 'Volver'),
-                icon: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                icon: Icon(Icons.arrow_back, color: AppColors.textPrimary, size: 20),
                 padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 onPressed: onBack,
@@ -92,13 +92,13 @@ class GroupHeader extends ConsumerWidget {
                               group?.name ?? tx(en: 'Group', pt: 'Grupo', es: 'Grupo'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
                             ),
                             Text(
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
                             ),
                           ],
                         ),
@@ -109,7 +109,7 @@ class GroupHeader extends ConsumerWidget {
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.search, color: AppColors.textMuted, size: 20),
+              icon: Icon(Icons.search, color: AppColors.textMuted, size: 20),
               tooltip: tx(en: 'Search in chat', pt: 'Pesquisar na conversa', es: 'Buscar en el chat'),
               onPressed: onSearch,
             ),
@@ -117,19 +117,19 @@ class GroupHeader extends ConsumerWidget {
               IconButton(
                 key: const ValueKey('group_call_voice'),
                 tooltip: tx(en: 'Group voice call', pt: 'Chamada de voz em grupo', es: 'Llamada de voz grupal'),
-                icon: const Icon(Icons.call, color: AppColors.textMuted, size: 20),
+                icon: Icon(Icons.call, color: AppColors.textMuted, size: 20),
                 onPressed: () => _call(context, ref, CallKind.voice),
               ),
               IconButton(
                 key: const ValueKey('group_call_video'),
                 tooltip: tx(en: 'Group video call', pt: 'Videochamada em grupo', es: 'Videollamada grupal'),
-                icon: const Icon(Icons.videocam, color: AppColors.textMuted, size: 20),
+                icon: Icon(Icons.videocam, color: AppColors.textMuted, size: 20),
                 onPressed: () => _call(context, ref, CallKind.video),
               ),
             ],
             IconButton(
               key: const ValueKey('group_info'),
-              icon: const Icon(Icons.info_outline, color: AppColors.textMuted, size: 20),
+              icon: Icon(Icons.info_outline, color: AppColors.textMuted, size: 20),
               tooltip: tx(en: 'Group info', pt: 'Dados do grupo', es: 'Información del grupo'),
               onPressed: group == null ? null : () => showGroupInfoDialog(context, groupId),
             ),
@@ -165,7 +165,7 @@ class GroupNotice extends StatelessWidget {
       key: const ValueKey('group_notice'),
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.sidePanel,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
@@ -174,7 +174,7 @@ class GroupNotice extends StatelessWidget {
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
         ),
       ),
     );

@@ -32,6 +32,8 @@ class ChatService {
     required this._history,
     this.onAttachmentReleased,
     this.backlog,
+    this.linkOpen,
+    this.wake,
     Duration retryEvery = const Duration(seconds: 20),
   }) {
     _subscriptions.add(_transport.events.listen(_onEvent));
@@ -62,6 +64,8 @@ class ChatService {
   final ChatHistory _history;
   final Future<void> Function(Attachment attachment)? onAttachmentReleased;
   final int Function(String userId, String deviceId)? backlog;
+  final bool Function(String userId, String deviceId)? linkOpen;
+  final void Function(String userId, String deviceId, String type)? wake;
   final Map<String, Map<String, List<String>>> _syncIds = {};
   final Map<String, Future<void>> _syncQueue = {};
   final List<StreamSubscription<dynamic>> _subscriptions = [];
@@ -95,6 +99,7 @@ class ChatService {
   bool _disposed = false;
   String? _activeConversation;
   bool _foreground = true;
+  bool idle = false;
   final _incoming = StreamController<(String, ChatMessage)>.broadcast();
   bool readReceipts = true;
 
@@ -389,6 +394,10 @@ class ChatService {
     var sent = false;
     for (final (user, device, kind) in targets) {
       if (awaiting != null && !awaiting.contains(_deviceKey(user, device.deviceId))) continue;
+      if (linkOpen != null && !linkOpen!(user, device.deviceId)) {
+        wake?.call(user, device.deviceId, kind);
+        continue;
+      }
       final delivered = _transport.send(
         kind,
         targetId: user,
@@ -516,7 +525,7 @@ class ChatService {
   Future<void> _retryWaiting() async {
     if (!_transport.isConnected) return;
     final now = DateTime.now();
-    if (!_foreground && now.difference(_lastRetry) < backgroundRetryEvery) return;
+    if (idle && now.difference(_lastRetry) < backgroundRetryEvery) return;
     _lastRetry = now;
     final waiting = _waitingRecipients.toList();
     if (waiting.isEmpty && _operations.isEmpty) return;
@@ -713,7 +722,7 @@ class ChatService {
   static const syncDigestChunk = 1500;
   static const syncIdsChunk = 3000;
   static const syncBatchBytes = 150 << 10;
-  static const syncHighWater = 1 << 20;
+  static const syncHighWater = 256 << 10;
 
   static String syncHash(Iterable<String> ids) => sha256.convert(utf8.encode((ids.toList()..sort()).join('\n'))).toString().substring(0, 16);
 
@@ -1333,8 +1342,24 @@ class ChatService {
     }
     if (sender == null) return null;
     final body = await _cipher.decrypt(event.senderId, sender, event.payload);
-    if (body == null && await _cipher.lostSession(event.senderId, event.payload)) await _requestRatchetReset(event.senderId, sender);
-    return body;
+    final key = _deviceKey(event.senderId, sender.deviceId);
+    if (body != null) {
+      _undecryptable.remove(key);
+      return body;
+    }
+    if (await _cipher.lostSession(event.senderId, event.payload) || _keepsFailing(key, event.payload)) await _requestRatchetReset(event.senderId, sender);
+    return null;
+  }
+
+  static const undecryptableWindow = Duration(minutes: 2);
+  final _undecryptable = <String, List<DateTime>>{};
+
+  bool _keepsFailing(String key, Object? payload) {
+    if (payload is! Map || payload['v'] != 2) return false;
+    final at = now();
+    final failures = (_undecryptable[key] ?? const <DateTime>[]).where((time) => at.difference(time) < undecryptableWindow).toList()..add(at);
+    _undecryptable[key] = failures;
+    return failures.length >= 2;
   }
 
   Future<void> _requestRatchetReset(String user, PublicDevice device) async {

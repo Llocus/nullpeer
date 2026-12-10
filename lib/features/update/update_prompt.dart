@@ -135,12 +135,12 @@ class UpdateDialog extends ConsumerWidget {
         ),
         title: Row(
           children: [
-            const Icon(Icons.system_update, color: AppColors.neonCyan),
+            Icon(Icons.system_update, color: AppColors.neonCyan),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 release.title.isNotEmpty ? release.title : tx(en: 'Update available', pt: 'Atualização disponível', es: 'Actualización disponible'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -151,7 +151,7 @@ class UpdateDialog extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${state.installed?.label ?? ''} → ${release.label}', style: const TextStyle(color: AppColors.textSecondary)),
+              Text('${state.installed?.label ?? ''} → ${release.label}', style: TextStyle(color: AppColors.textSecondary)),
               if (offer.mandatory) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -168,7 +168,7 @@ class UpdateDialog extends ConsumerWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 220),
                   child: SingleChildScrollView(
-                    child: Text(release.changelog, style: const TextStyle(color: Colors.white70)),
+                    child: Text(release.changelog, style: TextStyle(color: AppColors.ink(0.7))),
                   ),
                 ),
               ],
@@ -180,7 +180,7 @@ class UpdateDialog extends ConsumerWidget {
                     pt: 'A nova versão já foi baixada. Toque em Instalar para concluir.',
                     es: 'La nueva versión ya se descargó. Toca Instalar para terminar.',
                   ),
-                  style: const TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: AppColors.textSecondary),
                 ),
               ],
               if (ready && state.error != null) ...[const SizedBox(height: 12), Text(txError(state.error!), style: const TextStyle(color: AppColors.neonRed))],

@@ -61,7 +61,7 @@ class _StoryPrivacySheetState extends ConsumerState<StoryPrivacySheet> {
               pt: 'Vale para os próximos stories que você publicar. Os stories vão direto entre os aparelhos e somem depois de 24 horas.',
               es: 'Se aplica a las próximas historias que publiques. Las historias viajan directo entre dispositivos y desaparecen a las 24 horas.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
           const SizedBox(height: 8),
           RadioGroup<StoryAudience>(
@@ -85,7 +85,7 @@ class _StoryPrivacySheetState extends ConsumerState<StoryPrivacySheet> {
             ),
           ),
           if (picking) ...[
-            const Divider(color: AppColors.border),
+            Divider(color: AppColors.border),
             for (final contact in contacts)
               CheckboxListTile(
                 key: ValueKey('story_person_${contact.id}'),

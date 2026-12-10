@@ -82,10 +82,10 @@ class _AppsDashboardState extends ConsumerState<AppsDashboard> {
         children: [
           Text(
             label,
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.4),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.4),
           ),
           const SizedBox(height: 2),
-          SelectableText(value, style: const TextStyle(color: Colors.white, fontSize: 13)),
+          SelectableText(value, style: TextStyle(color: AppColors.textPrimary, fontSize: 13)),
         ],
       ),
     );
@@ -113,7 +113,7 @@ class _AppsDashboardState extends ConsumerState<AppsDashboard> {
                   pt: 'Sua sessão usa criptografia de ponta a ponta:',
                   es: 'Tu sesión usa cifrado de extremo a extremo:',
                 ),
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
+                style: TextStyle(color: AppColors.ink(0.7), fontSize: 13),
               ),
               const SizedBox(height: 12),
               row(tx(en: 'MESSAGES AND FILES', pt: 'MENSAGENS E ARQUIVOS', es: 'MENSAJES Y ARCHIVOS'), 'X25519 + HKDF-SHA256 + AES-256-GCM'),
@@ -126,7 +126,7 @@ class _AppsDashboardState extends ConsumerState<AppsDashboard> {
                   pt: 'Compare o código de segurança no perfil de um amigo para ter certeza de que ninguém está no meio.',
                   es: 'Compara el número de seguridad en el perfil de un amigo para asegurarte de que nadie está en medio.',
                 ),
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ],
           ),
@@ -291,7 +291,7 @@ class _AppsDashboardState extends ConsumerState<AppsDashboard> {
       color: AppColors.surfaceElevated,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Colors.white12),
+        side: BorderSide(color: AppColors.ink(0.12)),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -327,18 +327,18 @@ class _AppsDashboardState extends ConsumerState<AppsDashboard> {
               const SizedBox(height: 12),
               Text(
                 app.title,
-                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),
               Text(
                 app.description,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               ),
               const SizedBox(height: 12),
               app.onOpen == null
-                  ? Text(app.action, style: const TextStyle(color: AppColors.textMuted, fontSize: 12))
+                  ? Text(app.action, style: TextStyle(color: AppColors.textMuted, fontSize: 12))
                   : FilledButton(
                       key: ValueKey('app_open_${app.id}'),
                       style: FilledButton.styleFrom(backgroundColor: AppColors.neonCyan, foregroundColor: Colors.black, visualDensity: VisualDensity.compact),
@@ -377,13 +377,13 @@ class _AppsDashboardState extends ConsumerState<AppsDashboard> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.apps, color: AppColors.neonCyan, size: 22),
+                    Icon(Icons.apps, color: AppColors.neonCyan, size: 22),
                     const SizedBox(width: 10),
                     Flexible(
                       child: Text(
                         tx(en: 'Apps & extensions', pt: 'Apps e extensões', es: 'Apps y extensiones'),
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
@@ -434,7 +434,7 @@ class _AppsDashboardState extends ConsumerState<AppsDashboard> {
                 ? Center(
                     child: Text(
                       tx(en: 'No app matches the search.', pt: 'Nenhum app corresponde à busca.', es: 'Ninguna app coincide con la búsqueda.'),
-                      style: const TextStyle(color: AppColors.textMuted),
+                      style: TextStyle(color: AppColors.textMuted),
                     ),
                   )
                 : LayoutBuilder(

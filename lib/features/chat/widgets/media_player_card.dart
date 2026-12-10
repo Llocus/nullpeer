@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import '../../calls/providers/media_settings_provider.dart';
 import '../../cast/services/cast_media_server.dart';
 import '../../cast/widgets/cast_dialog.dart';
 import '../../media/services/local_media_http_server.dart';
+import '../../settings/providers/appearance_provider.dart';
 import '../models/attachment.dart';
 import '../providers/chat_providers.dart';
 import '../services/media_service.dart';
@@ -281,10 +283,12 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
     _showControls();
   }
 
-  static const _cardWidth = 280.0;
-  static const _minWidth = 180.0;
-  static const _minHeight = 158.0;
-  static const _maxHeight = 380.0;
+  double _scale = 1;
+
+  double get _cardWidth => (280.0 * _scale).clamp(180.0, MediaQuery.sizeOf(context).width * 0.78).toDouble();
+  double get _minWidth => 180.0;
+  double get _minHeight => 158.0;
+  double get _maxHeight => 380.0 * _scale;
 
   double get _aspectRatio {
     final value = _video?.value;
@@ -332,7 +336,7 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
       key: key,
       tooltip: tooltip,
       padding: EdgeInsets.zero,
-      style: IconButton.styleFrom(backgroundColor: Colors.black.withValues(alpha: 0.45)),
+      style: IconButton.styleFrom(backgroundColor: _look.button, side: _look.buttonSide),
       icon: icon,
       onPressed: onPressed,
     ),
@@ -355,11 +359,11 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
 
   Widget _centerButton({required bool playing}) {
     final Widget content = _starting
-        ? const Padding(
-            padding: EdgeInsets.all(18),
-            child: CircularProgressIndicator(strokeWidth: 3, color: Colors.black87),
+        ? Padding(
+            padding: const EdgeInsets.all(18),
+            child: CircularProgressIndicator(strokeWidth: 3, color: _look.icon),
           )
-        : Icon(_centerIcon(playing), color: Colors.black87, size: 38);
+        : Icon(_centerIcon(playing), color: _look.icon, size: _look.center * 0.63, shadows: _look.iconShadow);
     return Semantics(
       button: true,
       label: playing ? tx(en: 'Pause', pt: 'Pausar', es: 'Pausar') : tx(en: 'Play', pt: 'Reproduzir', es: 'Reproducir'),
@@ -368,15 +372,18 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
         onTap: _available && !_starting ? _togglePlayback : null,
         child: MouseRegion(
           cursor: _available ? SystemMouseCursors.click : SystemMouseCursors.basic,
-          child: Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: _available ? 0.92 : 0.5),
-              shape: BoxShape.circle,
-              boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 12)],
+          child: _look.frosted(
+            Container(
+              width: _look.center,
+              height: _look.center,
+              decoration: BoxDecoration(
+                color: _look.fill.withValues(alpha: _look.fill.a * (_available ? 1 : 0.55)),
+                shape: BoxShape.circle,
+                border: _look.ring,
+                boxShadow: _look.glow,
+              ),
+              child: Center(child: content),
             ),
-            child: Center(child: content),
           ),
         ),
       ),
@@ -523,15 +530,16 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
                 children: [
                   Row(
                     children: [
-                      _roundButton(
-                        key: ValueKey('media_mute_${_attachment.blobId}'),
-                        tooltip: _isMuted ? tx(en: 'Unmute', pt: 'Ativar som', es: 'Activar sonido') : tx(en: 'Mute', pt: 'Silenciar', es: 'Silenciar'),
-                        icon: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 17),
-                        onPressed: () => unawaited(_toggleMute()),
-                        size: 32,
-                      ),
-                      Expanded(
-                        child: SliderTheme(
+                      HoverVolume(
+                        width: 120,
+                        button: _roundButton(
+                          key: ValueKey('media_mute_${_attachment.blobId}'),
+                          tooltip: _isMuted ? tx(en: 'Unmute', pt: 'Ativar som', es: 'Activar sonido') : tx(en: 'Mute', pt: 'Silenciar', es: 'Silenciar'),
+                          icon: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 17),
+                          onPressed: () => unawaited(_toggleMute()),
+                          size: 32,
+                        ),
+                        slider: SliderTheme(
                           data: SliderTheme.of(context).copyWith(
                             trackHeight: 2,
                             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
@@ -546,6 +554,7 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
                           ),
                         ),
                       ),
+                      const Spacer(),
                       _roundButton(
                         key: ValueKey('media_speed_${_attachment.blobId}'),
                         tooltip: tx(en: 'Playback speed', pt: 'Velocidade de reprodução', es: 'Velocidad de reproducción'),
@@ -574,7 +583,7 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
                             key: ValueKey('media_seek_${_attachment.blobId}'),
                             value: progress,
                             secondaryTrackValue: _attachment.streamed ? _stored.clamp(0.0, 1.0) : null,
-                            activeColor: AppColors.neonCyan,
+                            activeColor: _look.seek,
                             secondaryActiveColor: Colors.white38,
                             inactiveColor: Colors.white24,
                             onChanged: (value) {
@@ -611,7 +620,7 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.black,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(_look.radius),
         border: Border.all(color: widget.mine ? AppColors.neonCyan.withValues(alpha: 0.35) : Colors.white12),
       ),
       child: MouseRegion(
@@ -639,8 +648,12 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
     );
   }
 
+  PlayerLook _look = PlayerLook.of(PlayerSkin.classic);
+
   @override
   Widget build(BuildContext context) {
+    _look = PlayerLook.of(ref.watch(playerSkinProvider));
+    _scale = ref.watch(mediaScaleProvider);
     if (_isVideo) return _videoCard();
     const color = Colors.cyan;
     final total = _duration > Duration.zero ? _duration : Duration(milliseconds: _attachment.durationMs);
@@ -932,7 +945,7 @@ class _FullScreenVideoState extends State<FullScreenVideo> {
                 _controller,
                 allowScrubbing: true,
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                colors: const VideoProgressColors(playedColor: AppColors.neonCyan, bufferedColor: Colors.white38, backgroundColor: Colors.white12),
+                colors: VideoProgressColors(playedColor: AppColors.neonCyan, bufferedColor: Colors.white38, backgroundColor: Colors.white12),
               ),
             ),
             Row(
@@ -943,15 +956,14 @@ class _FullScreenVideoState extends State<FullScreenVideo> {
                   icon: Icon(value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30),
                   onPressed: _togglePlay,
                 ),
-                _iconButton(
-                  key: const ValueKey('fullscreen_video_mute'),
-                  tooltip: _isMuted ? tx(en: 'Unmute', pt: 'Ativar som', es: 'Activar sonido') : tx(en: 'Mute', pt: 'Silenciar', es: 'Silenciar'),
-                  icon: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
-                  onPressed: _toggleMute,
-                ),
-                SizedBox(
-                  width: 110,
-                  child: SliderTheme(
+                HoverVolume(
+                  button: _iconButton(
+                    key: const ValueKey('fullscreen_video_mute'),
+                    tooltip: _isMuted ? tx(en: 'Unmute', pt: 'Ativar som', es: 'Activar sonido') : tx(en: 'Mute', pt: 'Silenciar', es: 'Silenciar'),
+                    icon: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+                    onPressed: _toggleMute,
+                  ),
+                  slider: SliderTheme(
                     data: SliderTheme.of(context).copyWith(trackHeight: 3, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6)),
                     child: Slider(
                       key: const ValueKey('fullscreen_video_volume'),
@@ -1016,7 +1028,7 @@ class _FullScreenVideoState extends State<FullScreenVideo> {
                           )
                         : value.isInitialized
                         ? AspectRatio(aspectRatio: value.aspectRatio, child: VideoPlayer(_controller))
-                        : const CircularProgressIndicator(color: AppColors.neonCyan),
+                        : CircularProgressIndicator(color: AppColors.neonCyan),
                   ),
                 ),
                 Positioned(
@@ -1047,6 +1059,231 @@ class _FullScreenVideoState extends State<FullScreenVideo> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class PlayerLook {
+  const PlayerLook({
+    required this.fill,
+    required this.icon,
+    required this.center,
+    required this.seek,
+    required this.button,
+    required this.radius,
+    this.ring,
+    this.glow,
+    this.iconShadow,
+    this.buttonSide,
+    this.blur = false,
+  });
+
+  final Color fill;
+  final Color icon;
+  final double center;
+  final Color seek;
+  final Color button;
+  final double radius;
+  final Border? ring;
+  final List<BoxShadow>? glow;
+  final List<Shadow>? iconShadow;
+  final BorderSide? buttonSide;
+  final bool blur;
+
+  static PlayerLook of(PlayerSkin skin) => switch (skin) {
+    PlayerSkin.classic => PlayerLook(
+      fill: Colors.white.withValues(alpha: 0.92),
+      icon: Colors.black87,
+      center: 60,
+      seek: AppColors.accent,
+      button: Colors.black.withValues(alpha: 0.45),
+      radius: 16,
+      glow: const [BoxShadow(color: Colors.black45, blurRadius: 12)],
+    ),
+    PlayerSkin.neon => PlayerLook(
+      fill: Colors.black.withValues(alpha: 0.6),
+      icon: AppColors.accent,
+      center: 64,
+      seek: AppColors.accent,
+      button: Colors.black.withValues(alpha: 0.6),
+      radius: 18,
+      ring: Border.all(color: AppColors.accent, width: 2),
+      glow: [BoxShadow(color: AppColors.accent.withValues(alpha: 0.55), blurRadius: 18)],
+      iconShadow: [Shadow(color: AppColors.accent, blurRadius: 12)],
+      buttonSide: BorderSide(color: AppColors.accent.withValues(alpha: 0.6)),
+    ),
+    PlayerSkin.minimal => const PlayerLook(
+      fill: Colors.transparent,
+      icon: Colors.white,
+      center: 64,
+      seek: Colors.white,
+      button: Colors.transparent,
+      radius: 8,
+      iconShadow: [Shadow(color: Colors.black87, blurRadius: 10)],
+    ),
+    PlayerSkin.glass => PlayerLook(
+      fill: Colors.white.withValues(alpha: 0.2),
+      icon: Colors.white,
+      center: 62,
+      seek: Colors.white,
+      button: Colors.white.withValues(alpha: 0.18),
+      radius: 22,
+      ring: Border.all(color: Colors.white.withValues(alpha: 0.45)),
+      blur: true,
+    ),
+  };
+
+  Widget frosted(Widget child) => blur
+      ? DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.04)],
+            ),
+          ),
+          child: child,
+        )
+      : child;
+}
+
+class PlayerSkinPreview extends StatelessWidget {
+  const PlayerSkinPreview({super.key, required this.skin});
+
+  final PlayerSkin skin;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = PlayerLook.of(skin);
+    return Container(
+      width: 132,
+      height: 78,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(look.radius.clamp(6, 16)),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1D4E89), Color(0xFF6A2C70), Color(0xFFF08A5D)]),
+      ),
+      child: Stack(
+        children: [
+          Center(
+            child: look.frosted(
+              Container(
+                width: look.center * 0.5,
+                height: look.center * 0.5,
+                decoration: BoxDecoration(color: look.fill, shape: BoxShape.circle, border: look.ring, boxShadow: look.glow),
+                child: Icon(Icons.play_arrow_rounded, color: look.icon, size: look.center * 0.36, shadows: look.iconShadow),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: Stack(
+              children: [
+                Container(
+                  height: 3,
+                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                ),
+                FractionallySizedBox(
+                  widthFactor: 0.45,
+                  child: Container(
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: look.seek,
+                      borderRadius: BorderRadius.circular(2),
+                      boxShadow: skin == PlayerSkin.neon ? [BoxShadow(color: look.seek, blurRadius: 6)] : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class HoverVolume extends StatefulWidget {
+  const HoverVolume({super.key, required this.button, required this.slider, this.width = 110});
+
+  final Widget button;
+  final Widget slider;
+  final double width;
+
+  @override
+  State<HoverVolume> createState() => _HoverVolumeState();
+}
+
+class _HoverVolumeState extends State<HoverVolume> {
+  bool _hovering = false;
+  bool _dragging = false;
+  Timer? _hide;
+
+  bool get _open => _hovering || _dragging || (_hide?.isActive ?? false);
+
+  void _enter() {
+    _hide?.cancel();
+    setState(() => _hovering = true);
+  }
+
+  void _exit() {
+    setState(() => _hovering = false);
+    _linger(const Duration(milliseconds: 400));
+  }
+
+  void _linger(Duration duration) {
+    _hide?.cancel();
+    _hide = Timer(duration, () {
+      if (mounted) setState(() {});
+    });
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => _enter(),
+      onExit: (_) => _exit(),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Listener(
+            onPointerDown: (event) {
+              if (event.kind != PointerDeviceKind.mouse) _linger(const Duration(seconds: 3));
+            },
+            child: widget.button,
+          ),
+          ClipRect(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              alignment: Alignment.centerLeft,
+              widthFactor: _open ? 1 : 0,
+              child: IgnorePointer(
+                ignoring: !_open,
+                child: Listener(
+                  onPointerDown: (_) => setState(() => _dragging = true),
+                  onPointerUp: (event) {
+                    setState(() => _dragging = false);
+                    if (event.kind != PointerDeviceKind.mouse) _linger(const Duration(seconds: 2));
+                  },
+                  onPointerCancel: (_) => setState(() => _dragging = false),
+                  child: SizedBox(width: widget.width, child: widget.slider),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

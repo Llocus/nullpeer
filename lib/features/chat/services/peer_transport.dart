@@ -27,6 +27,10 @@ class _Link {
   final PeerSession session;
   final DateTime startedAt = DateTime.now();
   DateTime lastActive = DateTime.now();
+  DateTime openedAt = DateTime.now();
+  DateTime? awaitingSince;
+  DateTime? probedAt;
+  int lastBuffered = 0;
   PeerChannel? channel;
   StreamSubscription<Object>? subscription;
 
@@ -34,7 +38,17 @@ class _Link {
 }
 
 class PeerTransport implements RealtimeTransport {
-  PeerTransport({required this.userId, required this._relay, required this._keys, required this._cipher, required this._connector, required this._ice}) {
+  PeerTransport({
+    required this.userId,
+    required this._relay,
+    required this._keys,
+    required this._cipher,
+    required this._connector,
+    required this._ice,
+    this.replyTimeout = const Duration(seconds: 6),
+    this.probeTimeout = const Duration(seconds: 4),
+    this.watchEvery = const Duration(seconds: 2),
+  }) {
     _subscriptions
       ..add(_relay.events.listen(_onRelayEvent))
       ..add(
@@ -58,8 +72,15 @@ class PeerTransport implements RealtimeTransport {
   static const idleAfter = Duration(seconds: 60);
   static const idleSweep = Duration(seconds: 30);
   static const maxFrameLength = 256 << 10;
+  static const pingType = 'link_ping';
+  static const pongType = 'link_pong';
+  static const helloGrace = Duration(seconds: 5);
+  static const replyTypes = {'message', 'message_copy'};
   static const contentTypes = {
     'message',
+    'call_sfx',
+    'call_sfx_part',
+    'call_sfx_want',
     'message_copy',
     'profile',
     'reaction',
@@ -131,6 +152,10 @@ class PeerTransport implements RealtimeTransport {
   };
 
   final String userId;
+  final Duration replyTimeout;
+  final Duration probeTimeout;
+  final Duration watchEvery;
+  Timer? _watchdog;
   final RealtimeTransport _relay;
   final KeyDirectory _keys;
   final MessageCipher _cipher;
@@ -158,9 +183,66 @@ class PeerTransport implements RealtimeTransport {
       _idleSweep = Timer.periodic(idleSweep, (_) => unawaited(closeIdle()));
       return;
     }
+    for (final link in _links.values.toList()) {
+      if (link.isOpen) _probe(link);
+    }
     for (final user in _wanted.toList()) {
       reach(user);
     }
+  }
+
+  void _expectReply(_Link link) {
+    link.awaitingSince ??= DateTime.now();
+    _watch();
+  }
+
+  void _probe(_Link link) {
+    final channel = link.channel;
+    if (channel == null || !channel.isOpen) return;
+    link.awaitingSince ??= DateTime.now();
+    link.probedAt = DateTime.now();
+    channel.sendText(jsonEncode({'type': pingType}));
+    _watch();
+  }
+
+  void _watch() {
+    if (_watchdog != null || _disposed) return;
+    _watchdog = Timer.periodic(watchEvery, (_) => _checkLinks());
+  }
+
+  void _checkLinks() {
+    final now = DateTime.now();
+    var waiting = false;
+    for (final link in _links.values.toList()) {
+      final since = link.awaitingSince;
+      if (since == null || !link.isOpen) continue;
+      waiting = true;
+      final buffered = link.channel!.bufferedAmount;
+      final draining = buffered > 0 && buffered < link.lastBuffered;
+      link.lastBuffered = buffered;
+      if (draining) {
+        link.awaitingSince = now;
+        link.probedAt = null;
+        continue;
+      }
+      final probed = link.probedAt;
+      if (probed == null) {
+        if (now.difference(since) >= replyTimeout) _probe(link);
+        continue;
+      }
+      if (now.difference(probed) >= probeTimeout) unawaited(_replace(link));
+    }
+    if (!waiting) {
+      _watchdog?.cancel();
+      _watchdog = null;
+    }
+  }
+
+  Future<void> _replace(_Link link) async {
+    await _drop(link);
+    _hellos.remove(_key(link.userId, link.deviceId));
+    _wanted.add(link.userId);
+    await _ensure(link.userId, link.deviceId);
   }
 
   int get openLinks => _links.values.where((link) => link.isOpen).length;
@@ -201,6 +283,15 @@ class PeerTransport implements RealtimeTransport {
       if (link.userId == user && link.isOpen) link.deviceId,
   ];
 
+  bool linkOpen(String user, String device) => _links[_key(user, device)]?.isOpen ?? false;
+
+  void wake(String user, String device, String type) {
+    if (_disposed) return;
+    _wanted.add(user);
+    unawaited(_ensure(user, device));
+    if (type == 'message' && user != userId) _relay.send(hintType, targetId: user);
+  }
+
   int bufferedAmount(String user, String device) => _links[_key(user, device)]?.channel?.bufferedAmount ?? 0;
 
   bool sendControl(String user, String device, String type, Map<String, dynamic> data) {
@@ -233,6 +324,7 @@ class PeerTransport implements RealtimeTransport {
       for (final link in _links.values.where((link) => link.userId == targetId && link.isOpen)) {
         link.lastActive = DateTime.now();
         link.channel!.sendText(frame);
+        if (replyTypes.contains(type)) _expectReply(link);
         sent = true;
       }
       reach(targetId);
@@ -242,6 +334,7 @@ class PeerTransport implements RealtimeTransport {
     if (link != null && link.isOpen) {
       link.lastActive = DateTime.now();
       link.channel!.sendText(frame);
+      if (replyTypes.contains(type)) _expectReply(link);
       return true;
     }
     unawaited(_ensure(targetId, targetDeviceId));
@@ -345,6 +438,7 @@ class PeerTransport implements RealtimeTransport {
       return;
     }
     link.channel = channel;
+    link.openedAt = DateTime.now();
     link.subscription = channel.frames.listen((frame) => _onFrame(link, frame));
     unawaited(channel.closed.then((_) => _drop(link)));
     if (!_events.isClosed) _events.add(RealtimeEvent(type: readyType, senderId: link.userId, senderDeviceId: link.deviceId));
@@ -359,6 +453,8 @@ class PeerTransport implements RealtimeTransport {
 
   void _onFrame(_Link link, Object frame) {
     link.lastActive = DateTime.now();
+    link.awaitingSince = null;
+    link.probedAt = null;
     if (frame is Uint8List) {
       if (!_control.isClosed) _control.add(PeerFrame(userId: link.userId, deviceId: link.deviceId, binary: frame));
       return;
@@ -373,6 +469,11 @@ class PeerTransport implements RealtimeTransport {
     if (decoded is! Map) return;
     final type = decoded['type'];
     if (type is! String) return;
+    if (type == pingType) {
+      link.channel?.sendText(jsonEncode({'type': pongType}));
+      return;
+    }
+    if (type == pongType) return;
     final payload = decoded['payload'];
     if (type.startsWith(controlPrefix)) {
       if (payload is Map && !_control.isClosed) {
@@ -407,7 +508,7 @@ class PeerTransport implements RealtimeTransport {
       case 'hello':
         if (!_offers(user, device)) return;
         final existing = _links[key];
-        if (existing != null && existing.isOpen) return;
+        if (existing != null && existing.isOpen && DateTime.now().difference(existing.openedAt) < helloGrace) return;
         if (existing != null) await _drop(existing);
         await _offer(user, device);
       case 'offer':
@@ -438,6 +539,8 @@ class PeerTransport implements RealtimeTransport {
   Future<void> dispose() async {
     _disposed = true;
     _idleSweep?.cancel();
+    _watchdog?.cancel();
+    _watchdog = null;
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

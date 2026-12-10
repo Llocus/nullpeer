@@ -87,6 +87,9 @@ void main() {
       cipher: MessageCipher(userId: user.id, identity: user.identity),
       connector: connector,
       ice: () async => const IceConfig(urls: ['turn:relay.test']),
+      replyTimeout: const Duration(milliseconds: 300),
+      probeTimeout: const Duration(milliseconds: 300),
+      watchEvery: const Duration(milliseconds: 100),
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
     final source = FlippingSource(store);
@@ -202,6 +205,72 @@ void main() {
     expect(bobChat.conversations['alice']!.map((message) => message.text), contains('second'));
     a.transport.background = false;
     b.transport.background = false;
+  });
+
+  for (final sender in ['alice', 'bob']) {
+    test('a direct link that dies silently is detected and replaced, so $sender\'s messages still arrive', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      ChatService chat(Peer owner) => ChatService(
+        userId: owner.user.id,
+        transport: owner.transport,
+        keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+        cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+        history: MemoryChatHistory(),
+        retryEvery: const Duration(milliseconds: 100),
+      );
+      final aliceChat = chat(a);
+      final bobChat = chat(b);
+      await aliceChat.start();
+      await bobChat.start();
+      await aliceChat.send('bob', 'before');
+      await settle();
+      await settle();
+      expect(bobChat.conversations['alice']!.single.text, 'before');
+
+      network.silenceAll();
+      expect(a.transport.openLinks, 1);
+      expect(b.transport.openLinks, 1);
+      final (from, to, peerId) = sender == 'alice' ? (aliceChat, bobChat, 'bob') : (bobChat, aliceChat, 'alice');
+      for (final text in ['one', 'two', 'three']) {
+        await from.send(peerId, text);
+      }
+      final deadline = DateTime.now().add(const Duration(seconds: 8));
+      while (DateTime.now().isBefore(deadline) && (to.conversations[sender == 'alice' ? 'alice' : 'bob']?.length ?? 0) < (sender == 'alice' ? 4 : 3)) {
+        await settle();
+      }
+      final texts = to.conversations[sender == 'alice' ? 'alice' : 'bob']!.map((message) => message.text).toList();
+      expect(texts, containsAll(['one', 'two', 'three']));
+      expect(from.conversations[peerId]!.where((message) => message.text != 'before').every((message) => message.status == DeliveryStatus.delivered), isTrue);
+      await aliceChat.dispose();
+      await bobChat.dispose();
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+  }
+
+  test('a link that is busy sending media is kept, and one whose queue stops moving is replaced', () async {
+    final a = peer(alice);
+    final b = peer(bob);
+    a.transport.reach('bob');
+    await settle();
+    await settle();
+    expect(a.transport.openLinks, 1);
+    network.silenceAll();
+    a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'x': 1});
+    b.transport.send('message', targetId: 'alice', targetDeviceId: alice.identity.deviceId, payload: {'x': 1});
+    for (var step = 0; step < 15; step++) {
+      for (final open in network.channels.where((candidate) => candidate.isOpen)) {
+        open.buffered = (4 << 20) - step * 200000;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(a.transport.openLinks, 1);
+    final first = network.channels.where((candidate) => candidate.isOpen).toList();
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(first.every((candidate) => !candidate.isOpen), isTrue);
+    await a.transport.dispose();
+    await b.transport.dispose();
   });
 
   test('every device of the recipient and of the sender gets the message, even when it comes online later', () async {

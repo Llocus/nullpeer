@@ -65,7 +65,7 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
             ),
             FilledButton(
               key: const ValueKey('group_confirm'),
-              style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white) : null,
+              style: danger ? FilledButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary) : null,
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(action),
             ),
@@ -86,7 +86,7 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
           controller: controller,
           autofocus: true,
           maxLength: GroupState.maxNameLength,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: AppColors.textPrimary),
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
@@ -167,7 +167,7 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
               pt: 'Você é o último administrador. Alguém precisa cuidar do grupo depois que você sair.',
               es: 'Eres el último administrador. Alguien debe gestionar el grupo cuando salgas.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
           ),
         ),
         for (final member in group.members.where((member) => member != _userId))
@@ -182,7 +182,7 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
                     AppAvatar(photo: info.photo, name: info.name, radius: 16),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(info.name, style: const TextStyle(color: Colors.white)),
+                      child: Text(info.name, style: TextStyle(color: AppColors.textPrimary)),
                     ),
                   ],
                 ),
@@ -246,13 +246,13 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
       title: Text(
         info.name,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+        style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
       ),
       subtitle: info.friend || info.self
           ? null
           : Text(
               tx(en: 'Not in your friends', pt: 'Não está nos seus amigos', es: 'No está en tus amigos'),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -263,14 +263,14 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
               decoration: BoxDecoration(color: AppColors.neonCyan.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
               child: Text(
                 tx(en: 'Admin', pt: 'Admin', es: 'Admin'),
-                style: const TextStyle(color: AppColors.neonCyan, fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.neonCyan, fontSize: 11, fontWeight: FontWeight.bold),
               ),
             ),
           if (actions)
             PopupMenuButton<_MemberAction>(
               key: ValueKey('group_member_menu_$memberId'),
               enabled: !_busy,
-              icon: const Icon(Icons.more_vert, color: AppColors.textMuted, size: 20),
+              icon: Icon(Icons.more_vert, color: AppColors.textMuted, size: 20),
               color: AppColors.surfaceElevated,
               onSelected: (action) => _memberAction(group, memberId, action, info.name),
               itemBuilder: (_) => [
@@ -320,7 +320,7 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (_busy) const LinearProgressIndicator(minHeight: 2, color: AppColors.neonCyan, backgroundColor: Colors.transparent),
+            if (_busy) LinearProgressIndicator(minHeight: 2, color: AppColors.neonCyan, backgroundColor: Colors.transparent),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
@@ -342,14 +342,14 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
                         child: Text(
                           group.name,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                          style: TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.bold),
                         ),
                       ),
                       if (admin)
                         IconButton(
                           key: const ValueKey('group_rename'),
                           tooltip: tx(en: 'Rename', pt: 'Renomear', es: 'Renombrar'),
-                          icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.textMuted),
+                          icon: Icon(Icons.edit_outlined, size: 18, color: AppColors.textMuted),
                           onPressed: _busy ? null : () => _rename(group),
                         ),
                     ],
@@ -357,7 +357,7 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
                   Text(
                     status,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
                   const SizedBox(height: 12),
                   if (inGroup)
@@ -383,24 +383,24 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
                       title: Text(tx(en: 'Only admins can send', pt: 'Só administradores enviam', es: 'Solo los administradores envían')),
                       onChanged: _busy ? null : (value) => _update((current) => current.next(onlyAdminsSend: value)),
                     ),
-                  const Divider(color: AppColors.border),
+                  Divider(color: AppColors.border),
                   if (admin && group.members.length < GroupState.maxMembers)
                     ListTile(
                       key: const ValueKey('group_add_members'),
                       contentPadding: EdgeInsets.zero,
-                      leading: const CircleAvatar(
+                      leading: CircleAvatar(
                         radius: 18,
                         backgroundColor: AppColors.bubbleFriend,
                         child: Icon(Icons.person_add_alt_1, size: 18, color: AppColors.neonCyan),
                       ),
                       title: Text(
                         tx(en: 'Add participants', pt: 'Adicionar participantes', es: 'Agregar participantes'),
-                        style: const TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: AppColors.neonCyan, fontWeight: FontWeight.w600),
                       ),
                       onTap: _busy ? null : () => _addMembers(group),
                     ),
                   for (final member in members) _memberTile(group, member, admin),
-                  const Divider(color: AppColors.border),
+                  Divider(color: AppColors.border),
                   if (inGroup)
                     ListTile(
                       key: const ValueKey('group_leave'),
@@ -427,10 +427,10 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
                     ListTile(
                       key: const ValueKey('group_export'),
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.download_outlined, color: AppColors.neonCyan),
+                      leading: Icon(Icons.download_outlined, color: AppColors.neonCyan),
                       title: Text(
                         tx(en: 'Export chat', pt: 'Exportar conversa', es: 'Exportar conversación'),
-                        style: const TextStyle(color: AppColors.neonCyan),
+                        style: TextStyle(color: AppColors.neonCyan),
                       ),
                       onTap: _busy ? null : () => showExportGroup(context, ref, widget.groupId, group.name),
                     ),

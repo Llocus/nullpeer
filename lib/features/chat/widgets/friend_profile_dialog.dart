@@ -35,7 +35,7 @@ class _FriendProfileDialog extends ConsumerWidget {
     SnackBar(
       content: Row(
         children: [
-          const Icon(Icons.check_circle_rounded, color: AppColors.neonCyan, size: 18),
+          Icon(Icons.check_circle_rounded, color: AppColors.neonCyan, size: 18),
           const SizedBox(width: 8),
           Flexible(child: Text(text)),
         ],
@@ -52,9 +52,9 @@ class _FriendProfileDialog extends ConsumerWidget {
           backgroundColor: AppColors.surfaceElevated,
           title: Text(
             title,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
           ),
-          content: Text(body, style: const TextStyle(color: AppColors.textMuted)),
+          content: Text(body, style: TextStyle(color: AppColors.textMuted)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -62,7 +62,7 @@ class _FriendProfileDialog extends ConsumerWidget {
             ),
             ElevatedButton(
               key: const ValueKey('profile_action_confirm'),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(action),
             ),
@@ -126,7 +126,7 @@ class _FriendProfileDialog extends ConsumerWidget {
       backgroundColor: AppColors.mainBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(desktop ? 20 : 16),
-        side: const BorderSide(color: Colors.white12, width: 0.8),
+        side: BorderSide(color: AppColors.ink(0.12), width: 0.8),
       ),
       insetPadding: EdgeInsets.symmetric(horizontal: desktop ? 40 : 16, vertical: desktop ? 40 : 24),
       child: SizedBox(
@@ -138,19 +138,19 @@ class _FriendProfileDialog extends ConsumerWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: Colors.white10)),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.ink(0.1))),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       tx(en: 'Contact profile', pt: 'Perfil do Contato', es: 'Perfil del contacto'),
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
                       tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                      icon: Icon(Icons.close_rounded, color: AppColors.ink(0.7), size: 20),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -184,7 +184,7 @@ class _FriendProfileDialog extends ConsumerWidget {
                         contact.name,
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
-                        style: nameStyle(contact, const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                        style: nameStyle(contact, TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.bold)),
                       ),
                       if (contact.nicknamed)
                         Padding(
@@ -193,7 +193,7 @@ class _FriendProfileDialog extends ConsumerWidget {
                             tx(en: 'Name: ${contact.realName}', pt: 'Nome: ${contact.realName}', es: 'Nombre: ${contact.realName}'),
                             textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                           ),
                         ),
                       TextButton.icon(
@@ -282,11 +282,11 @@ class _FriendProfileDialog extends ConsumerWidget {
                                   handle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.neonCyan, fontSize: 13, fontWeight: FontWeight.w600),
+                                  style: TextStyle(color: AppColors.neonCyan, fontSize: 13, fontWeight: FontWeight.w600),
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              const Icon(Icons.copy_rounded, size: 14, color: AppColors.neonCyan),
+                              Icon(Icons.copy_rounded, size: 14, color: AppColors.neonCyan),
                             ],
                           ),
                         ),
@@ -312,14 +312,14 @@ class _FriendProfileDialog extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.05),
+                            color: AppColors.textPrimary.withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white12),
+                            border: Border.all(color: AppColors.ink(0.12)),
                           ),
                           child: Text(
                             contact.note,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 13, fontStyle: FontStyle.italic),
+                            style: TextStyle(color: AppColors.textMuted, fontSize: 13, fontStyle: FontStyle.italic),
                           ),
                         ),
                       ],
@@ -394,7 +394,7 @@ class _QuickAction extends StatelessWidget {
               child: Icon(icon, color: color, size: 22),
             ),
             const SizedBox(height: 6),
-            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text(label, style: TextStyle(color: AppColors.ink(0.7), fontSize: 12)),
           ],
         ),
       ),
@@ -469,7 +469,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
       backgroundColor: AppColors.surfaceElevated,
       title: Text(
         tx(en: 'Report ${widget.contact.name}', pt: 'Denunciar ${widget.contact.name}', es: 'Denunciar a ${widget.contact.name}'),
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
       ),
       content: SizedBox(
         width: 380,
@@ -482,7 +482,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
               for (final entry in _reasons.entries)
                 RadioListTile<String>(
                   value: entry.key,
-                  title: Text(entry.value, style: const TextStyle(color: Colors.white)),
+                  title: Text(entry.value, style: TextStyle(color: AppColors.textPrimary)),
                   activeColor: AppColors.neonCyan,
                 ),
               CheckboxListTile(
@@ -491,7 +491,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
                 activeColor: AppColors.neonCyan,
                 title: Text(
                   tx(en: 'Include recent messages', pt: 'Incluir mensagens recentes', es: 'Incluir mensajes recientes'),
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: AppColors.textPrimary),
                 ),
               ),
               CheckboxListTile(
@@ -500,7 +500,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
                 activeColor: AppColors.neonCyan,
                 title: Text(
                   tx(en: 'Also block this person', pt: 'Bloquear também esta pessoa', es: 'Bloquear también a esta persona'),
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: AppColors.textPrimary),
                 ),
               ),
             ],
@@ -514,7 +514,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
         ),
         ElevatedButton(
           key: const ValueKey('report_send'),
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: Colors.white),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.neonRed, foregroundColor: AppColors.textPrimary),
           onPressed: _sending ? null : _send,
           child: Text(tx(en: 'Send report', pt: 'Enviar denúncia', es: 'Enviar denuncia')),
         ),

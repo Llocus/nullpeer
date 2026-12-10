@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
+import '../../settings/providers/appearance_provider.dart';
 import '../models/chat_message.dart';
 import '../models/attachment.dart';
 import '../models/photo_grouping.dart';
@@ -21,7 +22,7 @@ class PhotoGrid extends ConsumerWidget {
     final overflow = total - visible;
     final columns = visible == 1 ? 1 : 2;
     final rows = ((visible + (overflow > 0 ? 1 : 0)) / columns).ceil();
-    final tile = 120.0;
+    final tile = (120.0 * ref.watch(mediaScaleProvider)).clamp(80.0, MediaQuery.sizeOf(context).width * 0.36).toDouble();
     final gap = 4.0;
     final width = columns * tile + (columns - 1) * gap;
     final height = rows * tile + (rows - 1) * gap;
@@ -60,7 +61,7 @@ class _OverflowTile extends StatelessWidget {
       child: Center(
         child: Text(
           '+$count',
-          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 24, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -84,9 +85,8 @@ class _PhotoTile extends ConsumerWidget {
     final preview = attachment.previewBytes;
     final Widget image = switch (bytes) {
       AsyncData(:final value) => Image.memory(value, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 480),
-      AsyncError() => const Icon(Icons.broken_image_rounded, color: Colors.white38, size: 40),
-      _ =>
-        preview != null ? Image.memory(preview, fit: BoxFit.cover) : const Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
+      AsyncError() => Icon(Icons.broken_image_rounded, color: AppColors.ink(0.38), size: 40),
+      _ => preview != null ? Image.memory(preview, fit: BoxFit.cover) : Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
     };
     final photos = allMessages.map((m) => m.attachment).whereType<Attachment>().toList();
     return ClipRRect(

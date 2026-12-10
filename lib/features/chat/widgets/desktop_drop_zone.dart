@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cross_file/cross_file.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
@@ -5,15 +7,18 @@ import 'package:flutter/services.dart';
 import 'package:pasteboard/pasteboard.dart';
 
 import '../../../core/files/file_io_stream.dart';
+import '../../../core/i18n/translations.dart';
+import '../../../core/theme.dart';
+import '../models/attachment.dart';
 import '../services/media_service.dart';
 import '../services/video_probe.dart';
+import 'attachments.dart';
 
 class DesktopDropZone extends StatefulWidget {
   final Widget child;
-  final Future<void> Function(List<PreparedFile> files) onFilesDropped;
-  final Future<void> Function(Uint8List bytes)? onImagePasted;
+  final Future<void> Function(List<PreparedFile> files, String caption) onSend;
 
-  const DesktopDropZone({super.key, required this.child, required this.onFilesDropped, this.onImagePasted});
+  const DesktopDropZone({super.key, required this.child, required this.onSend});
 
   @override
   State<DesktopDropZone> createState() => _DesktopDropZoneState();
@@ -21,50 +26,48 @@ class DesktopDropZone extends StatefulWidget {
 
 class _DesktopDropZoneState extends State<DesktopDropZone> {
   bool _isDragging = false;
+  bool _reviewing = false;
 
-  Future<void> _handlePaste() async {
-    final bytes = await Pasteboard.image;
-    if (bytes != null && bytes.isNotEmpty && widget.onImagePasted != null) {
-      await widget.onImagePasted!(bytes);
+  Future<bool> _pasteFiles() async {
+    final paths = await Pasteboard.files();
+    if (paths.isNotEmpty) {
+      await _review([for (final path in paths) XFile(path, name: path.split(RegExp(r'[\\/]')).last)]);
+      return true;
     }
+    final bytes = await Pasteboard.image;
+    if (bytes == null || bytes.isEmpty) return false;
+    await _offer([await PreparedFile.prepare(bytes, 'pasted_image.png')]);
+    return true;
   }
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyV, control: true): _handlePaste,
-        const SingleActivator(LogicalKeyboardKey.keyV, meta: true): _handlePaste,
-      },
-      child: Focus(
-        autofocus: false,
-        child: DropTarget(
-          onDragEntered: (_) => setState(() => _isDragging = true),
-          onDragExited: (_) => setState(() => _isDragging = false),
-          onDragDone: (details) {
-            setState(() => _isDragging = false);
-            if (details.files.isNotEmpty) {
-              _processFiles(details.files);
-            }
-          },
-          child: Stack(
-            children: [
-              widget.child,
-              if (_isDragging)
-                Positioned.fill(
-                  child: Container(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    child: Center(child: Icon(Icons.file_download_outlined, size: 48, color: Colors.white)),
-                  ),
+    return Actions(
+      actions: {PasteTextIntent: _PasteAction(_pasteFiles)},
+      child: DropTarget(
+        onDragEntered: (_) => setState(() => _isDragging = true),
+        onDragExited: (_) => setState(() => _isDragging = false),
+        onDragDone: (details) {
+          setState(() => _isDragging = false);
+          if (details.files.isNotEmpty) _review(details.files);
+        },
+        child: Stack(
+          children: [
+            widget.child,
+            if (_isDragging)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  child: Center(child: Icon(Icons.file_download_outlined, size: 48, color: AppColors.textPrimary)),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Future<void> _processFiles(List<XFile> files) async {
+  Future<void> _review(List<XFile> files) async {
     final prepared = <PreparedFile>[];
     for (final file in files) {
       final candidate = file.path.isNotEmpty && supportsDiskStreaming
@@ -73,8 +76,207 @@ class _DesktopDropZoneState extends State<DesktopDropZone> {
       final details = candidate.isVideo && file.path.isNotEmpty ? await const VideoProbe().probe(file.path) : null;
       prepared.add(details == null ? candidate : candidate.withVideo(details));
     }
-    if (prepared.isNotEmpty) {
-      await widget.onFilesDropped(prepared);
+    await _offer(prepared);
+  }
+
+  Future<void> _offer(List<PreparedFile> files) async {
+    if (files.isEmpty || _reviewing || !mounted) return;
+    _reviewing = true;
+    try {
+      final result = await showDialog<(List<PreparedFile>, String)>(
+        context: context,
+        builder: (_) => _SendPreview(files: files),
+      );
+      if (result != null && result.$1.isNotEmpty) await widget.onSend(result.$1, result.$2);
+    } finally {
+      _reviewing = false;
     }
+  }
+}
+
+class _PasteAction extends ContextAction<PasteTextIntent> {
+  _PasteAction(this._pasteFiles);
+
+  final Future<bool> Function() _pasteFiles;
+
+  @override
+  Object? invoke(PasteTextIntent intent, [BuildContext? context]) async {
+    final fallback = callingAction;
+    if (await _pasteFiles()) return null;
+    if (fallback != null && fallback.isEnabled(intent)) fallback.invoke(intent);
+    return null;
+  }
+}
+
+class _SendPreview extends StatefulWidget {
+  const _SendPreview({required this.files});
+
+  final List<PreparedFile> files;
+
+  @override
+  State<_SendPreview> createState() => _SendPreviewState();
+}
+
+class _SendPreviewState extends State<_SendPreview> {
+  late final List<PreparedFile> _files = [...widget.files];
+  final _caption = TextEditingController();
+
+  @override
+  void dispose() {
+    _caption.dispose();
+    super.dispose();
+  }
+
+  void _send() => Navigator.pop(context, (_files, _caption.text.trim()));
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _files.length;
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppColors.neonCyan.withValues(alpha: 0.4)),
+      ),
+      title: Text(
+        count == 1
+            ? tx(en: 'Send 1 file', pt: 'Enviar 1 arquivo', es: 'Enviar 1 archivo')
+            : tx(en: 'Send $count files', pt: 'Enviar $count arquivos', es: 'Enviar $count archivos'),
+        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
+      ),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 300),
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final (index, file) in _files.indexed)
+                      _FileTile(
+                        key: ValueKey('send_preview_file_$index'),
+                        file: file,
+                        large: count == 1,
+                        onRemove: () {
+                          setState(() => _files.removeAt(index));
+                          if (_files.isEmpty) Navigator.pop(context);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const ValueKey('send_preview_caption'),
+              controller: _caption,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _send(),
+              style: TextStyle(color: AppColors.textPrimary),
+              decoration: InputDecoration(
+                hintText: tx(en: 'Add a message (optional)', pt: 'Adicionar uma mensagem (opcional)', es: 'Añadir un mensaje (opcional)'),
+                filled: true,
+                fillColor: AppColors.background,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar')),
+        ),
+        FilledButton.icon(
+          key: const ValueKey('send_preview_send'),
+          onPressed: _send,
+          icon: const Icon(Icons.send_rounded, size: 18),
+          label: Text(tx(en: 'Send', pt: 'Enviar', es: 'Enviar')),
+        ),
+      ],
+    );
+  }
+}
+
+class _FileTile extends StatelessWidget {
+  const _FileTile({super.key, required this.file, required this.large, required this.onRemove});
+
+  final PreparedFile file;
+  final bool large;
+  final VoidCallback onRemove;
+
+  Uint8List? get _image {
+    if (file.kind == AttachmentKind.image && file.bytes.isNotEmpty) return file.bytes;
+    if (file.preview.isEmpty) return null;
+    try {
+      return base64Decode(file.preview);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _image;
+    final width = large ? 460.0 : 140.0;
+    final height = large ? 240.0 : 110.0;
+    return Stack(
+      children: [
+        Container(
+          width: width,
+          height: height,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: image != null
+              ? Image.memory(image, fit: large ? BoxFit.contain : BoxFit.cover, gaplessPlayback: true)
+              : Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(file.isVideo ? Icons.movie_outlined : Icons.insert_drive_file_outlined, color: AppColors.neonCyan, size: large ? 48 : 32),
+                      const SizedBox(height: 8),
+                      Text(
+                        file.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 12),
+                      ),
+                      Text(formatBytes(file.length), style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                    ],
+                  ),
+                ),
+        ),
+        Positioned(
+          right: 4,
+          top: 4,
+          child: Material(
+            color: Colors.black54,
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: tx(en: 'Remove', pt: 'Remover', es: 'Quitar'),
+              visualDensity: VisualDensity.compact,
+              iconSize: 16,
+              onPressed: onRemove,
+              icon: Icon(Icons.close_rounded, color: AppColors.textPrimary),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

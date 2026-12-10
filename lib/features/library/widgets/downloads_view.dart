@@ -39,17 +39,17 @@ class DownloadsView extends ConsumerWidget {
           if (showHeader)
             Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: AppColors.border)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.download_rounded, color: AppColors.neonCyan),
+                  Icon(Icons.download_rounded, color: AppColors.neonCyan),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       tx(en: 'Downloads', pt: 'Downloads', es: 'Descargas'),
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
                   if (finished)
@@ -80,11 +80,11 @@ class DownloadsView extends ConsumerWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.download_done_rounded, size: 56, color: AppColors.textMuted),
+                          Icon(Icons.download_done_rounded, size: 56, color: AppColors.textMuted),
                           const SizedBox(height: 12),
                           Text(
                             tx(en: 'No downloads yet', pt: 'Nenhum download ainda', es: 'Aún no hay descargas'),
-                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -94,7 +94,7 @@ class DownloadsView extends ConsumerWidget {
                               es: 'Los archivos recibidos llegan directo del dispositivo de tus amigos y aparecen aquí mientras se descargan.',
                             ),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                           ),
                         ],
                       ),
@@ -103,7 +103,7 @@ class DownloadsView extends ConsumerWidget {
                 : ListView.separated(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: downloads.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.border, indent: 72),
+                    separatorBuilder: (_, _) => Divider(height: 1, color: AppColors.border, indent: 72),
                     itemBuilder: (context, index) {
                       final entry = downloads[index];
                       final attachment = entry.attachment;
@@ -115,7 +115,7 @@ class DownloadsView extends ConsumerWidget {
                           attachment.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white),
+                          style: TextStyle(color: AppColors.textPrimary),
                         ),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,7 +128,7 @@ class DownloadsView extends ConsumerWidget {
                                   value: entry.received == 0 ? null : entry.progress,
                                   minHeight: 4,
                                   color: AppColors.neonCyan,
-                                  backgroundColor: Colors.white12,
+                                  backgroundColor: AppColors.ink(0.12),
                                 ),
                               ),
                             const SizedBox(height: 4),
@@ -144,7 +144,7 @@ class DownloadsView extends ConsumerWidget {
                             ? IconButton(
                                 key: ValueKey('download_cancel_${attachment.blobId}'),
                                 tooltip: tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-                                icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                                icon: Icon(Icons.close_rounded, color: AppColors.textMuted),
                                 onPressed: () => controller.cancel(attachment.blobId),
                               )
                             : entry.state == DownloadState.done
@@ -152,7 +152,7 @@ class DownloadsView extends ConsumerWidget {
                             : IconButton(
                                 key: ValueKey('download_retry_${attachment.blobId}'),
                                 tooltip: tx(en: 'Try again', pt: 'Tentar de novo', es: 'Reintentar'),
-                                icon: const Icon(Icons.refresh_rounded, color: AppColors.neonCyan),
+                                icon: Icon(Icons.refresh_rounded, color: AppColors.neonCyan),
                                 onPressed: () => controller.retry(attachment.blobId),
                               ),
                       );

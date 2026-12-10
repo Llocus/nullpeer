@@ -76,18 +76,18 @@ class ConversationStatsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: AppColors.ink(0.12)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.analytics_outlined, color: AppColors.neonCyan, size: 18),
+              Icon(Icons.analytics_outlined, color: AppColors.neonCyan, size: 18),
               const SizedBox(width: 8),
               Text(
                 tx(en: 'Chat statistics', pt: 'Estatísticas da conversa', es: 'Estadísticas del chat'),
-                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -104,13 +104,13 @@ class ConversationStatsCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     tx(en: 'Total messages', pt: 'Total de mensagens', es: 'Mensajes totales'),
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    style: TextStyle(color: AppColors.ink(0.7), fontSize: 13),
                   ),
                 ),
                 Text(
                   '${stats.total}',
                   key: const ValueKey('conversation_stats_total'),
-                  style: const TextStyle(color: AppColors.neonCyan, fontSize: 15, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.neonCyan, fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -124,17 +124,17 @@ class ConversationStatsCard extends StatelessWidget {
                 Container(
                   key: ValueKey('conversation_stats_${category.name}'),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: AppColors.textPrimary.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(20)),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(icon, size: 14, color: AppColors.textMuted),
                       const SizedBox(width: 6),
-                      Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                      Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                       const SizedBox(width: 6),
                       Text(
                         '${stats[category]}',
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -164,12 +164,12 @@ class SharedMediaStrip extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Icons.perm_media_outlined, color: AppColors.neonCyan, size: 18),
+            Icon(Icons.perm_media_outlined, color: AppColors.neonCyan, size: 18),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 '${tx(en: 'Shared media', pt: 'Mídias compartilhadas', es: 'Medios compartidos')} (${media.length + files.length})',
-                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
               ),
             ),
             if (media.isNotEmpty || files.isNotEmpty)
@@ -184,7 +184,7 @@ class SharedMediaStrip extends StatelessWidget {
         if (shown.isEmpty)
           Text(
             tx(en: 'No photos or videos in this chat yet.', pt: 'Nenhuma foto ou vídeo nesta conversa ainda.', es: 'Aún no hay fotos ni videos en este chat.'),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           )
         else
           SizedBox(
@@ -247,20 +247,20 @@ Future<void> showConversationMedia(
                 Expanded(
                   child: Text(
                     tx(en: 'All media', pt: 'Todas as mídias', es: 'Todo el contenido'),
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
                 const OpenMediaFolderButton(),
                 IconButton(
                   tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                  icon: const Icon(Icons.close, color: AppColors.textMuted),
+                  icon: Icon(Icons.close, color: AppColors.textMuted),
                   onPressed: () => Navigator.pop(dialogContext),
                 ),
               ],
             ),
             TabBar(
               indicatorColor: AppColors.neonCyan,
-              labelColor: Colors.white,
+              labelColor: AppColors.textPrimary,
               unselectedLabelColor: AppColors.textMuted,
               tabs: [
                 Tab(
@@ -312,11 +312,11 @@ Future<void> showConversationMedia(
                             attachment.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                            style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
                           ),
                           subtitle: Text(
                             '${_size(attachment.size)} · ${ChatTime.listLabel(message.sentAt)}',
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                           ),
                           onTap: () => _open(context, media, message, holders, onOpenMessage),
                         );
@@ -346,7 +346,7 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Text(text, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+    child: Text(text, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
   );
 }
 
@@ -382,7 +382,7 @@ class _MediaTile extends ConsumerWidget {
             fit: StackFit.expand,
             children: [
               image,
-              if (video) const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 30)),
+              if (video) Center(child: Icon(Icons.play_circle_fill_rounded, color: AppColors.ink(0.7), size: 30)),
             ],
           ),
         ),

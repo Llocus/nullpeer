@@ -154,9 +154,9 @@ class _AddServerDialogState extends ConsumerState<_AddServerDialog> with SingleT
 
   Widget _button(String label, Color color, VoidCallback onPressed, Key key) => FilledButton(
     key: key,
-    style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(46)),
+    style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: AppColors.textPrimary, minimumSize: const Size.fromHeight(46)),
     onPressed: _busy ? null : onPressed,
-    child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(label),
+    child: _busy ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textPrimary)) : Text(label),
   );
 
   List<Widget> _createTab() => [
@@ -193,7 +193,7 @@ class _AddServerDialogState extends ConsumerState<_AddServerDialog> with SingleT
                 pt: 'Só entra quem receber um convite seu (com limite de usos e prazo).',
                 es: 'Solo entra quien reciba una invitación tuya (con límite de usos y plazo).',
               ),
-        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
       ),
     ),
     const SizedBox(height: 4),
@@ -229,7 +229,7 @@ class _AddServerDialogState extends ConsumerState<_AddServerDialog> with SingleT
               if (preview.description.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(preview.description, style: const TextStyle(color: AppColors.textSecondary)),
+                  child: Text(preview.description, style: TextStyle(color: AppColors.textSecondary)),
                 ),
             ],
           ),
@@ -275,7 +275,7 @@ class _AddServerDialogState extends ConsumerState<_AddServerDialog> with SingleT
                     pt: 'Um servidor é onde você e seus amigos se reúnem. Os convites são assinados e podem vencer ou ser revogados.',
                     es: 'Un servidor es donde tú y tus amigos se reúnen. Las invitaciones están firmadas y pueden vencer o revocarse.',
                   ),
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                  style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 8),
                 TabBar(
@@ -342,7 +342,7 @@ class _ServerViewState extends ConsumerState<ServerView> {
   Widget get _backButton => IconButton(
     key: const ValueKey('mobile_back'),
     tooltip: tx(en: 'Back', pt: 'Voltar', es: 'Volver'),
-    icon: const Icon(Icons.arrow_back, color: Colors.white),
+    icon: Icon(Icons.arrow_back, color: AppColors.textPrimary),
     onPressed: widget.onBack,
   );
 
@@ -429,7 +429,7 @@ class _ServerViewState extends ConsumerState<ServerView> {
       height: bannerBytes != null ? 100 : 52,
       decoration: BoxDecoration(
         color: AppColors.sidePanel,
-        border: const Border(bottom: BorderSide(color: AppColors.border)),
+        border: Border(bottom: BorderSide(color: AppColors.border)),
         image: bannerBytes != null ? DecorationImage(image: ResizeImage(MemoryImage(bannerBytes), width: 1200), fit: BoxFit.cover) : null,
       ),
       child: Container(
@@ -452,20 +452,20 @@ class _ServerViewState extends ConsumerState<ServerView> {
                 server.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
             if (compact)
               IconButton(
                 key: const ValueKey('server_members_button'),
                 tooltip: tx(en: 'Members', pt: 'Membros', es: 'Miembros'),
-                icon: const Icon(Icons.people_alt_outlined, color: AppColors.textMuted, size: 20),
+                icon: Icon(Icons.people_alt_outlined, color: AppColors.textMuted, size: 20),
                 onPressed: _members,
               ),
             PopupMenuButton<String>(
               key: const ValueKey('server_menu'),
               tooltip: tx(en: 'Server options', pt: 'Opções do servidor', es: 'Opciones del servidor'),
-              icon: const Icon(Icons.expand_more_rounded, color: Colors.white),
+              icon: Icon(Icons.expand_more_rounded, color: AppColors.textPrimary),
               color: AppColors.dialogBackground,
               onSelected: (value) => switch (value) {
                 'invite' => _invite(server),
@@ -481,7 +481,7 @@ class _ServerViewState extends ConsumerState<ServerView> {
                     key: const ValueKey('server_menu_invite'),
                     value: 'invite',
                     child: ListTile(
-                      leading: const Icon(Icons.person_add_alt_1, color: AppColors.neonCyan),
+                      leading: Icon(Icons.person_add_alt_1, color: AppColors.neonCyan),
                       title: Text(tx(en: 'Invite people', pt: 'Convidar pessoas', es: 'Invitar personas')),
                     ),
                   ),
@@ -554,7 +554,7 @@ class _ServerViewState extends ConsumerState<ServerView> {
     return Container(
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
@@ -572,7 +572,7 @@ class _ServerViewState extends ConsumerState<ServerView> {
                   channel?.name ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+                  style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: 16),
                 ),
                 if (onBack != null)
                   Text(
@@ -580,7 +580,7 @@ class _ServerViewState extends ConsumerState<ServerView> {
                     key: const ValueKey('channel_header_server'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 11),
                   ),
               ],
             ),
@@ -591,14 +591,14 @@ class _ServerViewState extends ConsumerState<ServerView> {
               child: Text(
                 '${node.voiceIn(channelId).length}/${ServerVoice.maxParticipants}',
                 key: const ValueKey('voice_room_count'),
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
             ),
           if (channel?.kind == ChannelKind.text) ...[
             IconButton(
               key: const ValueKey('srv_chat_buscar'),
               tooltip: tx(en: 'Search channel', pt: 'Pesquisar no canal', es: 'Buscar en el canal'),
-              icon: Icon(Icons.search, color: _channelSearching ? Colors.white : AppColors.textMuted, size: 20),
+              icon: Icon(Icons.search, color: _channelSearching ? AppColors.textPrimary : AppColors.textMuted, size: 20),
               onPressed: () => setState(() => _channelSearching = !_channelSearching),
             ),
             IconButton(
@@ -620,13 +620,13 @@ class _ServerViewState extends ConsumerState<ServerView> {
           IconButton(
             key: const ValueKey('server_files_button'),
             tooltip: tx(en: 'Files', pt: 'Arquivos', es: 'Archivos'),
-            icon: const Icon(Icons.folder_outlined, color: AppColors.textMuted, size: 20),
+            icon: Icon(Icons.folder_outlined, color: AppColors.textMuted, size: 20),
             onPressed: () => showServerFiles(context, widget.serverId),
           ),
           if (members)
             IconButton(
               tooltip: tx(en: 'Members', pt: 'Membros', es: 'Miembros'),
-              icon: const Icon(Icons.people_alt_outlined, color: AppColors.textMuted, size: 20),
+              icon: Icon(Icons.people_alt_outlined, color: AppColors.textMuted, size: 20),
               onPressed: _members,
             ),
         ],
@@ -644,17 +644,17 @@ class _ServerViewState extends ConsumerState<ServerView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.key_off_outlined, size: 48, color: AppColors.textMuted),
+              Icon(Icons.key_off_outlined, size: 48, color: AppColors.textMuted),
               const SizedBox(height: 12),
               Text(
                 server.name,
-                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               Text(
                 serverError('ERR_SERVER_NO_KEY'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -699,16 +699,16 @@ class _ServerViewState extends ConsumerState<ServerView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const CircularProgressIndicator(color: AppColors.neonCyan),
+                CircularProgressIndicator(color: AppColors.neonCyan),
                 const SizedBox(height: 16),
                 Text(
                   server?.name ?? '',
-                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   tx(en: 'Connecting…', pt: 'Conectando…', es: 'Conectando…'),
-                  style: const TextStyle(color: AppColors.textMuted),
+                  style: TextStyle(color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -848,9 +848,9 @@ class _InviteDialog extends ConsumerWidget {
             itemBuilder: (context, index) {
               final friend = friends[index];
               return ListTile(
-                title: Text(friend.displayName, style: const TextStyle(color: Colors.white)),
-                subtitle: Text(friend.handle, style: const TextStyle(color: AppColors.textMuted)),
-                trailing: const Icon(Icons.send_rounded, color: AppColors.neonCyan, size: 18),
+                title: Text(friend.displayName, style: TextStyle(color: AppColors.textPrimary)),
+                subtitle: Text(friend.handle, style: TextStyle(color: AppColors.textMuted)),
+                trailing: Icon(Icons.send_rounded, color: AppColors.neonCyan, size: 18),
                 onTap: () {
                   Navigator.pop(dialogContext);
                   ref
@@ -904,7 +904,7 @@ class _InviteDialog extends ConsumerWidget {
             child: SelectableText(
               link,
               key: const ValueKey('server_invite_value'),
-              style: const TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan),
+              style: TextStyle(fontFamily: 'monospace', color: AppColors.neonCyan),
             ),
           ),
         ],

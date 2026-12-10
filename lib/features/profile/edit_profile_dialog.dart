@@ -67,7 +67,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
 
   static Widget _label(String text) => Text(
     text,
-    style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+    style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5),
   );
 
   @override
@@ -78,11 +78,11 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppUi.cardRadius)),
       title: Row(
         children: [
-          const Icon(Icons.edit, color: AppColors.cyanSecondary, size: 20),
+          Icon(Icons.edit, color: AppColors.cyanSecondary, size: 20),
           const SizedBox(width: 8),
           Text(
             tx(en: 'Edit profile', pt: 'Editar Perfil', es: 'Editar perfil'),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+            style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18),
           ),
         ],
       ),
@@ -112,12 +112,12 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
                                 message: tx(en: 'Change photo', pt: 'Trocar a foto', es: 'Cambiar la foto'),
                                 child: Container(
                                   padding: const EdgeInsets.all(7),
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     color: AppColors.cyanSecondary,
                                     shape: BoxShape.circle,
                                     boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 4)],
                                   ),
-                                  child: const Icon(Icons.camera_alt, size: 16, color: Colors.white),
+                                  child: Icon(Icons.camera_alt, size: 16, color: AppColors.textPrimary),
                                 ),
                               ),
                             ),
@@ -147,7 +147,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
                 key: const ValueKey('profile_name'),
                 controller: _name,
                 inputFormatters: [LengthLimitingTextInputFormatter(Profile.maxNameLength)],
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 decoration: AppUi.field(),
               ),
               const SizedBox(height: 16),
@@ -158,7 +158,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
                 controller: _note,
                 maxLines: 2,
                 inputFormatters: [LengthLimitingTextInputFormatter(Profile.maxNoteLength)],
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 decoration: AppUi.field(
                   hint: tx(en: 'Say something about yourself...', pt: 'Diga algo sobre você...', es: 'Cuéntanos algo sobre ti...'),
                 ),
@@ -173,7 +173,7 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
           onPressed: _saving ? null : () => Navigator.pop(context),
           child: Text(
             tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-            style: const TextStyle(color: AppColors.textMuted),
+            style: TextStyle(color: AppColors.textMuted),
           ),
         ),
         ElevatedButton(
@@ -181,11 +181,11 @@ class _EditProfileDialogState extends ConsumerState<EditProfileDialog> {
           onPressed: _saving ? null : _save,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.cyanSecondary,
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.textPrimary,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppUi.radius)),
           ),
           child: _saving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textPrimary))
               : Text(tx(en: 'Save', pt: 'Salvar', es: 'Guardar')),
         ),
       ],
@@ -211,7 +211,7 @@ class _AvatarPreview extends StatelessWidget {
       ),
       child: ClipOval(
         child: bytes == null
-            ? const Center(child: Icon(Icons.person, size: 44, color: Colors.white54))
+            ? Center(child: Icon(Icons.person, size: 44, color: AppColors.ink(0.54)))
             : Image.memory(bytes, width: 88, height: 88, fit: BoxFit.cover, filterQuality: FilterQuality.high),
       ),
     );

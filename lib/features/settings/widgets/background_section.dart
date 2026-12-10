@@ -67,7 +67,7 @@ class _BackgroundSectionState extends ConsumerState<BackgroundSection> with Widg
           activeThumbColor: AppColors.neonCyan,
           title: Text(
             tx(en: 'Stay connected in the background', pt: 'Ficar conectado em segundo plano', es: 'Mantenerse conectado en segundo plano'),
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
             tx(
@@ -75,7 +75,7 @@ class _BackgroundSectionState extends ConsumerState<BackgroundSection> with Widg
               pt: 'Receba mensagens e chamadas com o app fechado. O Android mostra uma notificação fixa discreta enquanto isso estiver ligado; dá para escondê-la nas configurações de notificação do sistema.',
               es: 'Recibe mensajes y llamadas con la app cerrada. Android muestra una pequeña notificación fija mientras esté activo; puedes ocultarla en los ajustes de notificaciones del sistema.',
             ),
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
           onChanged: userId.isEmpty ? null : (value) => _toggle(userId, value),
         ),
@@ -99,7 +99,7 @@ class _BackgroundSectionState extends ConsumerState<BackgroundSection> with Widg
                       pt: 'A economia de bateria ainda pode fechar a conexão. Permita que o NullPeer rode sem restrições.',
                       es: 'El ahorro de batería aún puede cerrar la conexión. Permite que NullPeer funcione sin restricciones.',
                     ),
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 12),
                   ),
                 ),
                 TextButton(
@@ -130,7 +130,7 @@ class _BackgroundSectionState extends ConsumerState<BackgroundSection> with Widg
                       pt: 'Para mostrar chamadas em tela cheia na tela de bloqueio, permita que o NullPeer use notificações em tela cheia.',
                       es: 'Para mostrar llamadas a pantalla completa en la pantalla de bloqueo, permite que NullPeer use notificaciones a pantalla completa.',
                     ),
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 12),
                   ),
                 ),
                 TextButton(

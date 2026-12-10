@@ -30,11 +30,13 @@ class HeaderAction extends StatelessWidget {
 }
 
 class CircleAction extends StatelessWidget {
-  const CircleAction({super.key, required this.icon, required this.label, this.color = AppColors.textMuted, this.onTap});
+  const CircleAction({super.key, required this.icon, required this.label, Color? color, this.onTap}) : _color = color;
 
   final IconData icon;
   final String label;
-  final Color color;
+  final Color? _color;
+
+  Color get color => _color ?? AppColors.textMuted;
   final VoidCallback? onTap;
 
   @override
@@ -76,7 +78,7 @@ class SheetHandle extends StatelessWidget {
     return Container(
       width: 36,
       height: 4,
-      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+      decoration: BoxDecoration(color: AppColors.ink(0.24), borderRadius: BorderRadius.circular(2)),
     );
   }
 }
@@ -99,7 +101,7 @@ class SearchBox extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 10),
             child: Icon(Icons.search, color: AppColors.textSecondary, size: 18),
           ),
@@ -107,11 +109,11 @@ class SearchBox extends StatelessWidget {
             child: TextField(
               key: fieldKey,
               controller: controller,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
               cursorColor: AppColors.neonCyan,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                hintStyle: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -129,7 +131,7 @@ class SearchBox extends StatelessWidget {
                       onChanged('');
                     },
                     borderRadius: BorderRadius.circular(16),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(8),
                       child: Icon(Icons.close, color: AppColors.textMuted, size: 16),
                     ),

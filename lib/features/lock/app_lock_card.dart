@@ -153,7 +153,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                         ? tx(en: 'App lock on', pt: 'Bloqueio do app ligado', es: 'Bloqueo de la app activado')
                         : tx(en: 'App lock off', pt: 'Bloqueio do app desligado', es: 'Bloqueo de la app apagado'),
                     key: const ValueKey('lock_state'),
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -165,7 +165,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                 pt: 'Pede um PIN (e a biometria, se quiser) para abrir o app, mesmo com o celular desbloqueado. Vale para este aparelho. O PIN não é guardado: só um resultado cifrado no cofre do sistema.',
                 es: 'Pide un PIN (y la biometría, si quieres) para abrir la app, incluso con el teléfono desbloqueado. Vale para este dispositivo. El PIN no se guarda: solo un resultado cifrado en la bóveda del sistema.',
               ),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
             const SizedBox(height: 12),
             if (!_lock.available)
@@ -200,7 +200,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                 activeThumbColor: AppColors.neonCyan,
                 title: Text(
                   tx(en: 'Use biometrics', pt: 'Usar biometria', es: 'Usar biometría'),
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 ),
                 subtitle: Text(
                   _biometricsSupported
@@ -214,7 +214,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                           pt: 'Não disponível neste aparelho (precisa de Android 9 ou mais novo, com biometria cadastrada).',
                           es: 'No disponible en este dispositivo (requiere Android 9 o más nuevo con biometría registrada).',
                         ),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
                 value: _lock.biometrics && _biometricsSupported,
                 onChanged: _biometricsSupported ? _setBiometrics : null,
@@ -222,7 +222,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
               const SizedBox(height: 6),
               Text(
                 tx(en: 'Lock after leaving the app', pt: 'Bloquear depois de sair do app', es: 'Bloquear tras salir de la app'),
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -247,7 +247,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                       pt: 'Com "Assim que sair", voltar do seletor de arquivos ou da câmera também pede o PIN.',
                       es: 'Con "Al salir", volver del selector de archivos o de la cámara también pide el PIN.',
                     ),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
                 ),
               SwitchListTile(
@@ -260,7 +260,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                     pt: 'Esconder nos apps recentes e bloquear capturas',
                     es: 'Ocultar en apps recientes y bloquear capturas',
                   ),
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 ),
                 subtitle: Text(
                   tx(
@@ -268,7 +268,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                     pt: 'A tela do NullPeer não aparece na lista de apps recentes e não dá para tirar print. Desligue se precisar fazer capturas.',
                     es: 'NullPeer no aparece en la lista de apps recientes y no se pueden hacer capturas. Apágalo si necesitas capturas.',
                   ),
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
                 value: _lock.hideInRecents,
                 onChanged: _lock.setHideInRecents,
@@ -301,7 +301,7 @@ class _AppLockCardState extends ConsumerState<AppLockCard> {
                 child: Text(
                   _notice!,
                   key: const ValueKey('lock_notice'),
-                  style: const TextStyle(color: AppColors.neonCyan, fontSize: 12),
+                  style: TextStyle(color: AppColors.neonCyan, fontSize: 12),
                 ),
               ),
           ],
@@ -391,7 +391,7 @@ class _PinDialogState extends State<_PinDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     backgroundColor: AppColors.surface,
-    title: Text(widget.title, style: const TextStyle(color: Colors.white, fontSize: 16)),
+    title: Text(widget.title, style: TextStyle(color: AppColors.textPrimary, fontSize: 16)),
     content: TextField(
       key: const ValueKey('lock_pin_field'),
       controller: _controller,
@@ -400,7 +400,7 @@ class _PinDialogState extends State<_PinDialog> {
       keyboardType: TextInputType.number,
       maxLength: Pin.maxLength,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: const TextStyle(color: Colors.white, letterSpacing: 6, fontSize: 20),
+      style: TextStyle(color: AppColors.textPrimary, letterSpacing: 6, fontSize: 20),
       decoration: InputDecoration(
         hintText: widget.hint,
         counterText: '',
@@ -416,7 +416,7 @@ class _PinDialogState extends State<_PinDialog> {
         onPressed: () => Navigator.pop(context),
         child: Text(
           tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar'),
-          style: const TextStyle(color: AppColors.textMuted),
+          style: TextStyle(color: AppColors.textMuted),
         ),
       ),
       FilledButton(

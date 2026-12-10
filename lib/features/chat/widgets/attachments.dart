@@ -10,7 +10,10 @@ import '../../../core/api_client.dart';
 import '../../../core/files/file_export.dart';
 import '../../../core/files/file_io_stream.dart';
 import '../../../core/i18n/translations.dart';
+import '../../../core/audio/media_effects.dart';
+import '../../../core/audio/voice_effects.dart';
 import '../../../core/theme.dart';
+import '../../settings/providers/appearance_provider.dart';
 import '../models/attachment.dart';
 import '../providers/chat_providers.dart';
 import '../services/media_service.dart';
@@ -23,7 +26,7 @@ import 'media_gallery.dart';
 import 'media_player_card.dart';
 import 'voice_note.dart';
 
-enum AttachmentSource { document, gallery, camera, contact, location, poll, activity, viewOnce }
+enum AttachmentSource { document, gallery, camera, soundEffect, contact, location, poll, activity, viewOnce }
 
 String formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
@@ -98,7 +101,7 @@ Future<AttachmentSource?> showAttachmentMenu(
               Flexible(
                 child: Text(
                   label,
-                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500, letterSpacing: 0.2),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, letterSpacing: 0.2),
                 ),
               ),
             ],
@@ -117,7 +120,7 @@ Future<AttachmentSource?> showAttachmentMenu(
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.white12),
+                  border: Border.all(color: AppColors.ink(0.12)),
                   boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 20, offset: Offset(0, 8))],
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -129,6 +132,13 @@ Future<AttachmentSource?> showAttachmentMenu(
                     item(AttachmentSource.gallery, Icons.photo_library_rounded, const Color(0xFF2196F3), tx(en: 'Photos', pt: 'Fotos', es: 'Fotos')),
                     if (cameraAvailable)
                       item(AttachmentSource.camera, Icons.camera_alt_rounded, const Color(0xFFFF2A6D), tx(en: 'Camera', pt: 'Câmera', es: 'Cámara')),
+                    if (!viewOnce && mediaEffectsKnownAvailable)
+                      item(
+                        AttachmentSource.soundEffect,
+                        Icons.graphic_eq_rounded,
+                        const Color(0xFFFF4FA3),
+                        tx(en: 'Video or audio with effect', pt: 'Vídeo ou áudio com efeito', es: 'Vídeo o audio con efecto'),
+                      ),
                     if (!viewOnce) ...[
                       item(AttachmentSource.contact, Icons.person_rounded, AppColors.neonCyan, tx(en: 'Contact', pt: 'Contato', es: 'Contacto')),
                       item(
@@ -188,6 +198,7 @@ Future<List<XFile>> _pickFiles(BuildContext context, AttachmentSource source) =>
   AttachmentSource.activity => Future.value(const <XFile>[]),
   AttachmentSource.document => openFiles(),
   AttachmentSource.gallery => _pickGallery(context),
+  AttachmentSource.soundEffect => _pickWithEffect(context),
   AttachmentSource.camera => kIsWeb ? ImagePicker().pickImage(source: ImageSource.camera).then((file) => [?file]) : _capture(context),
 };
 
@@ -199,6 +210,82 @@ Future<List<XFile>> _capture(BuildContext context) async {
   final bytes = result.bytes;
   return bytes == null ? const [] : [XFile.fromData(bytes, name: result.fileName)];
 }
+
+const _videosAndAudio = XTypeGroup(
+  label: 'Videos and audio',
+  extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', 'mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus'],
+  mimeTypes: ['video/*', 'audio/*'],
+  uniformTypeIdentifiers: ['public.movie', 'public.audio'],
+);
+
+Future<List<XFile>> _pickWithEffect(BuildContext context) async {
+  final file = await openFile(acceptedTypeGroups: const [_videosAndAudio]);
+  if (file == null || file.path.isEmpty || !context.mounted) return const [];
+  final effect = await showVoiceEffectDialog(context);
+  if (effect == null || !context.mounted) return const [];
+  if (effect == VoiceEffect.none) return [file];
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    SnackBar(
+      duration: const Duration(minutes: 5),
+      content: Text(tx(en: 'Applying ${effect.label}…', pt: 'Aplicando ${effect.label}…', es: 'Aplicando ${effect.label}…')),
+    ),
+  );
+  final output = await renderMediaEffect(file.path, effect);
+  messenger.hideCurrentSnackBar();
+  if (output == null) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          tx(
+            en: 'Could not apply the effect to this file.',
+            pt: 'Não foi possível aplicar o efeito neste arquivo.',
+            es: 'No se pudo aplicar el efecto a este archivo.',
+          ),
+        ),
+        backgroundColor: AppColors.neonRed,
+      ),
+    );
+    return const [];
+  }
+  final stem = file.name.contains('.') ? file.name.substring(0, file.name.lastIndexOf('.')) : file.name;
+  final extension = output.substring(output.lastIndexOf('.'));
+  return [XFile(output, name: '$stem-${effect.name}$extension')];
+}
+
+Future<VoiceEffect?> showVoiceEffectDialog(BuildContext context) => showDialog<VoiceEffect>(
+  context: context,
+  builder: (context) => AlertDialog(
+    key: const ValueKey('voice_effect_dialog'),
+    backgroundColor: AppColors.dialogBackground,
+    title: Text(
+      tx(en: 'Sound effect', pt: 'Efeito no som', es: 'Efecto de sonido'),
+      style: TextStyle(color: AppColors.textPrimary),
+    ),
+    content: SizedBox(
+      width: 360,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final effect in VoiceEffect.values)
+            ActionChip(
+              key: ValueKey('voice_effect_choice_${effect.name}'),
+              avatar: Icon(effect.icon, size: 18, color: AppColors.neonCyan),
+              label: Text(effect.label),
+              onPressed: () => Navigator.pop(context, effect),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar')),
+      ),
+    ],
+  ),
+);
 
 const _photosAndVideos = XTypeGroup(
   label: 'Photos and videos',
@@ -253,7 +340,7 @@ class OpenMediaFolderButton extends StatelessWidget {
     return IconButton(
       key: const ValueKey('open_media_folder'),
       tooltip: openFolderLabel(),
-      icon: const Icon(Icons.folder_open_rounded, color: AppColors.textMuted),
+      icon: Icon(Icons.folder_open_rounded, color: AppColors.textMuted),
       onPressed: () async {
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (await openMediaFolder()) return;
@@ -289,13 +376,22 @@ class _ImageAttachment extends ConsumerWidget {
 
   final Attachment attachment;
 
-  static const width = 250.0;
+  static const baseWidth = 250.0;
+
+  static double widthFor(BuildContext context, double scale) => (baseWidth * scale).clamp(140.0, MediaQuery.sizeOf(context).width * 0.72).toDouble();
+
+  static double heightFor(Attachment attachment, double width, double scale) {
+    final ratio = attachment.width > 0 && attachment.height > 0 ? attachment.height / attachment.width : 1.0;
+    return (width * ratio).clamp(120.0 * scale, 340.0 * scale).toDouble();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = ref.watch(attachmentBytesProvider(BlobRequest(attachment, BlobHolders.of(context))));
-    final ratio = attachment.width > 0 && attachment.height > 0 ? attachment.height / attachment.width : 1.0;
-    final height = (width * ratio).clamp(120.0, 340.0);
+    final scale = ref.watch(mediaScaleProvider);
+    final look = ImageLook.of(ref.watch(imageSkinProvider));
+    final width = widthFor(context, scale);
+    final height = heightFor(attachment, width, scale);
     final preview = attachment.previewBytes;
     final Widget image = switch (bytes) {
       AsyncData(:final value) => Image.memory(
@@ -305,7 +401,7 @@ class _ImageAttachment extends ConsumerWidget {
         height: height,
         fit: BoxFit.cover,
         gaplessPlayback: true,
-        cacheWidth: 500,
+        cacheWidth: (width * 2).round(),
       ),
       AsyncError(:final error) => SizedBox(
         width: width,
@@ -316,12 +412,12 @@ class _ImageAttachment extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.broken_image_rounded, color: Colors.white38, size: 40),
+                Icon(Icons.broken_image_rounded, color: AppColors.ink(0.38), size: 40),
                 const SizedBox(height: 6),
                 Text(
                   mediaError(error),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                  style: TextStyle(color: AppColors.ink(0.54), fontSize: 11),
                 ),
               ],
             ),
@@ -332,30 +428,26 @@ class _ImageAttachment extends ConsumerWidget {
         alignment: Alignment.center,
         children: [
           if (preview != null) Image.memory(preview, width: width, height: height, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
-          const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan)),
+          SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan)),
         ],
       ),
     };
     return Container(
       key: ValueKey('attachment_${attachment.blobId}'),
-      width: width + 8,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 0.5),
-      ),
-      padding: const EdgeInsets.all(4),
+      width: width + look.padding.horizontal,
+      decoration: look.frame,
+      padding: look.padding,
       child: Stack(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(look.radius),
             child: CopyImage(bytes: () async => bytes.hasValue ? bytes.value : null, child: image),
           ),
           Positioned.fill(
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(look.radius),
                 mouseCursor: SystemMouseCursors.click,
                 onTap: bytes.hasValue ? () => showImageViewer(context, attachment, bytes.value!) : null,
               ),
@@ -369,7 +461,7 @@ class _ImageAttachment extends ConsumerWidget {
               child: IconButton(
                 tooltip: tx(en: 'Save', pt: 'Salvar', es: 'Guardar'),
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.download_rounded, color: Colors.white, size: 18),
+                icon: Icon(Icons.download_rounded, color: AppColors.textPrimary, size: 18),
                 onPressed: () => saveAttachment(context, ref, attachment),
               ),
             ),
@@ -397,8 +489,10 @@ class _ManualImageState extends ConsumerState<_ManualImage> {
     final attachment = widget.attachment;
     final local = ref.watch(localAttachmentProvider(attachment));
     if (_requested || local.value != null) return _ImageAttachment(attachment: attachment);
-    final ratio = attachment.width > 0 && attachment.height > 0 ? attachment.height / attachment.width : 1.0;
-    final height = (_ImageAttachment.width * ratio).clamp(120.0, 340.0);
+    final scale = ref.watch(mediaScaleProvider);
+    final look = ImageLook.of(ref.watch(imageSkinProvider));
+    final width = _ImageAttachment.widthFor(context, scale);
+    final height = _ImageAttachment.heightFor(attachment, width, scale);
     final preview = attachment.previewBytes;
     final label = tx(
       en: 'Download ${formatBytes(attachment.size)}',
@@ -407,17 +501,13 @@ class _ManualImageState extends ConsumerState<_ManualImage> {
     );
     return Container(
       key: ValueKey('manual_attachment_${attachment.blobId}'),
-      width: _ImageAttachment.width + 8,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 0.5),
-      ),
-      padding: const EdgeInsets.all(4),
+      width: width + look.padding.horizontal,
+      decoration: look.frame,
+      padding: look.padding,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(look.radius),
         child: SizedBox(
-          width: _ImageAttachment.width,
+          width: width,
           height: height,
           child: Stack(
             fit: StackFit.expand,
@@ -431,10 +521,10 @@ class _ManualImageState extends ConsumerState<_ManualImage> {
                 const ColoredBox(color: Color(0xFF111111)),
               Center(
                 child: local.isLoading
-                    ? const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan))
+                    ? SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan))
                     : FilledButton.icon(
                         key: ValueKey('download_attachment_${attachment.blobId}'),
-                        style: FilledButton.styleFrom(backgroundColor: Colors.black87, foregroundColor: Colors.white),
+                        style: FilledButton.styleFrom(backgroundColor: Colors.black87, foregroundColor: AppColors.textPrimary),
                         onPressed: () => setState(() => _requested = true),
                         icon: const Icon(Icons.download_rounded, size: 18),
                         label: Text(label),
@@ -523,21 +613,21 @@ class _DocumentCardState extends ConsumerState<_DocumentCard> {
                   Text(
                     widget.attachment.name,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                   ),
                   Text(formatBytes(widget.attachment.size), style: const TextStyle(color: Colors.grey, fontSize: 11)),
                 ],
               ),
             ),
             _busy
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.all(12),
                     child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan)),
                   )
                 : IconButton(
                     key: ValueKey('attachment_save_${widget.attachment.blobId}'),
                     tooltip: tx(en: 'Download', pt: 'Baixar', es: 'Descargar'),
-                    icon: const Icon(Icons.download_rounded, color: Colors.white70),
+                    icon: Icon(Icons.download_rounded, color: AppColors.ink(0.7)),
                     onPressed: _save,
                   ),
           ],
@@ -576,19 +666,19 @@ Future<void> showImageViewer(BuildContext context, Attachment attachment, Uint8L
                         attachment.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                       ),
                     ),
                     if (allowSave)
                       IconButton(
                         tooltip: tx(en: 'Save', pt: 'Salvar', es: 'Guardar'),
-                        icon: const Icon(Icons.download_rounded, color: Colors.white),
+                        icon: Icon(Icons.download_rounded, color: AppColors.textPrimary),
                         onPressed: () => saveAttachment(context, ref, attachment),
                       ),
                     IconButton(
                       key: const ValueKey('image_viewer_close'),
                       tooltip: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
-                      icon: const Icon(Icons.close, color: Colors.white),
+                      icon: Icon(Icons.close, color: AppColors.textPrimary),
                       onPressed: () => Navigator.pop(dialogContext),
                     ),
                   ],
@@ -601,3 +691,74 @@ Future<void> showImageViewer(BuildContext context, Attachment attachment, Uint8L
     ),
   ),
 );
+
+class ImageLook {
+  const ImageLook({required this.frame, required this.padding, required this.radius});
+
+  final BoxDecoration frame;
+  final EdgeInsets padding;
+  final double radius;
+
+  static ImageLook of(ImageSkin skin) => switch (skin) {
+    ImageSkin.classic => ImageLook(
+      frame: BoxDecoration(
+        color: const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.1), width: 0.5),
+      ),
+      padding: const EdgeInsets.all(4),
+      radius: 12,
+    ),
+    ImageSkin.clean => const ImageLook(frame: BoxDecoration(), padding: EdgeInsets.zero, radius: 6),
+    ImageSkin.rounded => const ImageLook(frame: BoxDecoration(), padding: EdgeInsets.zero, radius: 26),
+    ImageSkin.neon => ImageLook(
+      frame: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.accent, width: 1.6),
+        boxShadow: [BoxShadow(color: AppColors.accent.withValues(alpha: 0.4), blurRadius: 14)],
+      ),
+      padding: const EdgeInsets.all(3),
+      radius: 13,
+    ),
+    ImageSkin.polaroid => ImageLook(
+      frame: BoxDecoration(
+        color: const Color(0xFFFAFAF7),
+        borderRadius: BorderRadius.circular(4),
+        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10, offset: Offset(0, 4))],
+      ),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 30),
+      radius: 2,
+    ),
+  };
+}
+
+class ImageSkinPreview extends StatelessWidget {
+  const ImageSkinPreview({super.key, required this.skin});
+
+  final ImageSkin skin;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = ImageLook.of(skin);
+    return Container(
+      decoration: look.frame,
+      padding: look.padding * 0.6,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(look.radius * 0.6),
+        child: Container(
+          width: 96,
+          height: 64,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF5BC0EB), Color(0xFFFDE74C), Color(0xFFE55934)],
+            ),
+          ),
+          alignment: Alignment.bottomCenter,
+          child: const Icon(Icons.landscape_rounded, color: Color(0xFF2B3A55), size: 40),
+        ),
+      ),
+    );
+  }
+}
