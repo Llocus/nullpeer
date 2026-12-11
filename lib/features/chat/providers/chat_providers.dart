@@ -57,6 +57,7 @@ import '../services/media_service.dart';
 import '../services/sticker_library.dart';
 import '../services/sticker_sync.dart';
 import '../services/whatsapp_mirror.dart';
+import '../../../core/realtime/network_watch.dart';
 import '../services/folder_stickers.dart';
 import '../services/message_alerts.dart';
 import '../services/message_cipher.dart';
@@ -271,6 +272,7 @@ class ChatController extends Notifier<ChatState> {
       connector: ref.read(peerConnectorProvider),
       ice: () => _iceConfig(api, session.userId),
     );
+    _subscriptions.add(networkChanges().listen((_) => transport.networkChanged()));
     final exchange = BlobExchange(transport, ref.read(mediaVaultProvider));
     media.attach(exchange);
     final service = ChatService(

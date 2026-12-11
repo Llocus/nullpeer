@@ -80,10 +80,16 @@ class LoopbackChannel implements PeerChannel {
   LoopbackChannel? _peer;
   bool silent = false;
   final _frames = StreamController<Object>.broadcast();
+  final _stalls = StreamController<void>.broadcast();
   final _closed = Completer<void>();
 
   @override
   Stream<Object> get frames => _frames.stream;
+
+  @override
+  Stream<void> get stalls => _stalls.stream;
+
+  void stall() => _stalls.add(null);
 
   @override
   Future<void> get closed => _closed.future;

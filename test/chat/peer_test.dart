@@ -86,7 +86,15 @@ void main() {
   late RelayHub hub;
   late LoopbackNetwork network;
 
-  Peer peer(TestUser user, {bool metered = false, Duration? connectTimeout, Duration? quietBase}) {
+  Peer peer(
+    TestUser user, {
+    bool metered = false,
+    Duration? connectTimeout,
+    Duration? quietBase,
+    Duration? replyTimeout,
+    Duration? probeTimeout,
+    Duration? watchEvery,
+  }) {
     final relay = hub.join(user.id, user.identity.deviceId);
     final connector = LoopbackConnector(network);
     final transport = PeerTransport(
@@ -96,9 +104,9 @@ void main() {
       cipher: MessageCipher(userId: user.id, identity: user.identity),
       connector: connector,
       ice: () async => const IceConfig(urls: ['turn:relay.test']),
-      replyTimeout: const Duration(milliseconds: 300),
-      probeTimeout: const Duration(milliseconds: 300),
-      watchEvery: const Duration(milliseconds: 100),
+      replyTimeout: replyTimeout ?? const Duration(milliseconds: 300),
+      probeTimeout: probeTimeout ?? const Duration(milliseconds: 300),
+      watchEvery: watchEvery ?? const Duration(milliseconds: 100),
       connectTimeout: connectTimeout ?? const Duration(seconds: 30),
       quietBase: quietBase ?? const Duration(seconds: 20),
     );
@@ -423,6 +431,112 @@ void main() {
     }
     expect(bobChat.conversations['alice']?.map((message) => message.text), ['while the phone is off', 'are you back?']);
     expect(aliceChat.conversations['bob']!.map((message) => message.status), everyElement(DeliveryStatus.delivered));
+  });
+
+  group('link health', () {
+    Future<void> until(bool Function() done, {int rounds = 80}) async {
+      for (var round = 0; round < rounds && !done(); round++) {
+        await settle();
+      }
+    }
+
+    test('a short drop that recovers keeps the same link', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      for (final channel in first) {
+        channel.stall();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      expect(first.every((channel) => channel.isOpen), isTrue);
+      expect(a.transport.openLinks, 1);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('a drop reported by the connection replaces a dead link before anything is sent', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      network.silenceAll();
+      first.first.stall();
+      await until(() => first.every((channel) => !channel.isOpen) && a.transport.openLinks == 1);
+      expect(first.every((channel) => !channel.isOpen), isTrue);
+      expect(a.transport.openLinks, 1);
+      expect(a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'x': 'after'}), isTrue);
+      await settle();
+      expect(b.received.where((event) => event.type == 'message').single.data['x'], 'after');
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('a network change checks the links and replaces the ones that died', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      network.silenceAll();
+      a.transport.networkChanged();
+      await until(() => first.every((channel) => !channel.isOpen) && a.transport.openLinks == 1);
+      expect(first.every((channel) => !channel.isOpen), isTrue);
+      expect(a.transport.openLinks, 1);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('with the real timeouts, a message sent on a link that died silently arrives within a few seconds', () async {
+      ChatService chat(Peer owner) => ChatService(
+        userId: owner.user.id,
+        transport: owner.transport,
+        keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+        cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+        history: MemoryChatHistory(),
+        linkOpen: owner.transport.linkOpen,
+        wake: owner.transport.wake,
+      );
+      Peer real(TestUser user) =>
+          peer(user, replyTimeout: const Duration(seconds: 6), probeTimeout: const Duration(seconds: 4), watchEvery: const Duration(milliseconds: 500));
+      final aliceChat = chat(real(alice));
+      final bobChat = chat(real(bob));
+      await aliceChat.start();
+      await bobChat.start();
+      await aliceChat.send('bob', 'first');
+      await until(() => bobChat.conversations['alice']?.length == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      network.silenceAll();
+      final started = DateTime.now();
+      await aliceChat.send('bob', 'second');
+      while ((bobChat.conversations['alice']?.length ?? 0) < 2 && DateTime.now().difference(started) < const Duration(seconds: 12)) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(bobChat.conversations['alice']!.map((message) => message.text), ['first', 'second']);
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 5)));
+    });
+
+    test('a slow link that is still sending a big queue is not replaced', () async {
+      final a = peer(alice, replyTimeout: const Duration(seconds: 6), probeTimeout: const Duration(seconds: 4), watchEvery: const Duration(milliseconds: 500));
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      network.silenceAll();
+      a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'x': 1});
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      for (var step = 0; step < 24; step++) {
+        for (final channel in first) {
+          channel.buffered = 400000 - step * 5000;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      expect(first.every((channel) => channel.isOpen), isTrue);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
   });
 
   group('messaging under real conditions', () {

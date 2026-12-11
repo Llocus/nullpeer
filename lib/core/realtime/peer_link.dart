@@ -18,6 +18,7 @@ class IceConfig {
 abstract interface class PeerChannel {
   Stream<Object> get frames;
   Future<void> get closed;
+  Stream<void> get stalls;
   bool get isOpen;
   int get bufferedAmount;
   void sendText(String text);

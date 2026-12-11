@@ -29,6 +29,7 @@ class _WebRtcSession implements PeerSession {
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed || state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
         _fail(StateError('peer connection $state'));
       } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+        _open?._stall();
         _stalled = Timer(_stallTimeout, () => _fail(StateError('peer connection stalled')));
       }
     };
@@ -130,12 +131,21 @@ class _WebRtcChannel implements PeerChannel {
 
   final RTCDataChannel _raw;
   final _frames = StreamController<Object>.broadcast();
+  final _stalls = StreamController<void>.broadcast();
   final _closed = Completer<void>();
+
+  void _stall() {
+    if (!_stalls.isClosed) _stalls.add(null);
+  }
 
   void _markClosed() {
     if (!_closed.isCompleted) _closed.complete();
     if (!_frames.isClosed) _frames.close();
+    if (!_stalls.isClosed) _stalls.close();
   }
+
+  @override
+  Stream<void> get stalls => _stalls.stream;
 
   @override
   Stream<Object> get frames => _frames.stream;

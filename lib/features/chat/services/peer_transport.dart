@@ -31,8 +31,10 @@ class _Link {
   DateTime? awaitingSince;
   DateTime? probedAt;
   int lastBuffered = 0;
+  Duration? rtt;
   PeerChannel? channel;
   StreamSubscription<Object>? subscription;
+  StreamSubscription<void>? stalls;
 
   bool get isOpen => channel?.isOpen ?? false;
 }
@@ -47,7 +49,7 @@ class PeerTransport implements RealtimeTransport {
     required this._ice,
     this.replyTimeout = const Duration(seconds: 6),
     this.probeTimeout = const Duration(seconds: 4),
-    this.watchEvery = const Duration(seconds: 2),
+    this.watchEvery = const Duration(milliseconds: 500),
     this.connectTimeout = const Duration(seconds: 30),
     this.quietBase = const Duration(seconds: 20),
   }) {
@@ -56,9 +58,7 @@ class PeerTransport implements RealtimeTransport {
       ..add(
         _relay.statusChanges.listen((status) {
           if (status != RealtimeStatus.connected || _background) return;
-          for (final user in _wanted.toList()) {
-            reach(user);
-          }
+          networkChanged();
         }),
       );
   }
@@ -204,14 +204,36 @@ class PeerTransport implements RealtimeTransport {
     }
   }
 
+  static const replyFloor = Duration(seconds: 2);
+  static const probeFloor = Duration(seconds: 1);
+
+  Duration _wait(_Link link, Duration fixed, Duration floor) {
+    final rtt = link.rtt;
+    if (rtt == null || (link.channel?.bufferedAmount ?? 0) > 0) return fixed;
+    final low = floor < fixed ? floor : fixed;
+    final wait = rtt * 4;
+    return wait < low ? low : (wait > fixed ? fixed : wait);
+  }
+
+  void networkChanged() {
+    if (_disposed || _background) return;
+    for (final link in _links.values.toList()) {
+      if (link.isOpen) _probe(link, fresh: true);
+    }
+    for (final user in _wanted.toList()) {
+      reach(user);
+    }
+  }
+
   void _expectReply(_Link link) {
     link.awaitingSince ??= DateTime.now();
     _watch();
   }
 
-  void _probe(_Link link) {
+  void _probe(_Link link, {bool fresh = false}) {
     final channel = link.channel;
     if (channel == null || !channel.isOpen) return;
+    if (fresh && link.probedAt != null) return;
     link.awaitingSince ??= DateTime.now();
     link.probedAt = DateTime.now();
     channel.sendText(jsonEncode({'type': pingType}));
@@ -231,7 +253,7 @@ class PeerTransport implements RealtimeTransport {
       if (since == null || !link.isOpen) continue;
       waiting = true;
       final buffered = link.channel!.bufferedAmount;
-      final draining = buffered > 0 && link.lastBuffered - buffered >= minDrain;
+      final draining = buffered > 0 && link.lastBuffered - buffered >= (minDrain * watchEvery.inMilliseconds / 2000).ceil();
       link.lastBuffered = buffered;
       if (draining) {
         link.awaitingSince = now;
@@ -240,10 +262,10 @@ class PeerTransport implements RealtimeTransport {
       }
       final probed = link.probedAt;
       if (probed == null) {
-        if (now.difference(since) >= replyTimeout) _probe(link);
+        if (now.difference(since) >= _wait(link, replyTimeout, replyFloor)) _probe(link);
         continue;
       }
-      if (now.difference(probed) >= probeTimeout) unawaited(_replace(link));
+      if (now.difference(probed) >= _wait(link, probeTimeout, probeFloor)) unawaited(_replace(link));
     }
     if (!waiting) {
       _watchdog?.cancel();
@@ -461,6 +483,8 @@ class PeerTransport implements RealtimeTransport {
     link.channel = channel;
     link.openedAt = DateTime.now();
     link.subscription = channel.frames.listen((frame) => _onFrame(link, frame));
+    link.stalls = channel.stalls.listen((_) => _probe(link, fresh: true));
+    _probe(link);
     unawaited(channel.closed.then((_) => _drop(link)));
     if (!_events.isClosed) _events.add(RealtimeEvent(type: readyType, senderId: link.userId, senderDeviceId: link.deviceId));
   }
@@ -469,10 +493,13 @@ class PeerTransport implements RealtimeTransport {
     final key = _key(link.userId, link.deviceId);
     if (_links[key] == link) _links.remove(key);
     await link.subscription?.cancel();
+    await link.stalls?.cancel();
     await link.session.close();
   }
 
   void _onFrame(_Link link, Object frame) {
+    final probed = link.probedAt;
+    if (probed != null) link.rtt = DateTime.now().difference(probed);
     link.lastActive = DateTime.now();
     link.awaitingSince = null;
     link.probedAt = null;
