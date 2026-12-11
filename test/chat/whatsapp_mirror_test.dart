@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:nullpeer/features/chat/models/attachment.dart';
 import 'package:nullpeer/features/chat/services/folder_stickers.dart';
 import 'package:nullpeer/features/chat/services/whatsapp_mirror.dart';
@@ -93,5 +95,100 @@ void main() {
       ],
     });
     expect(await computer.mirrored(), isEmpty);
+  });
+
+  test('the phone only reads and stores the stickers another device asks for', () async {
+    final folder = [for (var index = 0; index < 5; index++) FolderSticker(ref: 'content://$index', name: '$index.webp', modified: index)];
+    final phone = WhatsAppMirror('me', storage: MemoryStorage());
+    var reads = 0;
+    phone.attach(
+      send: (type, body) async => true,
+      store: (bytes) async => stored('s${reads}'),
+      list: () async => folder,
+      read: (sticker) async {
+        reads++;
+        return Uint8List.fromList([1]);
+      },
+    );
+    await phone.refresh();
+    expect(reads, 0);
+    await phone.onFrame('me', WhatsAppMirror.wantFrame, {
+      'keys': ['4.webp|4', '3.webp|3'],
+    });
+    expect(reads, 2);
+    await phone.onFrame('me', WhatsAppMirror.wantFrame, {
+      'keys': ['4.webp|4'],
+    });
+    expect(reads, 2);
+  });
+
+  test('sticker files keep their bytes and get their size from the header', () {
+    final canvas = img.Image(width: 300, height: 200);
+    final png = img.encodePng(canvas);
+    final file = WhatsAppMirror.rawFile(png)!;
+    expect(file.mime, 'image/png');
+    expect((file.width, file.height), (300, 200));
+    expect(identical(file.bytes, png) || file.bytes.length == png.length, isTrue);
+    final gif = img.encodeGif(canvas);
+    expect(WhatsAppMirror.imageSize(gif), (300, 200));
+    final webpLossless = Uint8List.fromList([
+      ...'RIFF'.codeUnits,
+      0,
+      0,
+      0,
+      0,
+      ...'WEBP'.codeUnits,
+      ...'VP8L'.codeUnits,
+      0,
+      0,
+      0,
+      0,
+      0x2f,
+      ...() {
+        final bits = (300 - 1) | ((200 - 1) << 14);
+        return [bits & 0xff, (bits >> 8) & 0xff, (bits >> 16) & 0xff, (bits >> 24) & 0xff];
+      }(),
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]);
+    expect(WhatsAppMirror.imageSize(webpLossless), (300, 200));
+    final webpExtended = Uint8List.fromList([
+      ...'RIFF'.codeUnits,
+      0,
+      0,
+      0,
+      0,
+      ...'WEBP'.codeUnits,
+      ...'VP8X'.codeUnits,
+      10,
+      0,
+      0,
+      0,
+      0x10,
+      0,
+      0,
+      0,
+      (512 - 1) & 0xff,
+      (512 - 1) >> 8,
+      0,
+      (512 - 1) & 0xff,
+      (512 - 1) >> 8,
+      0,
+    ]);
+    expect(WhatsAppMirror.imageSize(webpExtended), (512, 512));
+    expect(WhatsAppMirror.rawFile(Uint8List.fromList(List.filled(40, 7))), isNull);
+  });
+
+  test('real WebP sticker files report the size their decoder sees', () {
+    final files = Directory('assets/emoji_mix').listSync().whereType<File>().take(5).toList();
+    expect(files, isNotEmpty);
+    for (final file in files) {
+      final bytes = file.readAsBytesSync();
+      final decoded = img.decodeWebP(bytes)!;
+      expect(WhatsAppMirror.imageSize(bytes), (decoded.width, decoded.height), reason: file.path);
+    }
   });
 }

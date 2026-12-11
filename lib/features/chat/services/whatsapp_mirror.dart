@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../../core/storage/device_secret_storage.dart';
 import '../models/attachment.dart';
 import 'folder_stickers.dart';
+import 'media_service.dart';
 
 class MirroredSticker {
   const MirroredSticker({required this.key, required this.attachment});
@@ -46,6 +47,7 @@ class WhatsAppMirror {
 
   static const maxItems = 300;
   static const maxBatchBytes = 150 << 10;
+  static const batchItems = 20;
   static const digestFrame = 'wa_digest';
   static const wantFrame = 'wa_want';
   static const itemsFrame = 'wa_items';
@@ -99,52 +101,40 @@ class WhatsAppMirror {
     for (final item in [...(await _locals()).values, ...(await _remotes()).values]) item.attachment.blobId,
   };
 
+  Map<String, FolderSticker>? _found;
+
   Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
-  Future<void> _refresh() async {
+  Future<Map<String, FolderSticker>> _listFolder() async {
     final list = _list;
-    final read = _read;
-    final store = _store;
-    if (list == null || read == null || store == null) return;
-    final found = (await list()).take(maxItems).toList();
+    if (list == null) return _found ?? const {};
+    final found = <String, FolderSticker>{
+      for (final sticker in (await list()).take(maxItems))
+        if (keyPattern.hasMatch('${sticker.name}|${sticker.modified}')) '${sticker.name}|${sticker.modified}': sticker,
+    };
+    _found = found;
     final local = await _locals();
-    if (found.isEmpty) {
-      if (local.isEmpty) return;
-      local.clear();
+    final stale = local.keys.where((key) => !found.containsKey(key)).toList();
+    if (stale.isNotEmpty) {
+      for (final key in stale) {
+        local.remove(key);
+      }
       await _save(_localKey, local);
-      return;
     }
-    final next = <String, MirroredSticker>{};
-    var changed = false;
-    for (final sticker in found) {
-      final key = '${sticker.name}|${sticker.modified}';
-      if (!keyPattern.hasMatch(key)) continue;
-      final known = local[key];
-      if (known != null) {
-        next[key] = known;
-        continue;
-      }
-      try {
-        final bytes = await read(sticker);
-        if (bytes == null) continue;
-        next[key] = MirroredSticker(key: key, attachment: await store(bytes));
-        changed = true;
-      } on Exception {
-        continue;
-      }
-    }
-    if (changed || next.length != local.length) {
-      _local = next;
-      await _save(_localKey, next);
-    }
+    return found;
+  }
+
+  Future<void> _refresh() async {
+    if (_list == null) return;
+    await _listFolder();
     await announce();
   }
 
   Future<void> announce() async {
     final send = _send;
-    final local = await _locals();
-    if (send == null || local.isEmpty) return;
-    await send(digestFrame, {'keys': local.keys.toList()});
+    final found = _found;
+    if (send == null || found == null || found.isEmpty) return;
+    await send(digestFrame, {'keys': found.keys.toList()});
   }
 
   void peerReady(String user) {
@@ -186,24 +176,47 @@ class WhatsAppMirror {
   Future<void> _onWant(Map<String, dynamic> body) async {
     final keys = body['keys'];
     final send = _send;
-    if (keys is! List || keys.length > maxItems || send == null) return;
+    final read = _read;
+    final store = _store;
+    if (keys is! List || keys.length > maxItems || send == null || read == null || store == null) return;
     final local = await _locals();
+    final found = _found ?? await _listFolder();
     var batch = <Map<String, dynamic>>[];
     var bytes = 0;
+    var stored = false;
+    Future<void> flush() async {
+      if (stored) {
+        await _save(_localKey, local);
+        stored = false;
+      }
+      if (batch.isEmpty) return;
+      await send(itemsFrame, {'items': batch});
+      batch = [];
+      bytes = 0;
+    }
+
     for (final key in keys.whereType<String>()) {
-      final item = local[key];
-      if (item == null) continue;
+      var item = local[key];
+      if (item == null) {
+        final source = found[key];
+        if (source == null) continue;
+        try {
+          final data = await read(source);
+          if (data == null) continue;
+          item = MirroredSticker(key: key, attachment: await store(data));
+        } on Exception {
+          continue;
+        }
+        local[key] = item;
+        stored = true;
+      }
       final json = item.toJson();
       final size = jsonEncode(json).length;
-      if (batch.isNotEmpty && bytes + size > maxBatchBytes) {
-        await send(itemsFrame, {'items': batch});
-        batch = [];
-        bytes = 0;
-      }
+      if (batch.isNotEmpty && (bytes + size > maxBatchBytes || batch.length >= batchItems)) await flush();
       batch.add(json);
       bytes += size;
     }
-    if (batch.isNotEmpty) await send(itemsFrame, {'items': batch});
+    await flush();
   }
 
   Future<void> _onItems(Map<String, dynamic> body) async {
@@ -223,4 +236,40 @@ class WhatsAppMirror {
   }
 
   Future<void> close() => _changes.close();
+
+  static const maxFileBytes = 3 << 20;
+
+  static PreparedFile? rawFile(Uint8List bytes) {
+    if (bytes.length < 30 || bytes.length > maxFileBytes) return null;
+    final size = imageSize(bytes);
+    if (size == null) return null;
+    final (mime, extension) = switch (bytes[0]) {
+      0x52 => ('image/webp', 'webp'),
+      0x89 => ('image/png', 'png'),
+      _ => ('image/gif', 'gif'),
+    };
+    return PreparedFile(bytes: bytes, name: 'sticker.$extension', mime: mime, kind: AttachmentKind.image, width: size.$1, height: size.$2);
+  }
+
+  static (int, int)? imageSize(Uint8List bytes) {
+    int at(int index) => index < bytes.length ? bytes[index] : 0;
+    String tag(int index, int length) => String.fromCharCodes(bytes.sublist(index, index + length));
+    if (bytes.length >= 30 && tag(0, 4) == 'RIFF' && tag(8, 4) == 'WEBP') {
+      switch (tag(12, 4)) {
+        case 'VP8X':
+          return (1 + (at(24) | at(25) << 8 | at(26) << 16), 1 + (at(27) | at(28) << 8 | at(29) << 16));
+        case 'VP8 ':
+          return ((at(26) | at(27) << 8) & 0x3fff, (at(28) | at(29) << 8) & 0x3fff);
+        case 'VP8L':
+          final bits = at(21) | at(22) << 8 | at(23) << 16 | at(24) << 24;
+          return (1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff));
+      }
+      return null;
+    }
+    if (bytes.length >= 24 && at(0) == 0x89 && tag(1, 3) == 'PNG') {
+      return (at(16) << 24 | at(17) << 16 | at(18) << 8 | at(19), at(20) << 24 | at(21) << 16 | at(22) << 8 | at(23));
+    }
+    if (bytes.length >= 10 && tag(0, 3) == 'GIF') return (at(6) | at(7) << 8, at(8) | at(9) << 8);
+    return null;
+  }
 }

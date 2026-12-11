@@ -204,6 +204,7 @@ class ChatController extends Notifier<ChatState> {
   ServersHub? _serversHub;
   StickerSync? _stickerSync;
   WhatsAppMirror? _mirror;
+  StreamSubscription<void>? _network;
   ThemeSync? _themeSync;
   SoundboardService? _soundboard;
 
@@ -272,7 +273,7 @@ class ChatController extends Notifier<ChatState> {
       connector: ref.read(peerConnectorProvider),
       ice: () => _iceConfig(api, session.userId),
     );
-    _subscriptions.add(networkChanges().listen((_) => transport.networkChanged()));
+    _network = networkChanges().listen((_) => _transport?.networkChanged());
     final exchange = BlobExchange(transport, ref.read(mediaVaultProvider));
     media.attach(exchange);
     final service = ChatService(
@@ -458,7 +459,7 @@ class ChatController extends Notifier<ChatState> {
       final folders = ref.read(folderStickersProvider);
       mirror.attach(
         send: (type, body) => service.sendLive(session.userId, type, body),
-        store: (bytes) async => media.upload(await StickerLibrary.prepare(bytes)),
+        store: (bytes) => media.upload(WhatsAppMirror.rawFile(bytes) ?? (throw const StickerFailure('ERR_STICKER_NOT_IMAGE'))),
         list: () async {
           final folder = await folders.folder();
           return folder == null ? const <FolderSticker>[] : folders.list(folder);
@@ -878,6 +879,12 @@ class ChatController extends Notifier<ChatState> {
   void _applyIdle() {
     final idle = !_alwaysOn && !_onScreen && !_inCall;
     _service?.idle = idle;
+    if (idle) {
+      unawaited(_network?.cancel());
+      _network = null;
+    } else if (_transport != null) {
+      _network ??= networkChanges().listen((_) => _transport?.networkChanged());
+    }
     _client?.background = idle;
     _transport?.background = idle;
     _serversHub?.background = idle;
@@ -928,6 +935,8 @@ class ChatController extends Notifier<ChatState> {
     _stickerSync = null;
     _mirror?.detach();
     _mirror = null;
+    unawaited(_network?.cancel());
+    _network = null;
     unawaited(_themeSync?.dispose());
     _themeSync = null;
     unawaited(_soundboard?.dispose());
