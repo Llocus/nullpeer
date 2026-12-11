@@ -28,8 +28,10 @@ object PatchLoader {
             @Suppress("DEPRECATION")
             info.versionCode.toLong()
         }
-        return (info.versionName ?: "") to code
+        return (info.versionName ?: "") to releaseBuild(code)
     }
+
+    fun releaseBuild(code: Long): Long = if (code >= 1000) code % 1000 else code
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

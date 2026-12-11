@@ -588,4 +588,11 @@ void main() {
     expect(UpdateFiles.splitBuild(4008), 8);
     expect(UpdateFiles.splitBuild(8), 8);
   });
+
+  test('the Android patch loader checks patches against the same release build the app writes', () {
+    final loader = File('android/app/src/main/kotlin/com/nullpeer/app/PatchLoader.kt').readAsStringSync();
+    expect(loader, contains('to releaseBuild(code)'));
+    expect(loader, contains('fun releaseBuild(code: Long): Long = if (code >= 1000) code % 1000 else code'));
+    expect(loader, contains('manifest["version"] == "\$version+\$build"'));
+  });
 }
