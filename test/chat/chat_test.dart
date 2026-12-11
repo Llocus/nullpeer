@@ -420,6 +420,31 @@ void main() {
       expect(aliceChat.conversations['bob']!.last.status, DeliveryStatus.read);
     });
 
+    test('a read receipt that could not be sent goes out once the sender is reachable again', () async {
+      final (aliceChat, aliceTransport, _) = await service(alice);
+      final (bobChat, bobTransport, _) = await service(bob);
+      bobChat.foreground = true;
+      bobChat.openConversation('alice');
+      await aliceChat.send('bob', 'did you see this?');
+      final outgoing = aliceTransport.sent.where((event) => event.type == 'message').single;
+      bobTransport.connected = false;
+      bobTransport.events$.add(deliver(outgoing, 'alice', alice.identity.deviceId));
+      await settle();
+      expect(bobTransport.sent.where((event) => event.type == 'message_read'), isEmpty);
+
+      bobTransport.connected = true;
+      bobTransport.events$.add(RealtimeEvent(type: 'peer_ready', senderId: 'alice', senderDeviceId: alice.identity.deviceId));
+      await settle();
+      final read = bobTransport.sent.where((event) => event.type == 'message_read').single;
+      aliceTransport.events$.add(deliver(read, 'bob', bob.identity.deviceId));
+      await settle();
+      expect(aliceChat.conversations['bob']!.single.status, DeliveryStatus.read);
+
+      bobTransport.events$.add(RealtimeEvent(type: 'peer_ready', senderId: 'alice', senderDeviceId: alice.identity.deviceId));
+      await settle();
+      expect(bobTransport.sent.where((event) => event.type == 'message_read'), hasLength(1));
+    });
+
     test('pins up to three chats, archives and persists the state', () async {
       final (chat, _, history) = await service(alice);
       expect(chat.setPinned(['a', 'b', 'c'], true), isTrue);

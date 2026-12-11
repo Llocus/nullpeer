@@ -534,6 +534,10 @@ class ChatService {
     final now = DateTime.now();
     if (idle && now.difference(_lastRetry) < backgroundRetryEvery) return;
     _lastRetry = now;
+    for (final user in _readOwed.keys.toList()) {
+      _transport.reach(user);
+      _flushReads(user);
+    }
     final waiting = _waitingRecipients.toList();
     if (waiting.isEmpty && _operations.isEmpty) return;
     for (final user in waiting) {
@@ -598,6 +602,25 @@ class ChatService {
     return group;
   }
 
+  final Map<String, Set<String>> _readOwed = {};
+  static const maxOwedReads = 500;
+
+  void _sendRead(String peerId, Iterable<String> ids) {
+    final owed = _readOwed.putIfAbsent(peerId, () => <String>{})..addAll(ids);
+    while (owed.length > maxOwedReads) {
+      owed.remove(owed.first);
+    }
+    if (owed.isEmpty) {
+      _readOwed.remove(peerId);
+      return;
+    }
+    if (_transport.send('message_read', targetId: peerId, payload: {'ids': owed.toList()})) _readOwed.remove(peerId);
+  }
+
+  void _flushReads(String peerId) {
+    if (_readOwed.containsKey(peerId)) _sendRead(peerId, const []);
+  }
+
   void _markRead(String peerId) {
     final list = _conversations[peerId];
     if (list == null) return;
@@ -611,7 +634,7 @@ class ChatService {
     }
     if (ids.isEmpty) return;
     _schedulePersist();
-    if (readReceipts && peerId != userId && !GroupState.isGroupId(peerId)) _transport.send('message_read', targetId: peerId, payload: {'ids': ids});
+    if (readReceipts && peerId != userId && !GroupState.isGroupId(peerId)) _sendRead(peerId, ids);
   }
 
   Future<void> retry(String peerId, String messageId) async {
@@ -1262,6 +1285,7 @@ class ChatService {
         }
       case 'peer_ready':
         if (event.senderId == userId && event.senderDeviceId != _cipher.identity.deviceId) _queueSync(event.senderDeviceId, _sendDigest);
+        if (event.senderId != userId) _flushReads(event.senderId);
         if (event.senderId != userId && event.senderDeviceId.isNotEmpty) {
           _queuePeerSync(event.senderId, event.senderDeviceId, () => _sendPeerDigest(event.senderId, event.senderDeviceId));
         }
@@ -1525,13 +1549,7 @@ class ChatService {
         _unread[peer] = (_unread[peer] ?? 0) + 1;
         _schedulePersist();
       } else if (readReceipts && !grouped) {
-        _transport.send(
-          'message_read',
-          targetId: event.senderId,
-          payload: {
-            'ids': [id],
-          },
-        );
+        _sendRead(event.senderId, [id]);
       }
     }
     _emit();
