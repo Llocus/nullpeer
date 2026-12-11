@@ -15,6 +15,7 @@ import '../services/emoji_kitchen.dart';
 import '../services/gif_service.dart';
 import '../services/folder_stickers.dart';
 import '../services/sticker_library.dart';
+import '../services/whatsapp_mirror.dart';
 import '../services/sticker_pack.dart';
 import 'attachments.dart';
 import 'builtin_stickers.dart';
@@ -813,7 +814,10 @@ class _FolderStickerGridState extends ConsumerState<_FolderStickerGrid> {
   Widget build(BuildContext context) {
     final folder = ref.watch(stickerFolderProvider);
     if (folder.isLoading) return Center(child: CircularProgressIndicator(color: AppColors.neonCyan));
-    if (folder.value == null) return _setup();
+    if (folder.value == null) {
+      final mirrored = ref.watch(mirroredStickersProvider).value ?? const <MirroredSticker>[];
+      return mirrored.isEmpty ? _setup() : _mirrored(mirrored);
+    }
     final list = ref.watch(folderStickerListProvider);
     return Column(
       children: [
@@ -894,6 +898,86 @@ class _FolderStickerGridState extends ConsumerState<_FolderStickerGrid> {
             ),
     ),
   );
+
+  Future<void> _pickMirrored(MirroredSticker sticker) async {
+    final made = _made[sticker.key];
+    if (made != null) return widget.onPick(SavedPick(made));
+    if (_working != null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final userId = ref.read(authControllerProvider).session?.userId;
+    setState(() => _working = sticker.key);
+    try {
+      final saved = await ref.read(savedStickersProvider.notifier).save(sticker.attachment, [?userId]);
+      _made[sticker.key] = saved;
+      widget.onPick(SavedPick(saved));
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(stickerError(error)), backgroundColor: AppColors.neonRed));
+    } finally {
+      if (mounted) setState(() => _working = null);
+    }
+  }
+
+  Widget _mirrored(List<MirroredSticker> stickers) {
+    final userId = ref.read(authControllerProvider).session?.userId;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tx(
+                    en: 'From the WhatsApp folder on your other device.',
+                    pt: 'Da pasta do WhatsApp do seu outro aparelho.',
+                    es: 'De la carpeta de WhatsApp de tu otro dispositivo.',
+                  ),
+                  style: TextStyle(color: AppColors.ink(0.5), fontSize: 11),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('folder_stickers_change'),
+                tooltip: tx(en: 'Choose a folder on this device', pt: 'Escolher uma pasta neste aparelho', es: 'Elegir una carpeta en este dispositivo'),
+                icon: const Icon(Icons.folder_open_outlined, size: 18),
+                onPressed: () => ref.read(stickerFolderProvider.notifier).choose(),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: BlobHolders(
+            ids: [?userId],
+            child: GridView.builder(
+              padding: const EdgeInsets.all(10),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 8, mainAxisSpacing: 8),
+              itemCount: stickers.length,
+              itemBuilder: (context, index) {
+                final sticker = stickers[index];
+                return InkWell(
+                  key: ValueKey('mirrored_sticker_${sticker.key}'),
+                  onTap: () => _pickMirrored(sticker),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.textPrimary.withValues(alpha: 0.03),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.ink(0.1)),
+                    ),
+                    child: _working == sticker.key
+                        ? Center(
+                            child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
+                          )
+                        : BlobImage(attachment: sticker.attachment, width: 68, height: 68, fit: BoxFit.contain),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _setup() {
     final android = Theme.of(context).platform == TargetPlatform.android;

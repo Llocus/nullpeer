@@ -56,6 +56,8 @@ import '../services/key_directory.dart';
 import '../services/media_service.dart';
 import '../services/sticker_library.dart';
 import '../services/sticker_sync.dart';
+import '../services/whatsapp_mirror.dart';
+import '../services/folder_stickers.dart';
 import '../services/message_alerts.dart';
 import '../services/message_cipher.dart';
 import '../services/peer_transport.dart';
@@ -200,6 +202,7 @@ class ChatController extends Notifier<ChatState> {
   final _serversHubs = StreamController<ServersHub?>.broadcast();
   ServersHub? _serversHub;
   StickerSync? _stickerSync;
+  WhatsAppMirror? _mirror;
   ThemeSync? _themeSync;
   SoundboardService? _soundboard;
 
@@ -448,6 +451,28 @@ class ChatController extends Notifier<ChatState> {
       _subscriptions.add(transport.peerReady.listen(stickerSync.peerReady));
       _stickerSync = stickerSync;
     }
+    final mirror = ref.read(whatsAppMirrorProvider);
+    if (mirror != null) {
+      final folders = ref.read(folderStickersProvider);
+      mirror.attach(
+        send: (type, body) => service.sendLive(session.userId, type, body),
+        fetch: (attachment) => media.download(attachment, holders: [session.userId]),
+        store: (bytes) async => media.upload(await StickerLibrary.prepare(bytes)),
+        list: () async {
+          final folder = await folders.folder();
+          return folder == null ? const <FolderSticker>[] : folders.list(folder);
+        },
+        read: folders.read,
+      );
+      for (final type in WhatsAppMirror.frames) {
+        service.handle(type, (sender, body, {required copy}) async {
+          if (!copy) await mirror.onFrame(sender, type, body);
+        });
+      }
+      _subscriptions.add(transport.peerReady.listen(mirror.peerReady));
+      _mirror = mirror;
+      unawaited(Future<void>.delayed(const Duration(seconds: 20), () => _mirror?.refresh()));
+    }
     final themeSync = ThemeSync(
       userId: session.userId,
       notifier: ref.read(appearanceProvider.notifier),
@@ -640,7 +665,7 @@ class ChatController extends Notifier<ChatState> {
     if (notes == null) return 0;
     await _serversHub?.ready;
     final permanent = await vault.permanentIds();
-    final stickers = {for (final sticker in await ref.read(stickerLibraryProvider)?.load() ?? const <SavedSticker>[]) sticker.id};
+    final stickers = {for (final sticker in await ref.read(stickerLibraryProvider)?.load() ?? const <SavedSticker>[]) sticker.id, ...?await _mirror?.blobIds()};
     final before = (await vault.usage()).stored;
     final messageDays = preferences.messageMaxAgeDays(_userId);
     if (messageDays > 0) service.pruneMessages(now.subtract(Duration(days: messageDays)), keep: permanent);
@@ -900,6 +925,8 @@ class ChatController extends Notifier<ChatState> {
     if (!_activityServices.isClosed) _activityServices.add(null);
     unawaited(_stickerSync?.dispose());
     _stickerSync = null;
+    _mirror?.detach();
+    _mirror = null;
     unawaited(_themeSync?.dispose());
     _themeSync = null;
     unawaited(_soundboard?.dispose());

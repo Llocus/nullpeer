@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import '../models/attachment.dart';
 import '../services/gif_service.dart';
 import '../services/folder_stickers.dart';
 import '../services/sticker_library.dart';
+import '../services/whatsapp_mirror.dart';
 import 'chat_providers.dart';
 
 final gifServiceProvider = Provider<GifService>((ref) => GifService(ref.watch(apiClientProvider)));
@@ -96,7 +98,9 @@ class StickerFolder extends AsyncNotifier<String?> {
 
   Future<void> choose() async {
     final chosen = await ref.read(folderStickersProvider).choose();
-    if (chosen != null) state = AsyncData(chosen);
+    if (chosen == null) return;
+    state = AsyncData(chosen);
+    unawaited(ref.read(whatsAppMirrorProvider)?.refresh());
   }
 
   Future<void> forget() async {
@@ -108,5 +112,27 @@ class StickerFolder extends AsyncNotifier<String?> {
 final folderStickerListProvider = FutureProvider.autoDispose<List<FolderSticker>>((ref) async {
   final folder = await ref.watch(stickerFolderProvider.future);
   if (folder == null) return const [];
-  return ref.read(folderStickersProvider).list(folder);
+  final stickers = await ref.read(folderStickersProvider).list(folder);
+  unawaited(ref.read(whatsAppMirrorProvider)?.refresh());
+  return stickers;
+});
+
+final whatsAppMirrorProvider = Provider<WhatsAppMirror?>((ref) {
+  final userId = ref.watch(authControllerProvider.select((auth) => auth.session?.userId));
+  if (userId == null) return null;
+  final mirror = WhatsAppMirror(userId);
+  ref.onDispose(mirror.close);
+  return mirror;
+});
+
+final mirroredStickersProvider = StreamProvider.autoDispose<List<MirroredSticker>>((ref) async* {
+  final mirror = ref.watch(whatsAppMirrorProvider);
+  if (mirror == null) {
+    yield const [];
+    return;
+  }
+  yield await mirror.mirrored();
+  await for (final _ in mirror.changes) {
+    yield await mirror.mirrored();
+  }
 });
