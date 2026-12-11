@@ -77,7 +77,7 @@ void main() {
   late RelayHub hub;
   late LoopbackNetwork network;
 
-  Peer peer(TestUser user, {bool metered = false}) {
+  Peer peer(TestUser user, {bool metered = false, Duration? connectTimeout, Duration? quietBase}) {
     final relay = hub.join(user.id, user.identity.deviceId);
     final connector = LoopbackConnector(network);
     final transport = PeerTransport(
@@ -90,6 +90,8 @@ void main() {
       replyTimeout: const Duration(milliseconds: 300),
       probeTimeout: const Duration(milliseconds: 300),
       watchEvery: const Duration(milliseconds: 100),
+      connectTimeout: connectTimeout ?? const Duration(seconds: 30),
+      quietBase: quietBase ?? const Duration(seconds: 20),
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
     final source = FlippingSource(store);
@@ -269,6 +271,26 @@ void main() {
     final first = network.channels.where((candidate) => candidate.isOpen).toList();
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     expect(first.every((candidate) => !candidate.isOpen), isTrue);
+    await a.transport.dispose();
+    await b.transport.dispose();
+  });
+
+  test('a device that never answers is tried less and less often, and right away once its owner shows up', () async {
+    final a = peer(alice, connectTimeout: const Duration(milliseconds: 150), quietBase: const Duration(milliseconds: 300));
+    final deadline = DateTime.now().add(const Duration(milliseconds: 2500));
+    while (DateTime.now().isBefore(deadline)) {
+      a.transport.reach('bob');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(a.connector.opened.length, lessThanOrEqualTo(4));
+    expect(a.transport.openLinks, 0);
+
+    final b = peer(bob);
+    a.relay.inject(const RealtimeEvent(type: 'presence', payload: {'user_id': 'bob', 'status': 'online'}));
+    a.transport.reach('bob');
+    await settle();
+    await settle();
+    expect(a.transport.openLinks, 1);
     await a.transport.dispose();
     await b.transport.dispose();
   });

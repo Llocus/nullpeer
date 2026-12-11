@@ -48,6 +48,8 @@ class PeerTransport implements RealtimeTransport {
     this.replyTimeout = const Duration(seconds: 6),
     this.probeTimeout = const Duration(seconds: 4),
     this.watchEvery = const Duration(seconds: 2),
+    this.connectTimeout = const Duration(seconds: 30),
+    this.quietBase = const Duration(seconds: 20),
   }) {
     _subscriptions
       ..add(_relay.events.listen(_onRelayEvent))
@@ -66,7 +68,7 @@ class PeerTransport implements RealtimeTransport {
   static const readyType = 'peer_ready';
   static const callRequestType = 'call_request';
   static const controlPrefix = 'blob_';
-  static const connectTimeout = Duration(seconds: 30);
+  static const quietMax = Duration(minutes: 10);
   static const helloInterval = Duration(seconds: 8);
   static const signalMaxAge = Duration(minutes: 2);
   static const idleAfter = Duration(seconds: 60);
@@ -156,6 +158,9 @@ class PeerTransport implements RealtimeTransport {
   final Duration replyTimeout;
   final Duration probeTimeout;
   final Duration watchEvery;
+  final Duration connectTimeout;
+  final Duration quietBase;
+  final Map<String, (int, DateTime)> _quiet = {};
   Timer? _watchdog;
   final RealtimeTransport _relay;
   final KeyDirectory _keys;
@@ -371,6 +376,8 @@ class PeerTransport implements RealtimeTransport {
       if (existing.isOpen || DateTime.now().difference(existing.startedAt) < connectTimeout) return;
       await _drop(existing);
     }
+    final quiet = _quiet[key];
+    if (quiet != null && DateTime.now().isBefore(quiet.$2)) return;
     if (_offers(user, device)) {
       await _offer(user, device);
       return;
@@ -431,9 +438,16 @@ class PeerTransport implements RealtimeTransport {
     try {
       channel = await link.session.channel.timeout(connectTimeout);
     } on Object {
+      final key = _key(link.userId, link.deviceId);
+      if (_links[key] == link) {
+        final fails = (_quiet[key]?.$1 ?? 0) + 1;
+        final wait = quietBase * (1 << (fails - 1).clamp(0, 10));
+        _quiet[key] = (fails, DateTime.now().add(wait > quietMax ? quietMax : wait));
+      }
       await _drop(link);
       return;
     }
+    _quiet.remove(_key(link.userId, link.deviceId));
     if (_links[_key(link.userId, link.deviceId)] != link || _disposed) {
       await link.session.close();
       return;
@@ -486,8 +500,20 @@ class PeerTransport implements RealtimeTransport {
     _events.add(RealtimeEvent(type: type, senderId: link.userId, senderDeviceId: link.deviceId, targetId: userId, targetDeviceId: _deviceId, payload: payload));
   }
 
+  void _wake(RealtimeEvent event) {
+    switch (event.type) {
+      case 'device_online':
+        _quiet.remove(_key(event.senderId, event.senderDeviceId));
+      case 'presence':
+        final user = event.data['user_id'];
+        final status = event.data['status'];
+        if (user is String && status is String && status != 'offline') _quiet.removeWhere((key, _) => key.startsWith('$user|'));
+    }
+  }
+
   Future<void> _onRelayEvent(RealtimeEvent event) async {
     if (event.type != signalType) {
+      _wake(event);
       if (!contentTypes.contains(event.type) && event.type != readyType && !_events.isClosed) _events.add(event);
       return;
     }
@@ -505,6 +531,7 @@ class PeerTransport implements RealtimeTransport {
     final at = body?['at'];
     if (body == null || at is! int || DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)).abs() > signalMaxAge) return;
     final key = _key(user, device);
+    _quiet.remove(key);
     switch (body['kind']) {
       case 'hello':
         if (!_offers(user, device)) return;
