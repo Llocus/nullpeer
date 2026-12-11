@@ -315,6 +315,16 @@ jobs:
         run: |
           (cd dist && sha256sum * > SHA256SUMS)
           gh release create "$TAG" dist/* --title "NullPeer ${{ needs.plan.outputs.version }} (build ${{ needs.plan.outputs.build }})" --notes "$NOTES" --verify-tag
+      - name: drop older GitHub releases
+        if: needs.plan.outputs.mode == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r old; do
+            if [ -n "$old" ] && [ "$old" != "$TAG" ]; then
+              gh release delete "$old" --yes
+            fi
+          done
       - name: remove secrets
         if: always()
         run: rm -f ~/.ssh/deploy
