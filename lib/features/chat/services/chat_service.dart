@@ -65,7 +65,7 @@ class ChatService {
   final Future<void> Function(Attachment attachment)? onAttachmentReleased;
   final int Function(String userId, String deviceId)? backlog;
   final bool Function(String userId, String deviceId)? linkOpen;
-  final void Function(String userId, String deviceId, String type)? wake;
+  final void Function(String userId, String deviceId, String type, {bool retry})? wake;
   final Map<String, Map<String, List<String>>> _syncIds = {};
   final Map<String, Future<void>> _syncQueue = {};
   final List<StreamSubscription<dynamic>> _subscriptions = [];
@@ -345,10 +345,17 @@ class ChatService {
     await _deliverOperation(operation);
   }
 
-  Future<void> _deliverOperation(PendingOperation operation) async {
+  Future<void> _deliverOperation(PendingOperation operation, {bool retry = false}) async {
     if (!_transport.isConnected) return;
     try {
-      await _broadcast(operation.peerId, operation.type, operation.body, copyToOwnDevices: operation.body['private'] != true, trackingId: operation.id);
+      await _broadcast(
+        operation.peerId,
+        operation.type,
+        operation.body,
+        copyToOwnDevices: operation.body['private'] != true,
+        trackingId: operation.id,
+        retry: retry,
+      );
     } on Exception {
       return;
     }
@@ -366,7 +373,14 @@ class ChatService {
     ];
   }
 
-  Future<bool> _broadcast(String conversation, String type, Map<String, dynamic> body, {bool copyToOwnDevices = true, String? trackingId}) async {
+  Future<bool> _broadcast(
+    String conversation,
+    String type,
+    Map<String, dynamic> body, {
+    bool copyToOwnDevices = true,
+    String? trackingId,
+    bool retry = false,
+  }) async {
     final group = GroupState.isGroupId(conversation);
     final payload = group ? {...body, 'group': conversation} : body;
     final targets = <(String, PublicDevice, String)>[];
@@ -399,7 +413,7 @@ class ChatService {
     for (final (user, device, kind) in targets) {
       if (awaiting != null && !awaiting.contains(_deviceKey(user, device.deviceId))) continue;
       if (linkOpen != null && !linkOpen!(user, device.deviceId)) {
-        wake?.call(user, device.deviceId, kind);
+        wake?.call(user, device.deviceId, kind, retry: retry);
         continue;
       }
       final delivered = _transport.send(
@@ -431,7 +445,7 @@ class ChatService {
     _operations.remove(trackingId);
   }
 
-  Future<void> _deliver(String peerId, ChatMessage message) async {
+  Future<void> _deliver(String peerId, ChatMessage message, {bool retry = false}) async {
     if (!_transport.isConnected) return;
     try {
       final sent = await _broadcast(
@@ -450,6 +464,7 @@ class ChatService {
         },
         copyToOwnDevices: !message.viewOnce,
         trackingId: message.id,
+        retry: retry,
       );
       if (sent && message.status == DeliveryStatus.pending) _updateStatus(peerId, message.id, DeliveryStatus.sent);
     } on IdentityChangedException catch (error) {
@@ -535,13 +550,13 @@ class ChatService {
     if (idle && now.difference(_lastRetry) < backgroundRetryEvery) return;
     _lastRetry = now;
     for (final user in _readOwed.keys.toList()) {
-      _transport.reach(user);
+      _transport.reach(user, retry: true);
       _flushReads(user);
     }
     final waiting = _waitingRecipients.toList();
     if (waiting.isEmpty && _operations.isEmpty) return;
     for (final user in waiting) {
-      _transport.reach(user);
+      _transport.reach(user, retry: true);
     }
     await _flushOutbox();
   }
@@ -565,7 +580,7 @@ class ChatService {
       for (final message in entry.value.toList()) {
         final unsettled = message.status == DeliveryStatus.pending || message.status == DeliveryStatus.sent || _awaiting.containsKey(message.id);
         if (message.senderId == userId && entry.key != userId && unsettled) {
-          await _deliver(entry.key, message);
+          await _deliver(entry.key, message, retry: true);
         }
       }
     }
@@ -578,7 +593,7 @@ class ChatService {
         _schedulePersist();
         continue;
       }
-      await _deliverOperation(operation);
+      await _deliverOperation(operation, retry: true);
     }
   }
 
@@ -602,23 +617,44 @@ class ChatService {
     return group;
   }
 
-  final Map<String, Set<String>> _readOwed = {};
+  final Map<String, Map<String, (int, DateTime?)>> _readOwed = {};
   static const maxOwedReads = 500;
+  static const maxReadAttempts = 5;
+  static const readResendAfter = Duration(minutes: 1);
 
-  void _sendRead(String peerId, Iterable<String> ids) {
-    final owed = _readOwed.putIfAbsent(peerId, () => <String>{})..addAll(ids);
+  void _sendRead(String peerId, Iterable<String> ids, {bool newLink = false}) {
+    final owed = _readOwed.putIfAbsent(peerId, () => <String, (int, DateTime?)>{});
+    for (final id in ids) {
+      owed.putIfAbsent(id, () => (0, null));
+    }
     while (owed.length > maxOwedReads) {
-      owed.remove(owed.first);
+      owed.remove(owed.keys.first);
     }
-    if (owed.isEmpty) {
-      _readOwed.remove(peerId);
-      return;
+    final at = DateTime.now();
+    final due = [
+      for (final MapEntry(key: id, value: (_, sent)) in owed.entries)
+        if (newLink || sent == null || at.difference(sent) >= readResendAfter) id,
+    ];
+    if (due.isNotEmpty && _transport.send('message_read', targetId: peerId, payload: {'ids': due})) {
+      for (final id in due) {
+        owed[id] = (owed[id]!.$1 + 1, at);
+      }
+      owed.removeWhere((_, entry) => entry.$1 >= maxReadAttempts);
     }
-    if (_transport.send('message_read', targetId: peerId, payload: {'ids': owed.toList()})) _readOwed.remove(peerId);
+    if (owed.isEmpty) _readOwed.remove(peerId);
   }
 
-  void _flushReads(String peerId) {
-    if (_readOwed.containsKey(peerId)) _sendRead(peerId, const []);
+  void _readAcknowledged(String peerId, Object? ids) {
+    final owed = _readOwed[peerId];
+    if (owed == null || ids is! List) return;
+    for (final id in ids.whereType<String>()) {
+      owed.remove(id);
+    }
+    if (owed.isEmpty) _readOwed.remove(peerId);
+  }
+
+  void _flushReads(String peerId, {bool newLink = false}) {
+    if (_readOwed.containsKey(peerId)) _sendRead(peerId, const [], newLink: newLink);
   }
 
   void _markRead(String peerId) {
@@ -1279,13 +1315,19 @@ class ChatService {
       case 'message_read':
         final ids = event.data['ids'];
         if (ids is List) {
-          for (final id in ids.whereType<String>()) {
+          final known = ids.whereType<String>().take(maxOwedReads).toList();
+          for (final id in known) {
             _updateStatus(event.senderId, id, DeliveryStatus.read);
           }
+          if (event.senderId != userId) {
+            _transport.send('message_read_ack', targetId: event.senderId, targetDeviceId: event.senderDeviceId, payload: {'ids': known});
+          }
         }
+      case 'message_read_ack':
+        _readAcknowledged(event.senderId, event.data['ids']);
       case 'peer_ready':
         if (event.senderId == userId && event.senderDeviceId != _cipher.identity.deviceId) _queueSync(event.senderDeviceId, _sendDigest);
-        if (event.senderId != userId) _flushReads(event.senderId);
+        if (event.senderId != userId) _flushReads(event.senderId, newLink: true);
         if (event.senderId != userId && event.senderDeviceId.isNotEmpty) {
           _queuePeerSync(event.senderId, event.senderDeviceId, () => _sendPeerDigest(event.senderId, event.senderDeviceId));
         }

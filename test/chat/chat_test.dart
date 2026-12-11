@@ -100,7 +100,7 @@ class FakeTransport implements RealtimeTransport {
   final reached = <String>[];
 
   @override
-  void reach(String userId) => reached.add(userId);
+  void reach(String userId, {bool retry = false}) => reached.add(userId);
 }
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 50));
@@ -442,7 +442,14 @@ void main() {
 
       bobTransport.events$.add(RealtimeEvent(type: 'peer_ready', senderId: 'alice', senderDeviceId: alice.identity.deviceId));
       await settle();
-      expect(bobTransport.sent.where((event) => event.type == 'message_read'), hasLength(1));
+      expect(bobTransport.sent.where((event) => event.type == 'message_read'), hasLength(2), reason: 'not confirmed yet, so a new link sends it again');
+
+      final ack = aliceTransport.sent.where((event) => event.type == 'message_read_ack').first;
+      bobTransport.events$.add(deliver(ack, 'alice', alice.identity.deviceId));
+      await settle();
+      bobTransport.events$.add(RealtimeEvent(type: 'peer_ready', senderId: 'alice', senderDeviceId: alice.identity.deviceId));
+      await settle();
+      expect(bobTransport.sent.where((event) => event.type == 'message_read'), hasLength(2));
     });
 
     test('pins up to three chats, archives and persists the state', () async {

@@ -172,5 +172,5 @@ class RelayEndpoint implements RealtimeTransport {
   void setPresence(String value) {}
 
   @override
-  void reach(String userId) {}
+  void reach(String userId, {bool retry = false}) {}
 }

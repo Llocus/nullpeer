@@ -57,14 +57,12 @@ void main() {
     var folder = [const FolderSticker(ref: 'content://a', name: 'a.webp', modified: 2), const FolderSticker(ref: 'content://b', name: 'b.webp', modified: 1)];
     final phone = WhatsAppMirror('me', storage: MemoryStorage());
     final computer = WhatsAppMirror('me', storage: MemoryStorage());
-    final fetched = <String>[];
     var stores = 0;
     void link(WhatsAppMirror from, WhatsAppMirror to, {required bool hasFolder}) => from.attach(
       send: (type, body) async {
         await to.onFrame('me', type, jsonDecode(jsonEncode(body)) as Map<String, dynamic>);
         return true;
       },
-      fetch: (attachment) async => fetched.add(attachment.blobId),
       store: (bytes) async => stored('${utf8.decode(bytes)}${stores++}'),
       list: () async => hasFolder ? folder : const [],
       read: (sticker) async => Uint8List.fromList(utf8.encode(sticker.name[0])),
@@ -76,7 +74,6 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     final mirrored = await computer.mirrored();
     expect(mirrored.map((sticker) => sticker.key), ['a.webp|2', 'b.webp|1']);
-    expect(fetched, hasLength(2));
     expect(await computer.blobIds(), {for (final sticker in mirrored) sticker.attachment.blobId});
 
     await phone.refresh();

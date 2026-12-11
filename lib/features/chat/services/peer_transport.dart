@@ -101,6 +101,7 @@ class PeerTransport implements RealtimeTransport {
     'once_viewed',
     'message_ack',
     'message_read',
+    'message_read_ack',
     'op_ack',
     'ratchet_reset',
     'sync_digest',
@@ -124,6 +125,12 @@ class PeerTransport implements RealtimeTransport {
     'sticker_digest',
     'sticker_want',
     'sticker_items',
+    'wa_digest',
+    'wa_want',
+    'wa_items',
+    'theme_state',
+    'theme_photo_want',
+    'theme_photo_part',
     'note_digest',
     'note_want',
     'note_items',
@@ -291,9 +298,10 @@ class PeerTransport implements RealtimeTransport {
 
   bool linkOpen(String user, String device) => _links[_key(user, device)]?.isOpen ?? false;
 
-  void wake(String user, String device, String type) {
+  void wake(String user, String device, String type, {bool retry = false}) {
     if (_disposed) return;
     _wanted.add(user);
+    if (!retry) _quiet.remove(_key(user, device));
     unawaited(_ensure(user, device));
     if (type == 'message' && user != userId) _relay.send(hintType, targetId: user);
   }
@@ -333,7 +341,7 @@ class PeerTransport implements RealtimeTransport {
         if (replyTypes.contains(type)) _expectReply(link);
         sent = true;
       }
-      reach(targetId);
+      reach(targetId, retry: true);
       return sent;
     }
     final link = _links[_key(targetId, targetDeviceId)];
@@ -349,9 +357,10 @@ class PeerTransport implements RealtimeTransport {
   }
 
   @override
-  void reach(String user) {
+  void reach(String user, {bool retry = false}) {
     if (_disposed) return;
     _wanted.add(user);
+    if (!retry) _quiet.removeWhere((key, _) => key.startsWith('$user|'));
     unawaited(_reachAll(user));
   }
 
@@ -374,6 +383,7 @@ class PeerTransport implements RealtimeTransport {
     final existing = _links[key];
     if (existing != null) {
       if (existing.isOpen || DateTime.now().difference(existing.startedAt) < connectTimeout) return;
+      _failed(key);
       await _drop(existing);
     }
     final quiet = _quiet[key];
@@ -439,11 +449,7 @@ class PeerTransport implements RealtimeTransport {
       channel = await link.session.channel.timeout(connectTimeout);
     } on Object {
       final key = _key(link.userId, link.deviceId);
-      if (_links[key] == link) {
-        final fails = (_quiet[key]?.$1 ?? 0) + 1;
-        final wait = quietBase * (1 << (fails - 1).clamp(0, 10));
-        _quiet[key] = (fails, DateTime.now().add(wait > quietMax ? quietMax : wait));
-      }
+      if (_links[key] == link) _failed(key);
       await _drop(link);
       return;
     }
@@ -500,14 +506,25 @@ class PeerTransport implements RealtimeTransport {
     _events.add(RealtimeEvent(type: type, senderId: link.userId, senderDeviceId: link.deviceId, targetId: userId, targetDeviceId: _deviceId, payload: payload));
   }
 
+  void _failed(String key) {
+    final fails = (_quiet[key]?.$1 ?? 0) + 1;
+    final wait = quietBase * (1 << (fails - 1).clamp(0, 10));
+    _quiet[key] = (fails, DateTime.now().add(wait > quietMax ? quietMax : wait));
+  }
+
   void _wake(RealtimeEvent event) {
     switch (event.type) {
       case 'device_online':
-        _quiet.remove(_key(event.senderId, event.senderDeviceId));
+        final key = _key(event.senderId, event.senderDeviceId);
+        _quiet.remove(key);
+        _hellos.remove(key);
       case 'presence':
         final user = event.data['user_id'];
         final status = event.data['status'];
-        if (user is String && status is String && status != 'offline') _quiet.removeWhere((key, _) => key.startsWith('$user|'));
+        if (user is String && status is String && status != 'offline') {
+          _quiet.removeWhere((key, _) => key.startsWith('$user|'));
+          _hellos.removeWhere((key, _) => key.startsWith('$user|'));
+        }
     }
   }
 

@@ -456,7 +456,6 @@ class ChatController extends Notifier<ChatState> {
       final folders = ref.read(folderStickersProvider);
       mirror.attach(
         send: (type, body) => service.sendLive(session.userId, type, body),
-        fetch: (attachment) => media.download(attachment, holders: [session.userId]),
         store: (bytes) async => media.upload(await StickerLibrary.prepare(bytes)),
         list: () async {
           final folder = await folders.folder();

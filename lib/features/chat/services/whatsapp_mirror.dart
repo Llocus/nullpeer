@@ -28,7 +28,6 @@ class MirroredSticker {
 }
 
 typedef MirrorSend = Future<bool> Function(String type, Map<String, dynamic> body);
-typedef MirrorFetch = Future<void> Function(Attachment attachment);
 typedef MirrorStore = Future<Attachment> Function(Uint8List bytes);
 
 class WhatsAppMirror {
@@ -37,7 +36,6 @@ class WhatsAppMirror {
   final String userId;
   final FlutterSecureStorage _storage;
   MirrorSend? _send;
-  MirrorFetch? _fetch;
   MirrorStore? _store;
   Future<List<FolderSticker>> Function()? _list;
   Future<Uint8List?> Function(FolderSticker sticker)? _read;
@@ -45,7 +43,6 @@ class WhatsAppMirror {
   Map<String, MirroredSticker>? _remote;
   final _changes = StreamController<void>.broadcast();
   Future<void>? _refreshing;
-  Future<void> _fetching = Future.value();
 
   static const maxItems = 300;
   static const maxBatchBytes = 150 << 10;
@@ -62,13 +59,11 @@ class WhatsAppMirror {
 
   void attach({
     required MirrorSend send,
-    required MirrorFetch fetch,
     required MirrorStore store,
     required Future<List<FolderSticker>> Function() list,
     required Future<Uint8List?> Function(FolderSticker sticker) read,
   }) {
     _send = send;
-    _fetch = fetch;
     _store = store;
     _list = list;
     _read = read;
@@ -76,7 +71,6 @@ class WhatsAppMirror {
 
   void detach() {
     _send = null;
-    _fetch = null;
     _store = null;
     _list = null;
     _read = null;
@@ -226,17 +220,6 @@ class WhatsAppMirror {
     if (added.isEmpty) return;
     await _save(_remoteKey, remote);
     if (!_changes.isClosed) _changes.add(null);
-    final fetch = _fetch;
-    if (fetch == null) return;
-    _fetching = _fetching.then((_) async {
-      for (final sticker in added) {
-        try {
-          await fetch(sticker.attachment);
-        } on Object {
-          continue;
-        }
-      }
-    });
   }
 
   Future<void> close() => _changes.close();

@@ -14,6 +14,9 @@ import 'package:nullpeer/features/chat/services/key_directory.dart';
 import 'package:nullpeer/features/chat/services/media_service.dart';
 import 'package:nullpeer/features/chat/services/message_cipher.dart';
 import 'package:nullpeer/features/chat/services/peer_transport.dart';
+import 'package:nullpeer/features/settings/services/theme_sync.dart';
+import 'package:nullpeer/features/chat/services/whatsapp_mirror.dart';
+import 'package:nullpeer/features/calls/services/soundboard_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -66,6 +69,12 @@ void main() {
       ...ServerFrames.all,
       ServersHub.syncFrame,
       ChatController.ownProfileFrame,
+      ...ThemeSync.frames,
+      ...WhatsAppMirror.frames,
+      SoundboardService.playType,
+      SoundboardService.partType,
+      SoundboardService.wantType,
+      ChatService.ratchetResetType,
       for (final story in ['story_post', 'story_delete', 'story_view', 'story_like', 'story_sync_request']) ...[story, '${story}_copy'],
     ];
     expect(frames.where((frame) => !PeerTransport.contentTypes.contains(frame)), isEmpty);
@@ -279,11 +288,18 @@ void main() {
     final a = peer(alice, connectTimeout: const Duration(milliseconds: 150), quietBase: const Duration(milliseconds: 300));
     final deadline = DateTime.now().add(const Duration(milliseconds: 2500));
     while (DateTime.now().isBefore(deadline)) {
-      a.transport.reach('bob');
+      a.transport.reach('bob', retry: true);
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     expect(a.connector.opened.length, lessThanOrEqualTo(4));
     expect(a.transport.openLinks, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+
+    final tried = a.connector.opened.length;
+    a.transport.wake('bob', bob.identity.deviceId, 'message');
+    await settle();
+    expect(a.connector.opened.length, tried + 1, reason: 'a message the user just sent does not wait out the backoff');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
 
     final b = peer(bob);
     a.relay.inject(const RealtimeEvent(type: 'presence', payload: {'user_id': 'bob', 'status': 'online'}));
@@ -381,6 +397,170 @@ void main() {
       await settle();
     }
     expect(laptopChat.conversations['alice']!.single.text, 'while the phone is off');
+  });
+
+  test('a message sent right after the recipient comes back is delivered at once, even after failed attempts', () async {
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+      linkOpen: owner.transport.linkOpen,
+      wake: owner.transport.wake,
+      retryEvery: const Duration(milliseconds: 50),
+    );
+    final aliceChat = chat(peer(alice, connectTimeout: const Duration(milliseconds: 150), quietBase: const Duration(seconds: 30)));
+    await aliceChat.start();
+    await aliceChat.send('bob', 'while the phone is off');
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+
+    final bobChat = chat(peer(bob));
+    await bobChat.start();
+    await aliceChat.send('bob', 'are you back?');
+    for (var round = 0; round < 40 && (bobChat.conversations['alice']?.length ?? 0) < 2; round++) {
+      await settle();
+    }
+    expect(bobChat.conversations['alice']?.map((message) => message.text), ['while the phone is off', 'are you back?']);
+    expect(aliceChat.conversations['bob']!.map((message) => message.status), everyElement(DeliveryStatus.delivered));
+  });
+
+  group('messaging under real conditions', () {
+    ChatService chat(Peer owner, {ChatHistory? history}) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: history ?? MemoryChatHistory(),
+      linkOpen: owner.transport.linkOpen,
+      wake: owner.transport.wake,
+      retryEvery: const Duration(milliseconds: 50),
+    );
+    Peer slow(TestUser user) => peer(user, connectTimeout: const Duration(milliseconds: 150), quietBase: const Duration(seconds: 30));
+
+    Future<void> until(bool Function() done, {int rounds = 60}) async {
+      for (var round = 0; round < rounds && !done(); round++) {
+        await settle();
+      }
+    }
+
+    List<String> texts(ChatService service, String peer) => [for (final message in service.conversations[peer] ?? const <ChatMessage>[]) message.text];
+
+    test('a quick back and forth arrives complete and in order on both sides', () async {
+      final aliceChat = chat(peer(alice));
+      final bobChat = chat(peer(bob));
+      await aliceChat.start();
+      await bobChat.start();
+      for (var index = 0; index < 15; index++) {
+        await aliceChat.send('bob', 'a$index');
+        await bobChat.send('alice', 'b$index');
+      }
+      await until(() => texts(bobChat, 'alice').length == 30 && texts(aliceChat, 'bob').length == 30);
+      final expected = [
+        for (var index = 0; index < 15; index++) ...['a$index', 'b$index'],
+      ];
+      expect(texts(bobChat, 'alice').toSet(), expected.toSet());
+      expect(texts(aliceChat, 'bob').toSet(), expected.toSet());
+      await until(() => aliceChat.conversations['bob']!.where((m) => m.senderId == 'alice').every((m) => m.status == DeliveryStatus.delivered));
+      expect(aliceChat.conversations['bob']!.where((m) => m.senderId == 'alice').map((m) => m.status), everyElement(DeliveryStatus.delivered));
+      expect(bobChat.conversations['alice']!.where((m) => m.senderId == 'bob').map((m) => m.status), everyElement(DeliveryStatus.delivered));
+    });
+
+    test('after the network drops and comes back, a new message brings the stuck ones along at once', () async {
+      network.blocked = true;
+      final aliceChat = chat(slow(alice));
+      final bobChat = chat(peer(bob));
+      await aliceChat.start();
+      await bobChat.start();
+      for (var index = 0; index < 3; index++) {
+        await aliceChat.send('bob', 'stuck $index');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(texts(bobChat, 'alice'), isEmpty);
+      network.blocked = false;
+      await aliceChat.send('bob', 'hello again');
+      await until(() => texts(bobChat, 'alice').length == 4);
+      expect(texts(bobChat, 'alice'), ['stuck 0', 'stuck 1', 'stuck 2', 'hello again']);
+    });
+
+    test('when the other side writes first after an outage, what was stuck on this side goes out too', () async {
+      network.blocked = true;
+      final aliceChat = chat(slow(alice));
+      final bobChat = chat(slow(bob));
+      await aliceChat.start();
+      await bobChat.start();
+      await aliceChat.send('bob', 'sent during the outage');
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      network.blocked = false;
+      await bobChat.send('alice', 'are you there?');
+      await until(() => texts(bobChat, 'alice').contains('sent during the outage') && texts(aliceChat, 'bob').contains('are you there?'));
+      expect(texts(bobChat, 'alice'), contains('sent during the outage'));
+      expect(texts(aliceChat, 'bob'), contains('are you there?'));
+    });
+
+    test('a message read while the sender is away turns blue when the sender comes back', () async {
+      final history = MemoryChatHistory();
+      final alicePeer = slow(alice);
+      final aliceChat = chat(alicePeer, history: history);
+      final bobPeer = slow(bob);
+      final bobChat = chat(bobPeer);
+      await aliceChat.start();
+      await bobChat.start();
+      await aliceChat.send('bob', 'read me');
+      await until(() => texts(bobChat, 'alice').isNotEmpty);
+      await until(() => aliceChat.conversations['bob']!.single.status == DeliveryStatus.delivered);
+      await aliceChat.dispose();
+      await alicePeer.transport.dispose();
+      await settle();
+
+      bobChat.foreground = true;
+      bobChat.openConversation('alice');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      final aliceBack = chat(slow(alice), history: history);
+      await aliceBack.start();
+      bobPeer.relay.inject(const RealtimeEvent(type: 'presence', payload: {'user_id': 'alice', 'status': 'online'}));
+      await until(() => aliceBack.conversations['bob']?.single.status == DeliveryStatus.read);
+      expect(aliceBack.conversations['bob']!.single.status, DeliveryStatus.read);
+    });
+
+    test('a read receipt lost on a link that silently died is sent again on the next link', () async {
+      final aliceChat = chat(peer(alice));
+      final bobChat = chat(peer(bob));
+      await aliceChat.start();
+      await bobChat.start();
+      await aliceChat.send('bob', 'read me');
+      await until(() => aliceChat.conversations['bob']?.single.status == DeliveryStatus.delivered);
+      network.silenceAll();
+      bobChat.foreground = true;
+      bobChat.openConversation('alice');
+      await settle();
+      expect(aliceChat.conversations['bob']!.single.status, DeliveryStatus.delivered);
+      await bobChat.send('alice', 'did you get it?');
+      await until(() => aliceChat.conversations['bob']!.first.status == DeliveryStatus.read, rounds: 120);
+      expect(aliceChat.conversations['bob']!.first.status, DeliveryStatus.read);
+      expect(texts(aliceChat, 'bob'), contains('did you get it?'));
+    });
+
+    test('an old device of the recipient that never answers does not hold back the one that is on', () async {
+      await bob.addDevice('lin_bob_old');
+      directory.keys['bob'] = await bob.keysJson();
+      final alicePeer = slow(alice);
+      final aliceChat = chat(alicePeer);
+      final bobChat = chat(peer(bob));
+      await aliceChat.start();
+      await bobChat.start();
+      for (var index = 0; index < 5; index++) {
+        await aliceChat.send('bob', 'm$index');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      await until(() => texts(bobChat, 'alice').length == 5);
+      expect(texts(bobChat, 'alice'), ['m0', 'm1', 'm2', 'm3', 'm4']);
+      expect(aliceChat.conversations['bob']!.map((m) => m.status), everyElement(DeliveryStatus.delivered));
+      final before = alicePeer.connector.opened.length;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(alicePeer.connector.opened.length - before, lessThanOrEqualTo(2), reason: 'retries to the dead device back off');
+    });
   });
 
   test('a new device receives the existing history from the other devices of the same account', () async {

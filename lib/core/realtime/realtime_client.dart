@@ -43,7 +43,7 @@ abstract interface class RealtimeTransport {
   bool get isConnected;
   bool send(String type, {String targetId, String targetDeviceId, Object? payload});
   void setPresence(String value);
-  void reach(String userId);
+  void reach(String userId, {bool retry = false});
 }
 
 class RealtimeClient implements RealtimeTransport {
@@ -201,7 +201,7 @@ class RealtimeClient implements RealtimeTransport {
   }
 
   @override
-  void reach(String userId) {}
+  void reach(String userId, {bool retry = false}) {}
 
   Future<void> dispose() async {
     _disposed = true;
