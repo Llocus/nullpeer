@@ -64,6 +64,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   final _focus = FocusNode();
   final _attachButton = GlobalKey();
   bool _emojis = false;
+  String _mixText = '';
   bool _uploading = false;
   List<EmojiCandidate> _emojiCandidates = const [];
   VoiceRecorder? _recorder;
@@ -468,6 +469,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   }
 
   void _sendMix(StickerPick pick) {
+    _mixText = _controller.text;
     _controller.clear();
     _expressive(() => widget.onSendSticker!(pick));
   }
@@ -520,7 +522,10 @@ class _ChatInputState extends ConsumerState<ChatInput> {
           if (widget.onSendSticker != null && widget.editing == null)
             ValueListenableBuilder(
               valueListenable: _controller,
-              builder: (context, value, _) => EmojiMixBar(text: value.text, onPick: _sendMix),
+              builder: (context, value, _) {
+                if (value.text.isNotEmpty) _mixText = '';
+                return EmojiMixBar(text: value.text.isEmpty ? _mixText : value.text, onPick: _sendMix);
+              },
             ),
           _composerBar(),
           if (_uploading)

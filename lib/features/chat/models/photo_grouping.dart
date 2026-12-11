@@ -1,4 +1,5 @@
 import 'chat_message.dart';
+import 'message_content.dart';
 
 const int maxPhotosInClosedGrid = 4;
 const Duration photoGroupInterval = Duration(minutes: 10);
@@ -76,4 +77,26 @@ Map<int, PhotoGroup> groupConsecutivePhotos(List<ChatMessage> messages) {
   }
   close();
   return result;
+}
+
+bool _pairableSticker(ChatMessage message) => message.content is StickerContent && !message.deleted && !message.viewOnce && message.replyTo == null;
+
+Map<int, int> pairConsecutiveStickers(List<ChatMessage> messages) {
+  final pairs = <int, int>{};
+  var i = 0;
+  while (i + 1 < messages.length) {
+    final a = messages[i];
+    final b = messages[i + 1];
+    if (_pairableSticker(a) &&
+        _pairableSticker(b) &&
+        a.senderId == b.senderId &&
+        _sameDay(a.date, b.date) &&
+        a.date.difference(b.date).abs() <= photoGroupInterval) {
+      pairs[i] = i + 1;
+      i += 2;
+    } else {
+      i += 1;
+    }
+  }
+  return pairs;
 }

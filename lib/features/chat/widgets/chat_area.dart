@@ -681,6 +681,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     final own = ref.watch(ownIdentityProvider);
     final current = _hits.isEmpty ? null : _hits[_hit];
     final groups = groupConsecutivePhotos(messages);
+    final pairs = pairConsecutiveStickers(messages)..removeWhere((first, _) => first == 0 || !ChatTime.sameDay(messages[first - 1].date, messages[first].date));
+    final paired = pairs.values.toSet();
     _shown = messages;
     _photoGroups = groups;
     final spacing = ref.watch(appearanceProvider.select((s) => s.spacing.gap));
@@ -720,11 +722,13 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
             ),
           );
         }
-        final mine = message.isMine(userId);
-        final showDate = index == 0 || !ChatTime.sameDay(messages[index - 1].date, message.date);
-        return KeyedSubtree(
-          key: ValueKey(message.id),
-          child: MessageRow(
+        if (paired.contains(index)) return const SizedBox.shrink();
+        Widget row(int at, {bool avatar = true, bool compact = false, bool named = true}) {
+          final message = messages[at];
+          final mine = message.isMine(userId);
+          final showDate = at == 0 || !ChatTime.sameDay(messages[at - 1].date, message.date);
+          return MessageRow(
+            key: ValueKey('row_${message.id}'),
             message: message,
             mine: mine,
             showDate: showDate,
@@ -732,14 +736,34 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
             highlighted: message.id == current,
             senderName: mine ? own.name : (_group ? ref.watch(groupMemberProvider(message.senderId)).name : contact?.name ?? ''),
             senderPhoto: mine ? own.profile.photoBytes : (_group ? ref.watch(groupMemberProvider(message.senderId)).photo : contact?.photo),
-            showSenderName: _group && (index == 0 || messages[index - 1].senderId != message.senderId || showDate),
+            showSenderName: named && _group && (at == 0 || messages[at - 1].senderId != message.senderId || showDate),
             replyName: message.replyTo == null ? null : _nameOf(message.replyTo!.senderId),
             showStatus: mine && !_notes,
             callbacks: _callbacks(message, mine),
             holders: _holders(message),
             spacing: spacing,
-          ),
-        );
+            avatar: avatar,
+            compact: compact,
+          );
+        }
+
+        final partner = pairs[index];
+        if (partner != null) {
+          final mine = message.isMine(userId);
+          return KeyedSubtree(
+            key: ValueKey(message.id),
+            child: Row(
+              key: ValueKey('sticker_pair_${message.id}'),
+              mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Flexible(child: row(index, avatar: !mine, compact: true)),
+                Flexible(child: row(partner, avatar: mine, compact: true, named: false)),
+              ],
+            ),
+          );
+        }
+        return KeyedSubtree(key: ValueKey(message.id), child: row(index));
       },
     );
   }

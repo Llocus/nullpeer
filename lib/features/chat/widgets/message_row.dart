@@ -114,6 +114,8 @@ class MessageRow extends StatefulWidget {
     this.showSenderName = false,
     this.photos,
     this.spacing = 12.0,
+    this.avatar = true,
+    this.compact = false,
   });
 
   final ChatMessage message;
@@ -129,6 +131,8 @@ class MessageRow extends StatefulWidget {
   final bool showStatus;
   final bool showSenderName;
   final List<ChatMessage>? photos;
+  final bool avatar;
+  final bool compact;
   final double spacing;
 
   static const _nameColors = [
@@ -659,13 +663,17 @@ class _MessageRowState extends State<MessageRow> {
     final hoverVisible = !_touch && (_hovering || _reactionPill);
     final row = Row(
       mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+      mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!mine) ...[AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16), const SizedBox(width: 8)],
+        if (!mine && widget.avatar) ...[AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16), const SizedBox(width: 8)],
         if (mine) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
         Flexible(child: content),
         if (!mine) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
-        if (mine) ...[const SizedBox(width: 8), AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16, backgroundColor: AppColors.neonCyan)],
+        if (mine && widget.avatar) ...[
+          const SizedBox(width: 8),
+          AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16, backgroundColor: AppColors.neonCyan),
+        ],
       ],
     );
     final body = MouseRegion(
