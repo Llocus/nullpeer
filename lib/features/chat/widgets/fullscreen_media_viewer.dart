@@ -5,6 +5,7 @@ import '../../../core/i18n/translations.dart';
 import '../models/attachment.dart';
 import '../providers/chat_providers.dart';
 import 'attachments.dart';
+import 'tap_away_image.dart';
 
 class FullScreenMediaViewer extends StatefulWidget {
   const FullScreenMediaViewer({super.key, required this.photos, this.initialIndex = 0});
@@ -212,12 +213,10 @@ class _PhotoPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = ref.watch(attachmentBytesProvider(BlobRequest(attachment, BlobHolders.of(context))));
-    return Center(
-      child: bytes.when(
-        data: (b) => InteractiveViewer(panEnabled: true, maxScale: 6, child: Image.memory(b, fit: BoxFit.contain)),
-        loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
-        error: (e, _) => const Center(child: Icon(Icons.broken_image_rounded, color: Colors.white70, size: 64)),
-      ),
+    return bytes.when(
+      data: (b) => TapAwayImage(bytes: b, onDismiss: () => Navigator.of(context).pop()),
+      loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
+      error: (e, _) => const Center(child: Icon(Icons.broken_image_rounded, color: Colors.white70, size: 64)),
     );
   }
 }

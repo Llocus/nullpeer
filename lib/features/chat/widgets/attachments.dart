@@ -25,6 +25,7 @@ import 'camera_capture_dialog.dart';
 import 'media_gallery.dart';
 import 'media_player_card.dart';
 import 'voice_note.dart';
+import 'tap_away_image.dart';
 
 enum AttachmentSource { document, gallery, camera, soundEffect, contact, location, poll, activity, viewOnce }
 
@@ -651,10 +652,7 @@ Future<void> showImageViewer(BuildContext context, Attachment attachment, Uint8L
       child: Stack(
         children: [
           Positioned.fill(
-            child: InteractiveViewer(
-              maxScale: 6,
-              child: Center(child: Image.memory(bytes, fit: BoxFit.contain)),
-            ),
+            child: TapAwayImage(bytes: bytes, onDismiss: () => Navigator.of(dialogContext).pop()),
           ),
           Positioned(
             top: 0,
