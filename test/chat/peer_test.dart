@@ -94,6 +94,8 @@ void main() {
     Duration? replyTimeout,
     Duration? probeTimeout,
     Duration? watchEvery,
+    Duration? quietMax,
+    Duration? quietMaxIdle,
   }) {
     final relay = hub.join(user.id, user.identity.deviceId);
     final connector = LoopbackConnector(network);
@@ -109,6 +111,8 @@ void main() {
       watchEvery: watchEvery ?? const Duration(milliseconds: 100),
       connectTimeout: connectTimeout ?? const Duration(seconds: 30),
       quietBase: quietBase ?? const Duration(seconds: 20),
+      quietMax: quietMax ?? const Duration(minutes: 10),
+      quietMaxIdle: quietMaxIdle ?? const Duration(hours: 1),
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
     final source = FlippingSource(store);
@@ -516,6 +520,42 @@ void main() {
       }
       expect(bobChat.conversations['alice']!.map((message) => message.text), ['first', 'second']);
       expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 5)));
+    });
+
+    test('in the background, a dead device is tried much less often, and coming back resets it', () async {
+      Future<int> attempts(Peer a) async {
+        final before = a.connector.opened.length;
+        final deadline = DateTime.now().add(const Duration(milliseconds: 1500));
+        while (DateTime.now().isBefore(deadline)) {
+          a.transport.reach('bob', retry: true);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        return a.connector.opened.length - before;
+      }
+
+      Peer dead() => peer(
+        alice,
+        connectTimeout: const Duration(milliseconds: 100),
+        quietBase: const Duration(milliseconds: 100),
+        quietMax: const Duration(milliseconds: 200),
+        quietMaxIdle: const Duration(seconds: 30),
+      );
+      final foreground = dead();
+      final awake = await attempts(foreground);
+      await foreground.transport.dispose();
+
+      final a = dead();
+      a.transport.background = true;
+      final asleep = await attempts(a);
+      expect(awake, greaterThanOrEqualTo(4));
+      expect(asleep, lessThan(awake));
+      expect(asleep, lessThanOrEqualTo(4));
+
+      final before = a.connector.opened.length;
+      a.transport.background = false;
+      await settle();
+      expect(a.connector.opened.length, greaterThan(before), reason: 'returning to the app tries again right away');
+      await a.transport.dispose();
     });
 
     test('a slow link that is still sending a big queue is not replaced', () async {

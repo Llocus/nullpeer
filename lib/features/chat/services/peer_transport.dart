@@ -52,6 +52,8 @@ class PeerTransport implements RealtimeTransport {
     this.watchEvery = const Duration(milliseconds: 500),
     this.connectTimeout = const Duration(seconds: 30),
     this.quietBase = const Duration(seconds: 20),
+    this.quietMax = const Duration(minutes: 10),
+    this.quietMaxIdle = const Duration(hours: 1),
   }) {
     _subscriptions
       ..add(_relay.events.listen(_onRelayEvent))
@@ -68,10 +70,9 @@ class PeerTransport implements RealtimeTransport {
   static const readyType = 'peer_ready';
   static const callRequestType = 'call_request';
   static const controlPrefix = 'blob_';
-  static const quietMax = Duration(minutes: 10);
   static const helloInterval = Duration(seconds: 8);
   static const signalMaxAge = Duration(minutes: 2);
-  static const idleAfter = Duration(seconds: 60);
+  static const idleAfter = Duration(seconds: 20);
   static const idleSweep = Duration(seconds: 30);
   static const maxFrameLength = 256 << 10;
   static const pingType = 'link_ping';
@@ -167,6 +168,8 @@ class PeerTransport implements RealtimeTransport {
   final Duration watchEvery;
   final Duration connectTimeout;
   final Duration quietBase;
+  final Duration quietMax;
+  final Duration quietMaxIdle;
   final Map<String, (int, DateTime)> _quiet = {};
   Timer? _watchdog;
   final RealtimeTransport _relay;
@@ -196,6 +199,8 @@ class PeerTransport implements RealtimeTransport {
       _idleSweep = Timer.periodic(idleSweep, (_) => unawaited(closeIdle()));
       return;
     }
+    final latest = DateTime.now().add(quietMax);
+    _quiet.updateAll((_, entry) => entry.$2.isAfter(latest) ? (entry.$1, latest) : entry);
     for (final link in _links.values.toList()) {
       if (link.isOpen) _probe(link);
     }
@@ -536,7 +541,8 @@ class PeerTransport implements RealtimeTransport {
   void _failed(String key) {
     final fails = (_quiet[key]?.$1 ?? 0) + 1;
     final wait = quietBase * (1 << (fails - 1).clamp(0, 10));
-    _quiet[key] = (fails, DateTime.now().add(wait > quietMax ? quietMax : wait));
+    final cap = _background ? quietMaxIdle : quietMax;
+    _quiet[key] = (fails, DateTime.now().add(wait > cap ? cap : wait));
   }
 
   void _wake(RealtimeEvent event) {
