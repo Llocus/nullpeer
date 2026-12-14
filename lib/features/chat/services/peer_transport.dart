@@ -35,6 +35,15 @@ class _Link {
   PeerChannel? channel;
   StreamSubscription<Object>? subscription;
   StreamSubscription<void>? stalls;
+  StreamSubscription<void>? recoveries;
+  StreamSubscription<String>? candidates;
+  final List<String> outgoing = [];
+  Timer? flush;
+  Timer? restartTimer;
+  bool described = false;
+  bool restarting = false;
+  DateTime? restartedAt;
+  DateTime? stalledAt;
 
   bool get isOpen => channel?.isOpen ?? false;
 }
@@ -54,7 +63,13 @@ class PeerTransport implements RealtimeTransport {
     this.quietBase = const Duration(seconds: 20),
     this.quietMax = const Duration(minutes: 10),
     this.quietMaxIdle = const Duration(hours: 1),
+    this.trickle = true,
+    this.restartAfter = const Duration(seconds: 2),
+    this.cachedLinks = 3,
+    this.backgroundCache = const Duration(minutes: 3),
+    this.foregroundIdle = const Duration(minutes: 15),
   }) {
+    _idleSweep = Timer.periodic(idleSweep, (_) => unawaited(closeIdle()));
     _subscriptions
       ..add(_relay.events.listen(_onRelayEvent))
       ..add(
@@ -78,6 +93,9 @@ class PeerTransport implements RealtimeTransport {
   static const pingType = 'link_ping';
   static const pongType = 'link_pong';
   static const helloGrace = Duration(seconds: 5);
+  static const candidateBatch = Duration(milliseconds: 150);
+  static const maxCandidates = 32;
+  static const pendingCandidatesFor = Duration(seconds: 30);
   static const minDrain = 16 << 10;
   static const replyTypes = {'message', 'message_copy'};
   static const contentTypes = {
@@ -170,6 +188,13 @@ class PeerTransport implements RealtimeTransport {
   final Duration quietBase;
   final Duration quietMax;
   final Duration quietMaxIdle;
+  final bool trickle;
+  final Duration restartAfter;
+  final int cachedLinks;
+  final Duration backgroundCache;
+  final Duration foregroundIdle;
+  final Set<String> _trickles = {};
+  final Map<String, (DateTime, List<String>)> _pendingCandidates = {};
   final Map<String, (int, DateTime)> _quiet = {};
   Timer? _watchdog;
   final RealtimeTransport _relay;
@@ -193,12 +218,7 @@ class PeerTransport implements RealtimeTransport {
   set background(bool value) {
     if (_background == value || _disposed) return;
     _background = value;
-    _idleSweep?.cancel();
-    _idleSweep = null;
-    if (value) {
-      _idleSweep = Timer.periodic(idleSweep, (_) => unawaited(closeIdle()));
-      return;
-    }
+    if (value) return;
     final latest = DateTime.now().add(quietMax);
     _quiet.updateAll((_, entry) => entry.$2.isAfter(latest) ? (entry.$1, latest) : entry);
     for (final link in _links.values.toList()) {
@@ -223,7 +243,15 @@ class PeerTransport implements RealtimeTransport {
   void networkChanged() {
     if (_disposed || _background) return;
     for (final link in _links.values.toList()) {
-      if (link.isOpen) _probe(link, fresh: true);
+      if (!link.isOpen) continue;
+      if (_canRestart(link)) {
+        link.awaitingSince ??= DateTime.now();
+        link.probedAt = DateTime.now();
+        _watch();
+        unawaited(_restart(link));
+        continue;
+      }
+      _probe(link, fresh: true);
     }
     for (final user in _wanted.toList()) {
       reach(user);
@@ -257,6 +285,15 @@ class PeerTransport implements RealtimeTransport {
       final since = link.awaitingSince;
       if (since == null || !link.isOpen) continue;
       waiting = true;
+      if (link.channel!.stalled) {
+        final stalledAt = link.stalledAt ?? since;
+        final restarted = link.restartedAt;
+        final expired = restarted != null && restarted.isAfter(stalledAt)
+            ? now.difference(restarted) >= probeTimeout
+            : now.difference(stalledAt) >= restartAfter + probeTimeout;
+        if (expired) unawaited(_replace(link));
+        continue;
+      }
       final buffered = link.channel!.bufferedAmount;
       final draining = buffered > 0 && link.lastBuffered - buffered >= (minDrain * watchEvery.inMilliseconds / 2000).ceil();
       link.lastBuffered = buffered;
@@ -270,7 +307,9 @@ class PeerTransport implements RealtimeTransport {
         if (now.difference(since) >= _wait(link, replyTimeout, replyFloor)) _probe(link);
         continue;
       }
-      if (now.difference(probed) >= _wait(link, probeTimeout, probeFloor)) unawaited(_replace(link));
+      final restarted = link.restartedAt;
+      final wait = restarted != null && now.difference(restarted) < probeTimeout * 2 ? probeTimeout : _wait(link, probeTimeout, probeFloor);
+      if (now.difference(probed) >= wait) unawaited(_replace(link));
     }
     if (!waiting) {
       _watchdog?.cancel();
@@ -288,10 +327,69 @@ class PeerTransport implements RealtimeTransport {
   int get openLinks => _links.values.where((link) => link.isOpen).length;
 
   Future<void> closeIdle({DateTime? now}) async {
-    final cutoff = (now ?? DateTime.now()).subtract(idleAfter);
-    for (final link in _links.values.toList()) {
-      if (link.isOpen && link.lastActive.isBefore(cutoff) && link.channel!.bufferedAmount == 0) await _drop(link);
+    final at = now ?? DateTime.now();
+    final open = _links.values.where((link) => link.isOpen && link.channel!.bufferedAmount == 0).toList()..sort((a, b) => b.lastActive.compareTo(a.lastActive));
+    for (var index = 0; index < open.length; index++) {
+      final link = open[index];
+      final limit = !_background ? foregroundIdle : (index < cachedLinks ? backgroundCache : idleAfter);
+      if (at.difference(link.lastActive) >= limit) await _drop(link);
     }
+    _pendingCandidates.removeWhere((_, entry) => at.difference(entry.$1) > pendingCandidatesFor);
+  }
+
+  bool _canRestart(_Link link) => trickle && _relay.isConnected && _trickles.contains(_key(link.userId, link.deviceId));
+
+  Future<void> _restart(_Link link) async {
+    if (!_canRestart(link) || link.restarting || _links[_key(link.userId, link.deviceId)] != link) return;
+    link.restartedAt = DateTime.now();
+    if (!_offers(link.userId, link.deviceId)) {
+      await _signal(link.userId, link.deviceId, {'kind': 'restart_please', 'sid': link.sessionId});
+      return;
+    }
+    link.restarting = true;
+    link.described = false;
+    try {
+      final sdp = await link.session.restart();
+      await _signal(link.userId, link.deviceId, {'kind': 'restart', 'sid': link.sessionId, 'sdp': sdp});
+      link.described = true;
+      _sendCandidates(link);
+    } on Exception {
+      link.described = true;
+    } finally {
+      link.restarting = false;
+    }
+  }
+
+  void _queueCandidate(_Link link, String candidate) {
+    if (link.outgoing.length >= maxCandidates) return;
+    link.outgoing.add(candidate);
+    _sendCandidates(link);
+  }
+
+  void _sendCandidates(_Link link) {
+    if (!link.described || link.outgoing.isEmpty || link.flush != null) return;
+    link.flush = Timer(candidateBatch, () {
+      link.flush = null;
+      if (_links[_key(link.userId, link.deviceId)] != link || link.outgoing.isEmpty) return;
+      final batch = [...link.outgoing];
+      link.outgoing.clear();
+      unawaited(_signal(link.userId, link.deviceId, {'kind': 'candidates', 'sid': link.sessionId, 'list': batch}));
+    });
+  }
+
+  Future<void> _addCandidates(_Link link, List<String> candidates) async {
+    for (final candidate in candidates) {
+      try {
+        await link.session.addCandidate(candidate);
+      } on Exception {
+        return;
+      }
+    }
+  }
+
+  void _adoptPending(_Link link) {
+    final pending = _pendingCandidates.remove(link.sessionId);
+    if (pending != null) unawaited(_addCandidates(link, pending.$2));
   }
 
   String get _deviceId => _cipher.identity.deviceId;
@@ -434,7 +532,7 @@ class PeerTransport implements RealtimeTransport {
       return;
     }
     if (target == null) return;
-    final sealed = await _cipher.encrypt(user, target, {...body, 'at': DateTime.now().millisecondsSinceEpoch});
+    final sealed = await _cipher.encrypt(user, target, {...body, 'at': DateTime.now().millisecondsSinceEpoch, if (trickle) 'tr': 1});
     _relay.send(signalType, targetId: user, targetDeviceId: device, payload: sealed);
   }
 
@@ -455,6 +553,7 @@ class PeerTransport implements RealtimeTransport {
     }
     final link = _Link(user, device, sessionId, session);
     _links[key] = link;
+    link.candidates = session.candidates.listen((candidate) => _queueCandidate(link, candidate));
     unawaited(_await(link));
     return link;
   }
@@ -463,8 +562,11 @@ class PeerTransport implements RealtimeTransport {
     final sessionId = Kdf.randomBytes(8).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
     final link = await _start(user, device, sessionId);
     if (link == null) return;
+    final fast = trickle && _trickles.contains(_key(user, device));
     try {
-      await _signal(user, device, {'kind': 'offer', 'sid': sessionId, 'sdp': await link.session.createOffer()});
+      await _signal(user, device, {'kind': 'offer', 'sid': sessionId, 'sdp': await link.session.createOffer(trickle: fast), if (fast) 'trickle': true});
+      link.described = true;
+      _sendCandidates(link);
     } on Exception {
       await _drop(link);
     }
@@ -488,17 +590,43 @@ class PeerTransport implements RealtimeTransport {
     link.channel = channel;
     link.openedAt = DateTime.now();
     link.subscription = channel.frames.listen((frame) => _onFrame(link, frame));
-    link.stalls = channel.stalls.listen((_) => _probe(link, fresh: true));
+    link.stalls = channel.stalls.listen((_) => _stalled(link));
+    link.recoveries = channel.recoveries.listen((_) => _recovered(link));
     _probe(link);
     unawaited(channel.closed.then((_) => _drop(link)));
+    if (!_events.isClosed) _events.add(RealtimeEvent(type: readyType, senderId: link.userId, senderDeviceId: link.deviceId));
+  }
+
+  void _stalled(_Link link) {
+    link.stalledAt = DateTime.now();
+    link.awaitingSince ??= DateTime.now();
+    _watch();
+    link.restartTimer?.cancel();
+    link.restartTimer = Timer(restartAfter, () {
+      link.restartTimer = null;
+      if (link.channel?.stalled ?? false) unawaited(_restart(link));
+    });
+  }
+
+  void _recovered(_Link link) {
+    link.restartTimer?.cancel();
+    link.restartTimer = null;
+    link.stalledAt = null;
+    link.probedAt = null;
+    link.awaitingSince = null;
+    _probe(link);
     if (!_events.isClosed) _events.add(RealtimeEvent(type: readyType, senderId: link.userId, senderDeviceId: link.deviceId));
   }
 
   Future<void> _drop(_Link link) async {
     final key = _key(link.userId, link.deviceId);
     if (_links[key] == link) _links.remove(key);
+    link.flush?.cancel();
+    link.restartTimer?.cancel();
     await link.subscription?.cancel();
     await link.stalls?.cancel();
+    await link.recoveries?.cancel();
+    await link.candidates?.cancel();
     await link.session.close();
   }
 
@@ -582,6 +710,7 @@ class PeerTransport implements RealtimeTransport {
     if (body == null || at is! int || DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)).abs() > signalMaxAge) return;
     final key = _key(user, device);
     _quiet.remove(key);
+    if (trickle && body['tr'] == 1) _trickles.add(key);
     switch (body['kind']) {
       case 'hello':
         if (!_offers(user, device)) return;
@@ -597,8 +726,12 @@ class PeerTransport implements RealtimeTransport {
         if (existing != null) await _drop(existing);
         final link = await _start(user, device, sessionId);
         if (link == null) return;
+        _adoptPending(link);
         try {
-          await _signal(user, device, {'kind': 'answer', 'sid': sessionId, 'sdp': await link.session.acceptOffer(sdp)});
+          final fast = trickle && (body['trickle'] == true || body['tr'] == 1);
+          await _signal(user, device, {'kind': 'answer', 'sid': sessionId, 'sdp': await link.session.acceptOffer(sdp, trickle: fast)});
+          link.described = true;
+          _sendCandidates(link);
         } on Exception {
           await _drop(link);
         }
@@ -611,6 +744,51 @@ class PeerTransport implements RealtimeTransport {
         } on Exception {
           await _drop(link);
         }
+      case 'candidates':
+        final sessionId = body['sid'];
+        final list = body['list'];
+        if (!trickle || sessionId is! String || list is! List) return;
+        final candidates = list.whereType<String>().where((candidate) => candidate.length <= 1024).take(maxCandidates).toList();
+        final link = _links[key];
+        if (link != null && link.sessionId == sessionId) {
+          await _addCandidates(link, candidates);
+          return;
+        }
+        if (_pendingCandidates.length >= 64) return;
+        final pending = _pendingCandidates[sessionId];
+        _pendingCandidates[sessionId] = (pending?.$1 ?? DateTime.now(), [...?pending?.$2, ...candidates].take(maxCandidates).toList());
+      case 'restart':
+        final sdp = body['sdp'];
+        final link = _links[key];
+        if (!trickle || _offers(user, device) || sdp is! String || link == null || body['sid'] != link.sessionId) return;
+        link.described = false;
+        link.restartedAt = DateTime.now();
+        try {
+          await _signal(user, device, {'kind': 'restarted', 'sid': link.sessionId, 'sdp': await link.session.acceptOffer(sdp, trickle: true)});
+        } on Exception {
+          await _drop(link);
+          return;
+        } finally {
+          link.described = true;
+        }
+        _sendCandidates(link);
+        _probe(link);
+      case 'restarted':
+        final sdp = body['sdp'];
+        final link = _links[key];
+        if (!trickle || !_offers(user, device) || sdp is! String || link == null || body['sid'] != link.sessionId) return;
+        try {
+          await link.session.acceptAnswer(sdp);
+        } on Exception {
+          await _drop(link);
+          return;
+        }
+        _probe(link);
+      case 'restart_please':
+        final link = _links[key];
+        if (!trickle || !_offers(user, device) || link == null || body['sid'] != link.sessionId) return;
+        if (link.restartedAt != null && DateTime.now().difference(link.restartedAt!) < restartAfter) return;
+        await _restart(link);
     }
   }
 

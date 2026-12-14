@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -23,20 +24,38 @@ class WebRtcConnector implements PeerConnector {
 class _WebRtcSession implements PeerSession {
   _WebRtcSession(this._connection) {
     _connection.onDataChannel = _adopt;
+    _connection.onIceCandidate = (candidate) {
+      final text = candidate.candidate;
+      if (!_trickle || text == null || text.isEmpty || _candidates.isClosed) return;
+      _candidates.add(jsonEncode({'c': text, 'm': candidate.sdpMid, 'i': candidate.sdpMLineIndex}));
+    };
     _connection.onConnectionState = (state) {
-      _stalled?.cancel();
-      _stalled = null;
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed || state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
+        _stalled?.cancel();
+        _stalled = null;
         _fail(StateError('peer connection $state'));
       } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+        if (_stalled != null) return;
         _open?._stall();
-        _stalled = Timer(_stallTimeout, () => _fail(StateError('peer connection stalled')));
+        _stalled = Timer(stallGrace, () => _fail(StateError('peer connection stalled')));
+      } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+        final wasStalled = _stalled != null;
+        _stalled?.cancel();
+        _stalled = null;
+        if (wasStalled) _open?._recover();
       }
     };
   }
 
-  static const _stallTimeout = Duration(seconds: 8);
+  static const stallGrace = Duration(seconds: 15);
   Timer? _stalled;
+  bool _trickle = false;
+  bool _remoteReady = false;
+  final List<RTCIceCandidate> _pendingRemote = [];
+  final _candidates = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get candidates => _candidates.stream;
 
   static const _label = 'nullpeer';
   static const _gatherTimeout = Duration(seconds: 4);
@@ -93,22 +112,79 @@ class _WebRtcSession implements PeerSession {
     }
   }
 
+  Future<String> _describe(RTCSessionDescription description) async {
+    await _connection.setLocalDescription(description);
+    if (!_trickle) return _localDescription();
+    final sdp = (await _connection.getLocalDescription())?.sdp;
+    if (sdp == null || _closed) throw const PeerSessionException('missing local description');
+    return sdp;
+  }
+
+  Future<void> _setRemote(String sdp, String type) async {
+    await _connection.setRemoteDescription(RTCSessionDescription(sdp, type));
+    _remoteReady = true;
+    final pending = [..._pendingRemote];
+    _pendingRemote.clear();
+    for (final candidate in pending) {
+      try {
+        await _connection.addCandidate(candidate);
+      } on Object {
+        continue;
+      }
+    }
+  }
+
   @override
-  Future<String> createOffer() => _guard(() async {
+  Future<String> createOffer({bool trickle = false}) => _guard(() async {
+    _trickle = trickle;
     _adopt(await _connection.createDataChannel(_label, RTCDataChannelInit()..ordered = true));
-    await _connection.setLocalDescription(await _connection.createOffer());
-    return _localDescription();
+    return _describe(await _connection.createOffer());
   });
 
   @override
-  Future<String> acceptOffer(String sdp) => _guard(() async {
-    await _connection.setRemoteDescription(RTCSessionDescription(sdp, 'offer'));
-    await _connection.setLocalDescription(await _connection.createAnswer());
-    return _localDescription();
+  Future<String> acceptOffer(String sdp, {bool trickle = false}) => _guard(() async {
+    _trickle = _trickle || trickle;
+    await _setRemote(sdp, 'offer');
+    return _describe(await _connection.createAnswer());
   });
 
   @override
-  Future<void> acceptAnswer(String sdp) => _guard(() => _connection.setRemoteDescription(RTCSessionDescription(sdp, 'answer')));
+  Future<void> acceptAnswer(String sdp) => _guard(() => _setRemote(sdp, 'answer'));
+
+  @override
+  Future<String> restart() => _guard(() async {
+    _trickle = true;
+    _remoteReady = false;
+    await _connection.restartIce();
+    return _describe(
+      await _connection.createOffer({
+        'mandatory': {'IceRestart': true},
+      }),
+    );
+  });
+
+  @override
+  Future<void> addCandidate(String candidate) => _guard(() async {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(candidate);
+    } on FormatException {
+      return;
+    }
+    if (decoded is! Map || decoded['c'] is! String) return;
+    final mid = decoded['m'];
+    final index = decoded['i'];
+    final ice = RTCIceCandidate(decoded['c'] as String, mid is String ? mid : null, index is int ? index : null);
+    if (_remoteReady) {
+      try {
+        await _connection.addCandidate(ice);
+        return;
+      } on Object {
+        if (_closed) return;
+      }
+    }
+    if (_pendingRemote.length < 64) _pendingRemote.add(ice);
+  });
 
   @override
   Future<void> close() async {
@@ -116,6 +192,7 @@ class _WebRtcSession implements PeerSession {
     _closed = true;
     _stalled?.cancel();
     _fail(StateError('closed'));
+    await _candidates.close();
     await _connection.close();
     await _connection.dispose();
   }
@@ -132,20 +209,35 @@ class _WebRtcChannel implements PeerChannel {
   final RTCDataChannel _raw;
   final _frames = StreamController<Object>.broadcast();
   final _stalls = StreamController<void>.broadcast();
+  final _recoveries = StreamController<void>.broadcast();
   final _closed = Completer<void>();
+  bool _isStalled = false;
 
   void _stall() {
+    _isStalled = true;
     if (!_stalls.isClosed) _stalls.add(null);
+  }
+
+  void _recover() {
+    _isStalled = false;
+    if (!_recoveries.isClosed) _recoveries.add(null);
   }
 
   void _markClosed() {
     if (!_closed.isCompleted) _closed.complete();
     if (!_frames.isClosed) _frames.close();
     if (!_stalls.isClosed) _stalls.close();
+    if (!_recoveries.isClosed) _recoveries.close();
   }
 
   @override
   Stream<void> get stalls => _stalls.stream;
+
+  @override
+  Stream<void> get recoveries => _recoveries.stream;
+
+  @override
+  bool get stalled => _isStalled;
 
   @override
   Stream<Object> get frames => _frames.stream;

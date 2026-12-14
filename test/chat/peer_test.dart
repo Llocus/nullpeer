@@ -96,6 +96,8 @@ void main() {
     Duration? watchEvery,
     Duration? quietMax,
     Duration? quietMaxIdle,
+    bool trickle = true,
+    Duration? restartAfter,
   }) {
     final relay = hub.join(user.id, user.identity.deviceId);
     final connector = LoopbackConnector(network);
@@ -113,6 +115,8 @@ void main() {
       quietBase: quietBase ?? const Duration(seconds: 20),
       quietMax: quietMax ?? const Duration(minutes: 10),
       quietMaxIdle: quietMaxIdle ?? const Duration(hours: 1),
+      trickle: trickle,
+      restartAfter: restartAfter ?? const Duration(milliseconds: 100),
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
     final source = FlippingSource(store);
@@ -217,7 +221,9 @@ void main() {
     await a.transport.closeIdle();
     expect(a.transport.openLinks, greaterThan(0));
     await a.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 2)));
-    await b.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 2)));
+    expect(a.transport.openLinks, greaterThan(0), reason: 'a recent link stays cached for a while in the background');
+    await a.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 4)));
+    await b.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 4)));
     await settle();
     expect(a.transport.openLinks, 0);
     expect(b.transport.openLinks, 0);
@@ -444,18 +450,28 @@ void main() {
       }
     }
 
-    test('a short drop that recovers keeps the same link', () async {
-      final a = peer(alice);
-      final b = peer(bob);
+    test('a short drop that recovers by itself keeps the same link without asking the server', () async {
+      final a = peer(alice, restartAfter: const Duration(seconds: 2), probeTimeout: const Duration(seconds: 4));
+      final b = peer(bob, restartAfter: const Duration(seconds: 2), probeTimeout: const Duration(seconds: 4));
       a.transport.reach('bob');
-      await until(() => a.transport.openLinks == 1);
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
       final first = network.channels.where((channel) => channel.isOpen).toList();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      final signals = hub.relayed.length;
       for (final channel in first) {
+        channel.lost = true;
         channel.stall();
       }
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      for (final channel in first) {
+        channel.recover();
+      }
+      await settle();
+      await Future<void>.delayed(const Duration(milliseconds: 600));
       expect(first.every((channel) => channel.isOpen), isTrue);
       expect(a.transport.openLinks, 1);
+      expect(hub.relayed.length, signals);
+      expect(network.restarts, isEmpty);
       await a.transport.dispose();
       await b.transport.dispose();
     });
@@ -470,6 +486,7 @@ void main() {
       first.first.stall();
       await until(() => first.every((channel) => !channel.isOpen) && a.transport.openLinks == 1);
       expect(first.every((channel) => !channel.isOpen), isTrue);
+      expect(network.restarts, isNotEmpty);
       expect(a.transport.openLinks, 1);
       expect(a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'x': 'after'}), isTrue);
       await settle();
@@ -556,6 +573,114 @@ void main() {
       await settle();
       expect(a.connector.opened.length, greaterThan(before), reason: 'returning to the app tries again right away');
       await a.transport.dispose();
+    });
+
+    test('when the network path is lost, an ICE restart repairs the same link without opening a new one', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      final opened = a.connector.opened.length + b.connector.opened.length;
+      network.losePaths();
+      await until(() => first.every((channel) => !channel.stalled));
+      expect(network.restarts, hasLength(1));
+      expect(first.every((channel) => channel.isOpen), isTrue);
+      expect(a.connector.opened.length + b.connector.opened.length, opened);
+      expect(a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'x': 'after'}), isTrue);
+      await settle();
+      expect(b.received.where((event) => event.type == 'message').single.data['x'], 'after');
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    for (final mover in ['alice', 'bob']) {
+      test('when $mover changes networks, a restart repairs the link without opening a new one', () async {
+        final a = peer(alice);
+        final b = peer(bob);
+        a.transport.reach('bob');
+        await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+        final first = network.channels.where((channel) => channel.isOpen).toList();
+        final opened = a.connector.opened.length + b.connector.opened.length;
+        for (final channel in first) {
+          channel.lost = true;
+        }
+        (mover == 'alice' ? a : b).transport.networkChanged();
+        await until(() => network.restarts.isNotEmpty && first.every((channel) => !channel.lost), rounds: 200);
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        expect(first.every((channel) => channel.isOpen), isTrue);
+        expect(a.connector.opened.length + b.connector.opened.length, opened);
+        expect(b.transport.send('message', targetId: 'alice', targetDeviceId: alice.identity.deviceId, payload: {'x': 'moved'}), isTrue);
+        await settle();
+        expect(a.received.where((event) => event.type == 'message').single.data['x'], 'moved');
+        await a.transport.dispose();
+        await b.transport.dispose();
+      });
+    }
+
+    test('a path that stays lost after a restart is replaced within a few seconds', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      network.restartsFail = true;
+      network.losePaths();
+      await until(() => first.every((channel) => !channel.isOpen) && a.transport.openLinks == 1, rounds: 200);
+      expect(first.every((channel) => !channel.isOpen), isTrue);
+      expect(a.transport.openLinks, 1);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('new links send their network candidates as they appear instead of waiting for all of them', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && network.trickled.isNotEmpty, rounds: 120);
+      expect(network.trickled.where((candidate) => candidate.startsWith('candidate-answer')), isNotEmpty);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      network.trickled.clear();
+      for (final channel in first) {
+        await channel.close();
+      }
+      await settle();
+      a.transport.reach('bob');
+      b.transport.reach('alice');
+      await until(() => a.transport.openLinks == 1 && network.trickled.length >= 2, rounds: 120);
+      expect(network.trickled.where((candidate) => candidate.startsWith('candidate-offer')), isNotEmpty);
+      expect(network.trickled.where((candidate) => candidate.startsWith('candidate-answer')), isNotEmpty);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('a device on an older version without restart support still connects and gets a fresh link', () async {
+      final a = peer(alice);
+      final b = peer(bob, trickle: false);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      expect(network.trickled, isEmpty);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      network.silenceAll();
+      a.transport.networkChanged();
+      await until(() => first.every((channel) => !channel.isOpen) && a.transport.openLinks == 1);
+      expect(network.restarts, isEmpty);
+      expect(a.transport.openLinks, 1);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('an idle link stays open in the foreground for a while and closes after long idleness', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1);
+      await a.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 10)));
+      expect(a.transport.openLinks, 1);
+      await a.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 16)));
+      expect(a.transport.openLinks, 0);
+      await a.transport.dispose();
+      await b.transport.dispose();
     });
 
     test('a slow link that is still sending a big queue is not replaced', () async {

@@ -19,6 +19,8 @@ abstract interface class PeerChannel {
   Stream<Object> get frames;
   Future<void> get closed;
   Stream<void> get stalls;
+  Stream<void> get recoveries;
+  bool get stalled;
   bool get isOpen;
   int get bufferedAmount;
   void sendText(String text);
@@ -27,9 +29,12 @@ abstract interface class PeerChannel {
 }
 
 abstract interface class PeerSession {
-  Future<String> createOffer();
-  Future<String> acceptOffer(String sdp);
+  Future<String> createOffer({bool trickle = false});
+  Future<String> acceptOffer(String sdp, {bool trickle = false});
   Future<void> acceptAnswer(String sdp);
+  Future<String> restart();
+  Stream<String> get candidates;
+  Future<void> addCandidate(String candidate);
   Future<PeerChannel> get channel;
   Future<void> close();
 }

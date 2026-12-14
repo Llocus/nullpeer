@@ -8,11 +8,21 @@ class LoopbackNetwork {
   final Map<String, LoopbackSession> _offers = {};
   var _next = 0;
   bool blocked = false;
+  bool restartsFail = false;
   final channels = <LoopbackChannel>[];
+  final restarts = <String>[];
+  final trickled = <String>[];
 
   void silenceAll() {
     for (final channel in channels) {
       channel.silent = true;
+    }
+  }
+
+  void losePaths() {
+    for (final channel in channels.where((channel) => channel.isOpen)) {
+      channel.lost = true;
+      channel.stall();
     }
   }
 }
@@ -38,20 +48,57 @@ class LoopbackSession implements PeerSession {
   final LoopbackNetwork _network;
   final _channel = Completer<PeerChannel>();
   final LoopbackChannel _local = LoopbackChannel();
+  final _candidates = StreamController<String>.broadcast();
+  final received = <String>[];
   LoopbackSession? _remote;
+  bool trickle = false;
+
+  @override
+  Stream<String> get candidates => _candidates.stream;
+
+  void _gather(String id) {
+    if (!trickle) return;
+    scheduleMicrotask(() {
+      if (!_candidates.isClosed) _candidates.add('candidate-$id');
+    });
+  }
+
+  @override
+  Future<void> addCandidate(String candidate) async {
+    received.add(candidate);
+    _network.trickled.add(candidate);
+  }
+
+  @override
+  Future<String> restart() async {
+    final id = 'restart-${_network._next++}';
+    _network.restarts.add(id);
+    trickle = true;
+    _gather(id);
+    return id;
+  }
 
   @override
   Future<PeerChannel> get channel => _channel.future;
 
   @override
-  Future<String> createOffer() async {
+  Future<String> createOffer({bool trickle = false}) async {
     final id = 'offer-${_network._next++}';
     _network._offers[id] = this;
+    this.trickle = trickle;
+    _gather(id);
     return id;
   }
 
   @override
-  Future<String> acceptOffer(String sdp) async {
+  Future<String> acceptOffer(String sdp, {bool trickle = false}) async {
+    this.trickle = this.trickle || trickle;
+    if (sdp.startsWith('restart-')) {
+      if (_remote == null) throw StateError('no session to restart');
+      _gather('answer-$sdp');
+      return 'answer-$sdp';
+    }
+    _gather('answer-$sdp');
     final offerer = _network._offers.remove(sdp);
     if (offerer == null) throw StateError('unknown offer');
     _remote = offerer;
@@ -61,6 +108,12 @@ class LoopbackSession implements PeerSession {
 
   @override
   Future<void> acceptAnswer(String sdp) async {
+    if (sdp.startsWith('answer-restart-')) {
+      if (_network.restartsFail) return;
+      _local._recover();
+      _remote?._local._recover();
+      return;
+    }
     final remote = _remote;
     if (remote == null || _network.blocked) return;
     _local._peer = remote._local;
@@ -72,6 +125,7 @@ class LoopbackSession implements PeerSession {
   @override
   Future<void> close() async {
     if (!_channel.isCompleted) _channel.completeError(StateError('closed'));
+    await _candidates.close();
     await _local.close();
   }
 }
@@ -79,9 +133,28 @@ class LoopbackSession implements PeerSession {
 class LoopbackChannel implements PeerChannel {
   LoopbackChannel? _peer;
   bool silent = false;
+  bool lost = false;
+  bool _stalled = false;
   final _frames = StreamController<Object>.broadcast();
   final _stalls = StreamController<void>.broadcast();
+  final _recoveries = StreamController<void>.broadcast();
   final _closed = Completer<void>();
+
+  @override
+  Stream<void> get recoveries => _recoveries.stream;
+
+  @override
+  bool get stalled => _stalled;
+
+  void _recover() {
+    if (_closed.isCompleted) return;
+    final was = _stalled || lost;
+    lost = false;
+    _stalled = false;
+    if (was && !_recoveries.isClosed) _recoveries.add(null);
+  }
+
+  void recover() => _recover();
 
   @override
   Stream<Object> get frames => _frames.stream;
@@ -89,7 +162,10 @@ class LoopbackChannel implements PeerChannel {
   @override
   Stream<void> get stalls => _stalls.stream;
 
-  void stall() => _stalls.add(null);
+  void stall() {
+    _stalled = true;
+    if (!_stalls.isClosed) _stalls.add(null);
+  }
 
   @override
   Future<void> get closed => _closed.future;
@@ -104,7 +180,7 @@ class LoopbackChannel implements PeerChannel {
 
   void _deliver(Object frame) {
     final peer = _peer;
-    if (peer == null || peer._frames.isClosed || silent || peer.silent) return;
+    if (peer == null || peer._frames.isClosed || silent || peer.silent || lost || peer.lost) return;
     scheduleMicrotask(() {
       if (!peer._frames.isClosed) peer._frames.add(frame);
     });
