@@ -16,6 +16,7 @@ class WebRtcConnector implements PeerConnector {
         if (ice.urls.isNotEmpty) {'urls': ice.urls, 'username': ?ice.username, 'credential': ?ice.credential},
       ],
       'sdpSemantics': 'unified-plan',
+      'continualGatheringPolicy': 'gather_continually',
     });
     return _WebRtcSession(connection);
   }
@@ -26,7 +27,8 @@ class _WebRtcSession implements PeerSession {
     _connection.onDataChannel = _adopt;
     _connection.onIceCandidate = (candidate) {
       final text = candidate.candidate;
-      if (!_trickle || text == null || text.isEmpty || _candidates.isClosed) return;
+      if (text == null || text.isEmpty || _candidates.isClosed) return;
+      if (!text.contains(' typ host')) _settle?.call();
       _candidates.add(jsonEncode({'c': text, 'm': candidate.sdpMid, 'i': candidate.sdpMLineIndex}));
     };
     _connection.onConnectionState = (state) {
@@ -59,6 +61,8 @@ class _WebRtcSession implements PeerSession {
 
   static const _label = 'nullpeer';
   static const _gatherTimeout = Duration(seconds: 4);
+  static const _gatherQuiet = Duration(milliseconds: 500);
+  void Function()? _settle;
 
   final RTCPeerConnection _connection;
   final _channel = Completer<PeerChannel>();
@@ -94,7 +98,16 @@ class _WebRtcSession implements PeerSession {
       if (state == RTCIceGatheringState.RTCIceGatheringStateComplete && !gathered.isCompleted) gathered.complete();
     };
     if (_connection.iceGatheringState == RTCIceGatheringState.RTCIceGatheringStateComplete && !gathered.isCompleted) gathered.complete();
+    Timer? quiet;
+    _settle = () {
+      quiet?.cancel();
+      quiet = Timer(_gatherQuiet, () {
+        if (!gathered.isCompleted) gathered.complete();
+      });
+    };
     await gathered.future.timeout(_gatherTimeout, onTimeout: () {});
+    quiet?.cancel();
+    _settle = null;
     final description = await _connection.getLocalDescription();
     final sdp = description?.sdp;
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');

@@ -107,14 +107,16 @@ class RealtimeClient implements RealtimeTransport {
     if (_disposed || _channel != null) return;
     if (_current == RealtimeStatus.unauthorized || _current == RealtimeStatus.revoked) return;
     _setStatus(RealtimeStatus.connecting);
+    WebSocketChannel? channel;
     try {
-      final channel = _connector(uri);
+      channel = _connector(uri);
       _channel = channel;
       await channel.ready;
+      if (_channel != channel) return;
       _subscription = channel.stream.listen(_onData, onDone: _onClosed, onError: (_) => _onClosed());
       _write(RealtimeEvent(type: 'auth', payload: {'token': token(), 'device_id': deviceId, 'status': presence}));
     } on Object {
-      _onClosed();
+      if (_channel == channel) _onClosed();
     }
   }
 
@@ -164,6 +166,18 @@ class RealtimeClient implements RealtimeTransport {
     final channel = _channel;
     _channel = null;
     channel?.sink.close();
+  }
+
+  void networkChanged() {
+    if (_disposed || _current == RealtimeStatus.unauthorized || _current == RealtimeStatus.revoked) return;
+    _retry?.cancel();
+    _retry = null;
+    _attempts = 0;
+    if (_channel != null) {
+      _close();
+      _setStatus(RealtimeStatus.disconnected);
+    }
+    unawaited(connect());
   }
 
   void _scheduleRetry() {

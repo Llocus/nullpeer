@@ -44,6 +44,7 @@ class _Link {
   bool restarting = false;
   DateTime? restartedAt;
   DateTime? stalledAt;
+  DateTime keptAt = DateTime.now();
 
   bool get isOpen => channel?.isOpen ?? false;
 }
@@ -68,6 +69,7 @@ class PeerTransport implements RealtimeTransport {
     this.cachedLinks = 3,
     this.backgroundCache = const Duration(minutes: 3),
     this.foregroundIdle = const Duration(minutes: 15),
+    this.keepAlive = const Duration(seconds: 25),
   }) {
     _idleSweep = Timer.periodic(idleSweep, (_) => unawaited(closeIdle()));
     _subscriptions
@@ -88,7 +90,7 @@ class PeerTransport implements RealtimeTransport {
   static const helloInterval = Duration(seconds: 8);
   static const signalMaxAge = Duration(minutes: 2);
   static const idleAfter = Duration(seconds: 20);
-  static const idleSweep = Duration(seconds: 30);
+  static const idleSweep = Duration(seconds: 10);
   static const maxFrameLength = 256 << 10;
   static const pingType = 'link_ping';
   static const pongType = 'link_pong';
@@ -193,6 +195,7 @@ class PeerTransport implements RealtimeTransport {
   final int cachedLinks;
   final Duration backgroundCache;
   final Duration foregroundIdle;
+  final Duration keepAlive;
   final Set<String> _trickles = {};
   final Map<String, (DateTime, List<String>)> _pendingCandidates = {};
   final Map<String, (int, DateTime)> _quiet = {};
@@ -241,7 +244,7 @@ class PeerTransport implements RealtimeTransport {
   }
 
   void networkChanged() {
-    if (_disposed || _background) return;
+    if (_disposed || _background || !_relay.isConnected) return;
     for (final link in _links.values.toList()) {
       if (!link.isOpen) continue;
       if (_canRestart(link)) {
@@ -335,6 +338,18 @@ class PeerTransport implements RealtimeTransport {
       if (at.difference(link.lastActive) >= limit) await _drop(link);
     }
     _pendingCandidates.removeWhere((_, entry) => at.difference(entry.$1) > pendingCandidatesFor);
+    if (!_background) keepLinksAlive(now: at);
+  }
+
+  void keepLinksAlive({DateTime? now}) {
+    final at = now ?? DateTime.now();
+    for (final link in _links.values.toList()) {
+      if (!link.isOpen || link.awaitingSince != null || link.channel!.stalled) continue;
+      final last = link.lastActive.isAfter(link.keptAt) ? link.lastActive : link.keptAt;
+      if (at.difference(last) < keepAlive) continue;
+      link.keptAt = at;
+      _probe(link);
+    }
   }
 
   bool _canRestart(_Link link) => trickle && _relay.isConnected && _trickles.contains(_key(link.userId, link.deviceId));
@@ -361,7 +376,7 @@ class PeerTransport implements RealtimeTransport {
   }
 
   void _queueCandidate(_Link link, String candidate) {
-    if (link.outgoing.length >= maxCandidates) return;
+    if (!trickle || !_trickles.contains(_key(link.userId, link.deviceId)) || link.outgoing.length >= maxCandidates) return;
     link.outgoing.add(candidate);
     _sendCandidates(link);
   }
@@ -633,10 +648,11 @@ class PeerTransport implements RealtimeTransport {
   void _onFrame(_Link link, Object frame) {
     final probed = link.probedAt;
     if (probed != null) link.rtt = DateTime.now().difference(probed);
-    link.lastActive = DateTime.now();
     link.awaitingSince = null;
     link.probedAt = null;
+    link.keptAt = DateTime.now();
     if (frame is Uint8List) {
+      link.lastActive = DateTime.now();
       if (!_control.isClosed) _control.add(PeerFrame(userId: link.userId, deviceId: link.deviceId, binary: frame));
       return;
     }
@@ -655,6 +671,7 @@ class PeerTransport implements RealtimeTransport {
       return;
     }
     if (type == pongType) return;
+    link.lastActive = DateTime.now();
     final payload = decoded['payload'];
     if (type.startsWith(controlPrefix)) {
       if (payload is Map && !_control.isClosed) {

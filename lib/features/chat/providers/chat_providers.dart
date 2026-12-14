@@ -140,6 +140,12 @@ class ChatState {
 class ChatController extends Notifier<ChatState> {
   ChatService? _service;
   RealtimeClient? _client;
+
+  void _networkChanged() {
+    _client?.networkChanged();
+    _transport?.networkChanged();
+  }
+
   String _userId = '';
   PresenceStatus _ownPresence = PresenceStatus.online;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
@@ -273,7 +279,7 @@ class ChatController extends Notifier<ChatState> {
       connector: ref.read(peerConnectorProvider),
       ice: () => _iceConfig(api, session.userId),
     );
-    _network = networkChanges().listen((_) => _transport?.networkChanged());
+    _network = networkChanges().listen((_) => _networkChanged());
     final exchange = BlobExchange(transport, ref.read(mediaVaultProvider));
     media.attach(exchange);
     final service = ChatService(
@@ -883,7 +889,7 @@ class ChatController extends Notifier<ChatState> {
       unawaited(_network?.cancel());
       _network = null;
     } else if (_transport != null) {
-      _network ??= networkChanges().listen((_) => _transport?.networkChanged());
+      _network ??= networkChanges().listen((_) => _networkChanged());
     }
     _client?.background = idle;
     _transport?.background = idle;

@@ -98,6 +98,7 @@ void main() {
     Duration? quietMaxIdle,
     bool trickle = true,
     Duration? restartAfter,
+    Duration? keepAlive,
   }) {
     final relay = hub.join(user.id, user.identity.deviceId);
     final connector = LoopbackConnector(network);
@@ -117,6 +118,7 @@ void main() {
       quietMaxIdle: quietMaxIdle ?? const Duration(hours: 1),
       trickle: trickle,
       restartAfter: restartAfter ?? const Duration(milliseconds: 100),
+      keepAlive: keepAlive ?? const Duration(seconds: 25),
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
     final source = FlippingSource(store);
@@ -679,6 +681,60 @@ void main() {
       expect(a.transport.openLinks, 1);
       await a.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 16)));
       expect(a.transport.openLinks, 0);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('an idle link that died is found by a light ping and replaced before the next message', () async {
+      final a = peer(alice, keepAlive: const Duration(milliseconds: 200));
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      final first = network.channels.where((channel) => channel.isOpen).toList();
+      network.silenceAll();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await a.transport.closeIdle();
+      await until(() => first.every((channel) => !channel.isOpen) && a.transport.openLinks == 1, rounds: 200);
+      expect(first.every((channel) => !channel.isOpen), isTrue);
+      expect(a.transport.openLinks, 1);
+      expect(a.transport.send('message', targetId: 'bob', targetDeviceId: bob.identity.deviceId, payload: {'x': 'fresh'}), isTrue);
+      await settle();
+      expect(b.received.where((event) => event.type == 'message').single.data['x'], 'fresh');
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('keepalive pings check a healthy link directly and do not keep it in the cache forever', () async {
+      final a = peer(alice, keepAlive: const Duration(milliseconds: 100));
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      final relayed = hub.relayed.length;
+      for (var round = 0; round < 5; round++) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        a.transport.keepLinksAlive();
+        await settle();
+      }
+      expect(a.transport.openLinks, 1);
+      expect(hub.relayed.length, relayed, reason: 'a healthy link is checked directly, without the server');
+      await a.transport.closeIdle(now: DateTime.now().add(const Duration(minutes: 16)));
+      expect(a.transport.openLinks, 0);
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('in the background idle links are not pinged', () async {
+      final a = peer(alice, keepAlive: const Duration(milliseconds: 100));
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      a.transport.background = true;
+      network.silenceAll();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await a.transport.closeIdle();
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      expect(a.transport.openLinks, 1, reason: 'nothing was sent, so nothing noticed the dead link');
       await a.transport.dispose();
       await b.transport.dispose();
     });

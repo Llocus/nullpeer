@@ -89,4 +89,39 @@ void main() {
       await client.dispose();
     }
   });
+
+  testWidgets('a network change opens a fresh connection to the server right away instead of waiting out the backoff', (tester) async {
+    {
+      final sockets = <FakeSocket>[];
+      final client = RealtimeClient(uri: Uri.parse('ws://test'), token: () => 't', deviceId: 'd', connector: (_) => (sockets..add(FakeSocket())).last);
+      final statuses = <RealtimeStatus>[];
+      client.statusChanges.listen(statuses.add);
+      unawaited(client.connect());
+      await tester.pump();
+      sockets.last.incoming.add(jsonEncode({'type': 'ready'}));
+      await tester.pump();
+      expect(client.isConnected, isTrue);
+
+      client.networkChanged();
+      await tester.pump();
+      expect(sockets, hasLength(2));
+      expect(sockets.last.sink.sent.single['type'], 'auth');
+      sockets.last.incoming.add(jsonEncode({'type': 'ready'}));
+      await tester.pump();
+      expect(client.isConnected, isTrue);
+      expect(statuses.where((status) => status == RealtimeStatus.connected), hasLength(2));
+
+      unawaited(sockets.first.incoming.close());
+      await tester.pump();
+      expect(client.isConnected, isTrue, reason: 'the old socket closing late does not drop the new one');
+
+      unawaited(sockets.last.incoming.close());
+      await tester.pump();
+      expect(client.isConnected, isFalse);
+      client.networkChanged();
+      await tester.pump();
+      expect(sockets, hasLength(3), reason: 'a network change skips the retry wait');
+      await client.dispose();
+    }
+  });
 }
