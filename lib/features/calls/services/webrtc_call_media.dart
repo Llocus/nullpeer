@@ -10,6 +10,7 @@ import '../models/media_settings.dart';
 import '../widgets/screen_self_view.dart';
 import 'call_media.dart';
 import 'noise_reduction.dart';
+import '../../../core/realtime/candidate_filter.dart';
 
 String? _negotiatedMid(RTCRtpTransceiver transceiver) {
   try {
@@ -293,7 +294,7 @@ class _WebRtcCallLink implements CallLink {
     await gathered.future.timeout(_gatherTimeout, onTimeout: () {});
     final sdp = (await _connection.getLocalDescription())?.sdp;
     if (sdp == null) throw StateError('missing local description');
-    return sdp;
+    return CandidateFilter.sdp(sdp);
   }
 
   @override
@@ -563,7 +564,7 @@ Future<String> _gathered(RTCPeerConnection connection) async {
   await gathered.future.timeout(const Duration(seconds: 4), onTimeout: () {});
   final sdp = (await connection.getLocalDescription())?.sdp;
   if (sdp == null) throw StateError('missing local description');
-  return sdp;
+  return CandidateFilter.sdp(sdp);
 }
 
 Future<void> _stopStream(MediaStream? stream) async {

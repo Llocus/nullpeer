@@ -8,6 +8,7 @@ import '../../../core/realtime/realtime_client.dart';
 import 'key_directory.dart';
 import 'message_cipher.dart';
 import '../../../core/time/network_clock.dart';
+import '../../../core/realtime/candidate_filter.dart';
 
 class PeerFrame {
   const PeerFrame({required this.userId, required this.deviceId, this.type = '', this.data = const {}, this.binary});
@@ -47,6 +48,7 @@ class _Link {
   DateTime? stalledAt;
   DateTime keptAt = DateTime.now();
   bool answered = false;
+  CandidateFilter filter = CandidateFilter();
   bool responsive = false;
 
   bool get isOpen => channel?.isOpen ?? false;
@@ -100,6 +102,7 @@ class PeerTransport implements RealtimeTransport {
   static const helloGrace = Duration(seconds: 5);
   static const candidateBatch = Duration(milliseconds: 150);
   static const maxCandidates = 32;
+  static const maxGathered = 256;
   static const pendingCandidatesFor = Duration(seconds: 30);
   static const restartEvery = Duration(seconds: 4);
   static const silentLimit = Duration(seconds: 45);
@@ -432,6 +435,7 @@ class PeerTransport implements RealtimeTransport {
     }
     link.restarting = true;
     link.described = false;
+    link.filter = CandidateFilter();
     try {
       final sdp = await link.session.restart();
       await _signal(link.userId, link.deviceId, {'kind': 'restart', 'sid': link.sessionId, 'sdp': sdp});
@@ -444,8 +448,18 @@ class PeerTransport implements RealtimeTransport {
     }
   }
 
+  static String _candidateText(String candidate) {
+    try {
+      final decoded = jsonDecode(candidate);
+      final text = decoded is Map ? decoded['c'] : null;
+      return text is String ? text : candidate;
+    } on FormatException {
+      return candidate;
+    }
+  }
+
   void _queueCandidate(_Link link, String candidate) {
-    if (!trickle || !_trickles.contains(_key(link.userId, link.deviceId)) || link.outgoing.length >= maxCandidates) return;
+    if (!trickle || !_trickles.contains(_key(link.userId, link.deviceId)) || link.outgoing.length >= maxGathered) return;
     link.outgoing.add(candidate);
     _sendCandidates(link);
   }
@@ -455,8 +469,9 @@ class PeerTransport implements RealtimeTransport {
     link.flush = Timer(candidateBatch, () {
       link.flush = null;
       if (_links[_key(link.userId, link.deviceId)] != link || link.outgoing.isEmpty) return;
-      final batch = [...link.outgoing];
+      final batch = link.filter.select(link.outgoing, text: _candidateText).take(maxCandidates).toList();
       link.outgoing.clear();
+      if (batch.isEmpty) return;
       unawaited(_signal(link.userId, link.deviceId, {'kind': 'candidates', 'sid': link.sessionId, 'list': batch}));
     });
   }
@@ -896,6 +911,7 @@ class PeerTransport implements RealtimeTransport {
         }
         link.answered = true;
         link.described = false;
+        link.filter = CandidateFilter();
         link.restartedAt = DateTime.now();
         try {
           await _signal(user, device, {'kind': 'restarted', 'sid': link.sessionId, 'sdp': await link.session.acceptOffer(sdp, trickle: true)});

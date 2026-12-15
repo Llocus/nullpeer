@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'peer_link.dart';
+import 'candidate_filter.dart';
 
 class WebRtcConnector implements PeerConnector {
   const WebRtcConnector();
@@ -112,7 +113,7 @@ class _WebRtcSession implements PeerSession {
     final description = await _connection.getLocalDescription();
     final sdp = description?.sdp;
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
-    return sdp;
+    return CandidateFilter.sdp(sdp);
   }
 
   Future<T> _guard<T>(Future<T> Function() action) async {
@@ -131,7 +132,7 @@ class _WebRtcSession implements PeerSession {
     if (!_trickle) return _localDescription();
     final sdp = (await _connection.getLocalDescription())?.sdp;
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
-    return sdp;
+    return CandidateFilter.sdp(sdp);
   }
 
   Future<void> _setRemote(String sdp, String type) async {
