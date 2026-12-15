@@ -38,8 +38,9 @@ class BlobExchange {
   final Map<(String, String), DateTime> _busyUntil = {};
   static const busyMemory = Duration(minutes: 2);
 
-  static const chunkSize = 16 << 10;
-  static const highWater = 256 << 10;
+  static const chunkSize = 64 << 10;
+  static const highWater = 2 << 20;
+  static const checkQueueEvery = 512 << 10;
   static const linkWait = Duration(seconds: 12);
   static const stallTimeout = Duration(seconds: 30);
   static const maxSegmentsPerRequest = 16;
@@ -280,10 +281,11 @@ class BlobExchange {
         ..setRange(0, 16, header)
         ..setRange(16, 16 + end - offset, bytes, offset);
       if (_stopped.remove('$user|$device|$blobId') || !_transport.sendBinary(user, device, chunk)) return;
+      if (end % checkQueueEvery != 0 && end != bytes.length) continue;
       var waited = 0;
-      while (_transport.bufferedAmount(user, device) > highWater) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        if ((waited += 20) > stallTimeout.inMilliseconds || _transport.openDevices(user).isEmpty) return;
+      while (await _transport.queued(user, device) > highWater) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        if ((waited += 10) > stallTimeout.inMilliseconds || _transport.openDevices(user).isEmpty) return;
       }
     }
     _transport.sendControl(user, device, 'blob_end', reply);

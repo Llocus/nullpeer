@@ -23,6 +23,7 @@ abstract interface class PeerChannel {
   bool get stalled;
   bool get isOpen;
   int get bufferedAmount;
+  Future<int> queued();
   void sendText(String text);
   void sendBinary(Uint8List bytes);
   Future<void> close();

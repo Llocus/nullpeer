@@ -18,6 +18,7 @@ import 'chat_history.dart';
 import 'key_directory.dart';
 import 'message_cipher.dart';
 import 'whatsapp_import_service.dart';
+import '../../../core/time/network_clock.dart';
 
 enum ChatSignal { friendsChanged, profileChanged }
 
@@ -89,7 +90,7 @@ class ChatService {
   final Map<String, int> _groupSince = {};
   void Function(Set<String> members)? onGroupMembers;
   final Map<String, ExtensionHandler> _extensions = {};
-  DateTime Function() now = DateTime.now;
+  DateTime Function() now = NetworkClock.now;
   final _changes = StreamController<void>.broadcast();
   final _signals = StreamController<ChatSignal>.broadcast();
   final _contactsOnline = StreamController<String>.broadcast();
@@ -220,7 +221,7 @@ class ChatService {
     final message = ChatMessage(
       id: _newId(),
       text: trimmed,
-      sentAt: DateTime.now().millisecondsSinceEpoch,
+      sentAt: now().millisecondsSinceEpoch,
       senderId: userId,
       status: DeliveryStatus.pending,
       attachment: attachment,
@@ -239,7 +240,7 @@ class ChatService {
     final current = message(peerId, messageId);
     final location = current?.content;
     if (current == null || current.senderId != userId || current.deleted || location is! LocationContent) return;
-    final at = DateTime.now().millisecondsSinceEpoch;
+    final at = now().millisecondsSinceEpoch;
     final next = location.updated(latitude: latitude, longitude: longitude, accuracy: accuracy, at: at, end: end);
     if (next == null) return;
     _replace(peerId, messageId, (message) => message.copyWith(content: next));
@@ -277,7 +278,7 @@ class ChatService {
     final current = message(peerId, messageId);
     final editable = current != null && current.senderId == userId && !current.deleted;
     if (!editable || trimmed.isEmpty || trimmed.length > maxTextLength || trimmed == current.text) return;
-    final editedAt = DateTime.now().millisecondsSinceEpoch;
+    final editedAt = now().millisecondsSinceEpoch;
     _replace(peerId, messageId, (message) => message.copyWith(text: trimmed, editedAt: editedAt));
     await _operate(peerId, 'message_edit', {'message_id': messageId, 'text': trimmed, 'edited_at': editedAt});
   }

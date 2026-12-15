@@ -10,6 +10,7 @@ import '../models/group_call.dart';
 import 'call_media.dart';
 import 'call_service.dart';
 import 'peer_volumes.dart';
+import '../../../core/time/network_clock.dart';
 
 class GroupCallService {
   GroupCallService({
@@ -30,7 +31,7 @@ class GroupCallService {
     this.linkWait = const Duration(seconds: 12),
     this.aliveEvery = const Duration(seconds: 60),
     PeerVolumes? volumes,
-  }) : _now = now ?? DateTime.now,
+  }) : _now = now ?? NetworkClock.now,
        volumes = volumes ?? PeerVolumes() {
     _subscription = _transport.events.listen(_onEvent);
     _volumeChanges = this.volumes.changes.listen((user) {

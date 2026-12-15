@@ -178,6 +178,9 @@ class LoopbackChannel implements PeerChannel {
   @override
   int get bufferedAmount => buffered;
 
+  @override
+  Future<int> queued() async => buffered;
+
   void _deliver(Object frame) {
     final peer = _peer;
     if (peer == null || peer._frames.isClosed || silent || peer.silent || lost || peer.lost) return;

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'i18n/translations.dart';
+import 'time/network_clock.dart';
 
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.errorCode);
@@ -50,8 +51,10 @@ class ApiClient {
 
   Future<http.Response> _send(http.Request request, {String? bearer, Duration? limit}) async {
     final http.Response response;
+    final sent = DateTime.now();
     try {
       response = await http.Response.fromStream(await _client.send(request).timeout(limit ?? timeout));
+      NetworkClock.observe(response.headers['date'], sent: sent, received: DateTime.now());
     } on TimeoutException {
       throw const ApiException(0, 'ERR_TIMEOUT');
     } on http.ClientException {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
@@ -263,6 +264,16 @@ class _WebRtcChannel implements PeerChannel {
 
   @override
   int get bufferedAmount => _raw.bufferedAmount ?? 0;
+
+  @override
+  Future<int> queued() async {
+    if (kIsWeb || _closed.isCompleted) return bufferedAmount;
+    try {
+      return await _raw.getBufferedAmount();
+    } on Object {
+      return bufferedAmount;
+    }
+  }
 
   @override
   void sendText(String text) => _raw.send(RTCDataChannelMessage(text));

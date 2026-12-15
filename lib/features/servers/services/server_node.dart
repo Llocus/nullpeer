@@ -15,6 +15,7 @@ import '../protocol/channel_message.dart';
 import '../protocol/member_proof.dart';
 import '../protocol/server_state.dart';
 import '../protocol/signatures.dart';
+import '../../../core/time/network_clock.dart';
 
 abstract interface class ServerLink {
   String get userId;
@@ -115,7 +116,7 @@ class ServerNode {
     this.verify = verifySignature,
     this.maintenanceEvery = const Duration(seconds: 15),
   }) : _state = initialState,
-       _now = now ?? DateTime.now,
+       _now = now ?? NetworkClock.now,
        _key = SecretKey(base64Decode(config.key));
 
   final ServerConfig config;

@@ -8,6 +8,7 @@ import '../../chat/services/message_cipher.dart';
 import '../models/call.dart';
 import 'call_media.dart';
 import 'peer_volumes.dart';
+import '../../../core/time/network_clock.dart';
 
 class CallEnded {
   const CallEnded(this.call, this.reason);
@@ -33,7 +34,7 @@ class CallService {
     this.ringTimeout = const Duration(seconds: 45),
     this.linkWait = const Duration(seconds: 12),
     PeerVolumes? volumes,
-  }) : _now = now ?? DateTime.now {
+  }) : _now = now ?? NetworkClock.now {
     this.volumes = volumes ?? PeerVolumes();
     _subscription = _transport.events.listen(_onEvent);
     _volumeChanges = this.volumes.changes.listen((user) {

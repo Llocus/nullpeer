@@ -7,6 +7,7 @@ import '../../../core/realtime/peer_link.dart';
 import '../../../core/realtime/realtime_client.dart';
 import 'key_directory.dart';
 import 'message_cipher.dart';
+import '../../../core/time/network_clock.dart';
 
 class PeerFrame {
   const PeerFrame({required this.userId, required this.deviceId, this.type = '', this.data = const {}, this.binary});
@@ -516,6 +517,8 @@ class PeerTransport implements RealtimeTransport {
 
   int bufferedAmount(String user, String device) => _links[_key(user, device)]?.channel?.bufferedAmount ?? 0;
 
+  Future<int> queued(String user, String device) async => await _links[_key(user, device)]?.channel?.queued() ?? 0;
+
   bool sendControl(String user, String device, String type, Map<String, dynamic> data) {
     final link = _links[_key(user, device)];
     final channel = link?.channel;
@@ -620,7 +623,7 @@ class PeerTransport implements RealtimeTransport {
       return;
     }
     if (target == null) return;
-    final sealed = await _cipher.encrypt(user, target, {...body, 'at': DateTime.now().millisecondsSinceEpoch, if (trickle) 'tr': 1});
+    final sealed = await _cipher.encrypt(user, target, {...body, 'at': NetworkClock.now().millisecondsSinceEpoch, if (trickle) 'tr': 1});
     _relay.send(signalType, targetId: user, targetDeviceId: device, payload: sealed);
     if (const {'hello', 'offer', 'restart', 'restart_please'}.contains(body['kind'])) {
       _awaitingReply.putIfAbsent(_key(user, device), DateTime.now);
@@ -825,7 +828,7 @@ class PeerTransport implements RealtimeTransport {
     if (sender == null) return;
     final body = await _cipher.decrypt(user, sender, event.payload);
     final at = body?['at'];
-    if (body == null || at is! int || DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at)).abs() > signalMaxAge) return;
+    if (body == null || at is! int || NetworkClock.now().difference(DateTime.fromMillisecondsSinceEpoch(at)).abs() > signalMaxAge) return;
     final key = _key(user, device);
     _quiet.remove(key);
     if (trickle && body['tr'] == 1) _trickles.add(key);
@@ -836,7 +839,7 @@ class PeerTransport implements RealtimeTransport {
         final existing = _links[key];
         if (existing != null && existing.isOpen && DateTime.now().difference(existing.openedAt) < helloGrace) return;
         if (existing != null && !existing.isOpen) {
-          final sentAfter = at > existing.startedAt.millisecondsSinceEpoch;
+          final sentAfter = at > NetworkClock.ofLocal(existing.startedAt).millisecondsSinceEpoch;
           if (!sentAfter && DateTime.now().difference(existing.startedAt) < helloInterval) return;
         }
         if (existing != null) await _drop(existing);
