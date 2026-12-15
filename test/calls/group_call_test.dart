@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/chat_test.dart' show Directory, TestUser;
 import '../support/loopback.dart';
-import 'call_service_test.dart' show FakeMedia;
+import 'call_service_test.dart' show FakeMedia, FakePeer;
 
 const group = 'grp_0123456789abcdef01234567';
 
@@ -130,6 +130,31 @@ void main() {
     expect(c.records.single.result, CallResult.answered);
     expect(a.calls.call!.participants.values.map((participant) => participant.userId), ['bob']);
     expect(c.media.locals.single.closed, isTrue);
+  });
+
+  test('each person in a group call plays at the volume chosen for them and follows changes', () async {
+    a.calls.volumes
+      ..setVoice('bob', 1.7)
+      ..setStream('carol', 0.3);
+    expect(await a.calls.start(group, CallKind.voice), isTrue);
+    await pump();
+    expect(await b.calls.join(), isTrue);
+    await pump();
+    expect(await c.calls.join(), isTrue);
+    await pump();
+    FakePeer peerOf(String user) => a.calls.peer(a.calls.call!.participants.values.firstWhere((participant) => participant.userId == user).key)! as FakePeer;
+    expect((peerOf('bob').volume, peerOf('bob').streamVolume), (1.7, 1.0));
+    expect((peerOf('carol').volume, peerOf('carol').streamVolume), (1.0, 0.3));
+
+    a.calls.volumes.setVoice('carol', 0.0);
+    await pump();
+    expect(peerOf('carol').volume, 0.0);
+    expect(peerOf('bob').volume, 1.7);
+    for (final member in [b, c]) {
+      for (final peer in member.media.locals.single.peers) {
+        expect((peer.volume, peer.streamVolume), (1.0, 1.0));
+      }
+    }
   });
 
   test('saved microphone and headset choices apply when joining', () async {

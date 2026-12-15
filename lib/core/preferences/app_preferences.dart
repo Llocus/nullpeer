@@ -175,6 +175,10 @@ class AppPreferences {
 
   Future<void> setMessageSpacing(String value) => _preferences.setString('nullpeer.message_spacing', value);
 
+  String? peerVolumes(String userId) => _preferences.getString(_userKey(userId, 'peer_volumes'));
+
+  Future<void> setPeerVolumes(String userId, String value) => _preferences.setString(_userKey(userId, 'peer_volumes'), value);
+
   String? get mediaSettings => _preferences.getString('nullpeer.media_settings');
 
   Future<void> setMediaSettings(String value) => _preferences.setString('nullpeer.media_settings', value);

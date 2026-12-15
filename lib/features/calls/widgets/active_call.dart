@@ -15,6 +15,7 @@ import '../../chat/providers/chat_providers.dart';
 import '../models/call.dart';
 import '../providers/call_providers.dart';
 import 'fullscreen_stream.dart';
+import 'peer_volume.dart';
 
 String formatCallDuration(Duration duration) {
   final hours = duration.inHours;
@@ -136,6 +137,7 @@ class _ActiveCallViewState extends ConsumerState<ActiveCallView> {
           final controlsHeight = wide ? 104.0 : 120.0;
           final topHeight = 64.0 * MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
           final name = contact?.name ?? tx(en: 'Friend', pt: 'Amigo', es: 'Amigo');
+          final volumes = controller.volumes;
           final showBars = !_fullscreen || _showFullscreenControls;
 
           Widget stage;
@@ -161,8 +163,23 @@ class _ActiveCallViewState extends ConsumerState<ActiveCallView> {
                       title: call.remoteScreenSharing
                           ? tx(en: '$name’s screen', pt: 'Tela de $name', es: 'Pantalla de $name')
                           : tx(en: '$name’s video', pt: 'Vídeo de $name', es: 'Video de $name'),
+                      controls: volumes == null
+                          ? null
+                          : VolumeSlider(
+                              label: call.remoteScreenSharing
+                                  ? tx(en: 'Stream volume', pt: 'Volume da transmissão', es: 'Volumen de la transmisión')
+                                  : tx(en: 'Voice volume', pt: 'Volume da voz', es: 'Volumen de la voz'),
+                              icon: Icons.volume_up_rounded,
+                              volumes: volumes,
+                              userId: call.peerId,
+                              stream: call.remoteScreenSharing,
+                              compact: true,
+                            ),
                     )
                   : null,
+              onVolume: volumes == null
+                  ? null
+                  : () => showPeerVolume(context, volumes: volumes, userId: call.peerId, name: name, streaming: call.remoteScreenSharing),
               onTap: _grid ? null : () => setState(() => _swapFocus = false),
             );
 
@@ -650,8 +667,10 @@ class _Tile extends StatelessWidget {
     this.italic = false,
     this.onTap,
     this.onFullscreen,
+    this.onVolume,
   });
 
+  final VoidCallback? onVolume;
   final String name;
   final double radius;
   final Widget? video;
@@ -713,6 +732,24 @@ class _Tile extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (onVolume != null)
+                Positioned(
+                  top: 8,
+                  left: onFullscreen != null && video != null ? (compact ? 40 : 48) : 8,
+                  child: Material(
+                    color: Colors.black54,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      key: const ValueKey('call_tile_volume'),
+                      iconSize: compact ? 16 : 20,
+                      padding: const EdgeInsets.all(6),
+                      constraints: const BoxConstraints(),
+                      tooltip: tx(en: 'Volume', pt: 'Volume', es: 'Volumen'),
+                      icon: const Icon(Icons.volume_up_rounded, color: Colors.white),
+                      onPressed: onVolume,
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 8,
                 right: 8,
@@ -729,8 +766,8 @@ class _Tile extends StatelessWidget {
         ),
       ),
     );
-    if (onTap != null) {
-      return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: content);
+    if (onTap != null || onVolume != null) {
+      return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, onSecondaryTap: onVolume, onLongPress: onVolume, child: content);
     }
     return content;
   }

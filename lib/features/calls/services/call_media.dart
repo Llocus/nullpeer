@@ -35,6 +35,7 @@ abstract interface class PeerMedia {
   Future<String> answer(String offer);
   Future<void> complete(String answer);
   Future<void> setVolume(double volume);
+  Future<void> setStreamVolume(double volume);
   Future<AudioLevels> audioLevels();
   Widget view({required bool contain});
   Future<void> close();
@@ -50,6 +51,8 @@ abstract interface class CallLink {
   Future<bool> setCamera(bool enabled);
   Future<bool> setScreen(bool enabled);
   void setDeafened(bool deafened);
+  Future<void> setVolume(double volume);
+  Future<void> setStreamVolume(double volume);
   Widget localView();
   Widget remoteView({required bool contain});
   Future<void> close();

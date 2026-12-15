@@ -76,6 +76,7 @@ import '../../settings/providers/appearance_provider.dart';
 import '../../settings/services/theme_sync.dart';
 import '../../calls/providers/soundboard_providers.dart';
 import '../../calls/services/soundboard_service.dart';
+import '../../calls/services/peer_volumes.dart';
 import 'expression_providers.dart';
 import 'friends_providers.dart';
 import '../services/image_depth.dart';
@@ -294,7 +295,12 @@ class ChatController extends Notifier<ChatState> {
       linkOpen: transport.linkOpen,
       wake: transport.wake,
     )..readReceipts = preferences.readReceipts(session.userId);
+    final volumes = PeerVolumes(
+      saved: preferences.peerVolumes(session.userId),
+      save: (encoded) => unawaited(preferences.setPeerVolumes(session.userId, encoded)),
+    );
     final calls = CallService(
+      volumes: volumes,
       userId: session.userId,
       transport: transport,
       keys: keys,
@@ -308,6 +314,7 @@ class ChatController extends Notifier<ChatState> {
       audioDefaults: () => ref.read(audioPreferenceProvider),
     );
     final groupCalls = GroupCallService(
+      volumes: volumes,
       userId: session.userId,
       transport: transport,
       keys: keys,
@@ -429,6 +436,7 @@ class ChatController extends Notifier<ChatState> {
       signer: MasterKey.fromBase64(session.masterPrivateKey).sign,
       media: ref.read(callMediaProvider),
       ice: () => _iceConfig(api, session.userId),
+      volumes: volumes,
       busy: () => calls.call != null || (groupCalls.call?.joined ?? false),
       onSound: (sound) {
         if (ref.read(appPreferencesProvider).messageSound(session.userId)) {

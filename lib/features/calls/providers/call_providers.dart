@@ -12,6 +12,7 @@ import '../../lock/lock_screen.dart';
 import '../models/call.dart';
 import '../services/call_media.dart';
 import '../services/call_service.dart';
+import '../services/peer_volumes.dart';
 import '../services/system_call_alert.dart';
 import 'device_controls.dart';
 import '../../home/home_navigation.dart';
@@ -64,6 +65,7 @@ class CallController extends Notifier<Call?> {
 
   Stream<CallEnded> get ended => _ended.stream;
   CallService? get service => _service;
+  PeerVolumes? get volumes => _service?.volumes;
   CallMediaException? get lastMediaError => _service?.lastMediaError;
 
   @override

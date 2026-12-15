@@ -11,6 +11,7 @@ import 'package:nullpeer/features/calls/widgets/active_call.dart';
 import 'package:nullpeer/features/calls/widgets/call_history.dart';
 import 'package:nullpeer/features/calls/widgets/group_call.dart';
 import 'package:nullpeer/features/calls/widgets/incoming_call.dart';
+import 'package:nullpeer/features/calls/services/peer_volumes.dart';
 import 'package:nullpeer/features/chat/providers/chat_providers.dart';
 import 'package:nullpeer/features/chat/providers/friends_providers.dart';
 import 'package:nullpeer/features/chat/widgets/chat_area.dart';
@@ -45,6 +46,10 @@ class FakeCalls extends CallController {
   FakeCalls([this.initial]);
 
   final Call? initial;
+  final peerVolumes = PeerVolumes();
+
+  @override
+  PeerVolumes? get volumes => peerVolumes;
   final started = <(String, CallKind)>[];
   var hungUp = 0;
 
@@ -201,6 +206,42 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('call_exit_fullscreen')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const ValueKey('call_exit_fullscreen')), findsNothing);
+  });
+
+  testWidgets('the friend tile opens voice and stream volume up to 200%', (tester) async {
+    final calls = FakeCalls(
+      Call(
+        id: 'b' * 24,
+        peerId: 'bob',
+        kind: CallKind.video,
+        outgoing: true,
+        phase: CallPhase.active,
+        startedAt: DateTime.now().millisecondsSinceEpoch,
+        remoteScreenSharing: true,
+      ),
+    );
+    await tester.pumpWidget(wrap(const ActiveCallView(), calls: calls));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byKey(const ValueKey('call_tile_volume')).first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('peer_volume_dialog')), findsOneWidget);
+    expect(find.text('Voice volume'), findsOneWidget);
+    expect(find.text('Stream volume'), findsOneWidget);
+    expect(find.text('100%'), findsNWidgets(2));
+
+    final voice = find.descendant(of: find.byKey(const ValueKey('peer_voice_volume')), matching: find.byType(Slider));
+    await tester.drag(voice, const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(calls.peerVolumes.voice('bob'), 2.0);
+    expect(find.text('200%'), findsOneWidget);
+
+    final stream = find.descendant(of: find.byKey(const ValueKey('peer_stream_volume')), matching: find.byType(Slider));
+    await tester.drag(stream, const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(calls.peerVolumes.stream('bob'), 0.0);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('GroupCallView cycles layouts and toggles fullscreen', (tester) async {

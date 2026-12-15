@@ -54,6 +54,51 @@ class RemoteStream {
   }
 }
 
+Future<RTCRtpTransceiver> _addStreamAudio(RTCPeerConnection connection, MediaStream microphone) => connection.addTransceiver(
+  kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
+  init: RTCRtpTransceiverInit(direction: TransceiverDirection.SendRecv, streams: [microphone]),
+);
+
+Future<RTCRtpTransceiver?> adoptOfferedStreamAudio(RTCPeerConnection connection, RTCRtpTransceiver own, Set<String?> voice) async {
+  if (_negotiatedMid(own) != null) return null;
+  final List<RTCRtpTransceiver> transceivers;
+  try {
+    transceivers = await connection.getTransceivers();
+  } on Object {
+    return null;
+  }
+  for (final transceiver in transceivers) {
+    if (_negotiatedMid(transceiver) == null || transceiver.receiver.track?.kind != 'audio' || transceiver.sender.track != null) continue;
+    if (voice.contains(transceiver.sender.track?.id)) continue;
+    await transceiver.setDirection(TransceiverDirection.SendRecv);
+    await transceiver.sender.replaceTrack(own.sender.track);
+    await own.stop();
+    return transceiver;
+  }
+  return null;
+}
+
+Future<void> _applyVolumes(RTCPeerConnection connection, MediaStream microphone, {required double voice, required double stream}) async {
+  final List<RTCRtpTransceiver> transceivers;
+  try {
+    transceivers = await connection.getTransceivers();
+  } on Object {
+    return;
+  }
+  final own = {for (final track in microphone.getAudioTracks()) track.id};
+  for (final transceiver in transceivers) {
+    final track = transceiver.receiver.track;
+    if (track == null || track.kind != 'audio') continue;
+    try {
+      await Helper.setVolume(own.contains(transceiver.sender.track?.id) ? voice : stream, track);
+    } on Object {
+      continue;
+    }
+  }
+}
+
+bool get _sharesSystemAudio => !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
+
 typedef ScreenChooser = Future<DesktopCapturerSource?> Function(List<DesktopCapturerSource> sources);
 
 class WebRtcCallMedia implements CallMedia {
@@ -113,6 +158,9 @@ class _WebRtcCallLink implements CallLink {
   final _screenEnded = StreamController<void>.broadcast();
   late RTCRtpTransceiver _videoTransceiver;
   late RTCRtpSender _videoSender;
+  RTCRtpTransceiver? _streamAudio;
+  double _voiceVolume = 1.0;
+  double _streamVolume = 1.0;
   MediaStream? _camera;
   MediaStream? _screen;
   bool _screenIsWindow = false;
@@ -183,10 +231,12 @@ class _WebRtcCallLink implements CallLink {
     );
     _videoTransceiver = transceiver;
     _videoSender = transceiver.sender;
+    _streamAudio = await _addStreamAudio(_connection, _microphone);
     _connection.onTrack = (event) async {
       final stream = await _remoteStream.add(event);
       _remote.srcObject = stream;
       _applyDeafened();
+      unawaited(_volumes());
       if (_settings.speaker.isNotEmpty) {
         try {
           unawaited(Helper.selectAudioOutput(_settings.speaker));
@@ -241,12 +291,35 @@ class _WebRtcCallLink implements CallLink {
       _videoTransceiver = adopted;
       _videoSender = adopted.sender;
     }
+    final own = _streamAudio;
+    final adoptedAudio = own == null ? null : await adoptOfferedStreamAudio(_connection, own, _voiceTracks);
+    if (adoptedAudio != null) _streamAudio = adoptedAudio;
     await _connection.setLocalDescription(await _connection.createAnswer());
+    unawaited(_volumes());
     return _description();
   }
 
   @override
-  Future<void> complete(String answer) => _connection.setRemoteDescription(RTCSessionDescription(answer, 'answer'));
+  Future<void> complete(String answer) async {
+    await _connection.setRemoteDescription(RTCSessionDescription(answer, 'answer'));
+    unawaited(_volumes());
+  }
+
+  Set<String?> get _voiceTracks => {for (final track in _microphone.getAudioTracks()) track.id};
+
+  Future<void> _volumes() => _applyVolumes(_connection, _microphone, voice: _voiceVolume, stream: _streamVolume);
+
+  @override
+  Future<void> setVolume(double volume) async {
+    _voiceVolume = volume.clamp(0.0, 2.0);
+    await _volumes();
+  }
+
+  @override
+  Future<void> setStreamVolume(double volume) async {
+    _streamVolume = volume.clamp(0.0, 2.0);
+    await _volumes();
+  }
 
   @override
   Future<void> setMicrophone(bool enabled) async {
@@ -266,6 +339,7 @@ class _WebRtcCallLink implements CallLink {
   Future<void> _showLocal() async {
     _local.srcObject = _screen ?? _camera;
     await _videoSender.replaceTrack((_screen ?? _camera)?.getVideoTracks().firstOrNull);
+    await _streamAudio?.sender.replaceTrack(_screen?.getAudioTracks().firstOrNull);
     await _limitBitrates(_connection, _settings, screen: _screen != null);
   }
 
@@ -507,7 +581,7 @@ Future<({Map<String, dynamic> constraints, bool window})?> _screenConstraints(Sc
   return (
     window: source.type == SourceType.Window,
     constraints: <String, dynamic>{
-      'audio': false,
+      'audio': _sharesSystemAudio,
       'video': {
         'deviceId': {'exact': source.id},
         'mandatory': {'frameRate': quality.frameRate, 'maxWidth': quality.width, 'maxHeight': quality.height},
@@ -583,6 +657,8 @@ class _WebRtcLocal implements LocalMedia {
 
   MediaStreamTrack? get _videoTrack => (_screen ?? _camera)?.getVideoTracks().firstOrNull;
 
+  MediaStreamTrack? get _streamAudioTrack => _screen?.getAudioTracks().firstOrNull;
+
   bool get deafened => _deafened;
 
   @override
@@ -604,6 +680,9 @@ class _WebRtcLocal implements LocalMedia {
     peer._videoTransceiver = transceiver;
     peer._videoSender = transceiver.sender;
     await transceiver.sender.replaceTrack(_videoTrack);
+    final streamAudio = await _addStreamAudio(connection, _microphone);
+    peer._streamAudio = streamAudio;
+    await streamAudio.sender.replaceTrack(_streamAudioTrack);
     peer._listen();
     _peers.add(peer);
     return peer;
@@ -613,6 +692,7 @@ class _WebRtcLocal implements LocalMedia {
     _renderer.srcObject = _screen ?? _camera;
     for (final peer in _peers.toList()) {
       await peer._videoSender?.replaceTrack(_videoTrack);
+      await peer._streamAudio?.sender.replaceTrack(_streamAudioTrack);
       await _limitBitrates(peer._connection, _settings, screen: _screen != null);
     }
   }
@@ -722,10 +802,12 @@ class _WebRtcPeer implements PeerMedia {
   final _states = StreamController<CallLinkState>.broadcast();
   RTCRtpTransceiver? _videoTransceiver;
   RTCRtpSender? _videoSender;
+  RTCRtpTransceiver? _streamAudio;
   final _remote = RemoteStream();
   Timer? _grace;
   bool _closed = false;
-  double _volume = 1.0;
+  double _voiceVolume = 1.0;
+  double _streamVolume = 1.0;
 
   @override
   Stream<CallLinkState> get states => _states.stream;
@@ -744,13 +826,7 @@ class _WebRtcPeer implements PeerMedia {
           unawaited(Helper.selectAudioOutput(_local._settings.speaker));
         } catch (_) {}
       }
-      if (_volume != 1.0) {
-        for (final track in stream.getAudioTracks()) {
-          try {
-            unawaited(Helper.setVolume(_volume, track));
-          } catch (_) {}
-        }
-      }
+      unawaited(_volumes());
     };
     _connection.onConnectionState = (state) {
       switch (state) {
@@ -790,21 +866,34 @@ class _WebRtcPeer implements PeerMedia {
       _videoTransceiver = adopted;
       _videoSender = adopted.sender;
     }
+    final ownAudio = _streamAudio;
+    final adoptedAudio = ownAudio == null
+        ? null
+        : await adoptOfferedStreamAudio(_connection, ownAudio, <String?>{for (final track in _local._microphone.getAudioTracks()) track.id});
+    if (adoptedAudio != null) _streamAudio = adoptedAudio;
     await _connection.setLocalDescription(await _connection.createAnswer());
+    unawaited(_volumes());
     return _gathered(_connection);
   }
 
   @override
-  Future<void> complete(String answer) => _connection.setRemoteDescription(RTCSessionDescription(answer, 'answer'));
+  Future<void> complete(String answer) async {
+    await _connection.setRemoteDescription(RTCSessionDescription(answer, 'answer'));
+    unawaited(_volumes());
+  }
+
+  Future<void> _volumes() => _applyVolumes(_connection, _local._microphone, voice: _voiceVolume, stream: _streamVolume);
 
   @override
   Future<void> setVolume(double volume) async {
-    _volume = volume.clamp(0.0, 2.0);
-    for (final track in _remote.audioTracks) {
-      try {
-        await Helper.setVolume(_volume, track);
-      } catch (_) {}
-    }
+    _voiceVolume = volume.clamp(0.0, 2.0);
+    await _volumes();
+  }
+
+  @override
+  Future<void> setStreamVolume(double volume) async {
+    _streamVolume = volume.clamp(0.0, 2.0);
+    await _volumes();
   }
 
   @override

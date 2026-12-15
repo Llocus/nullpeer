@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../core/realtime/peer_link.dart';
 import '../../calls/models/call.dart';
 import '../../calls/services/call_media.dart';
+import '../../calls/services/peer_volumes.dart';
 import '../protocol/certificate.dart';
 import '../protocol/server_state.dart';
 import 'server_node.dart';
@@ -51,7 +52,17 @@ class ServerVoice {
     this.retryAfter = const Duration(seconds: 8),
     this.onSound,
     this.levelEvery = const Duration(milliseconds: 250),
-  });
+    PeerVolumes? volumes,
+  }) : volumes = volumes ?? PeerVolumes() {
+    _volumeChanges = this.volumes.changes.listen((user) {
+      for (final entry in _peers.entries) {
+        if (entry.key.startsWith('$user|')) unawaited(_applyVolumes(entry.key, entry.value));
+      }
+    });
+  }
+
+  final PeerVolumes volumes;
+  late final StreamSubscription<String> _volumeChanges;
 
   final CallMedia media;
   final Future<IceConfig> Function() ice;
@@ -82,21 +93,27 @@ class ServerVoice {
   final Map<String, DateTime> _loud = {};
   final _changes = StreamController<VoiceSession?>.broadcast();
 
-  final Map<String, double> _volumes = {};
-
   VoiceSession? get session => _session;
   bool get active => _session != null;
   LocalMedia? get local => _local;
   bool get canShareScreen => media.canShareScreen;
   PeerMedia? peer(String key) => _peers[key];
-  double volume(String key) => _volumes[key] ?? 1.0;
+  double volume(String key) => volumes.voice(_userOf(key));
+  double streamVolume(String key) => volumes.stream(_userOf(key));
+
+  static String _userOf(String key) => key.split('|').first;
+
+  Future<void> _applyVolumes(String key, PeerMedia peer) async {
+    final volume = volumes.of(_userOf(key));
+    await peer.setVolume(volume.voice);
+    await peer.setStreamVolume(volume.stream);
+  }
+
   Stream<VoiceSession?> get changes => _changes.stream;
 
-  Future<void> setVolume(String key, double value) async {
-    final clamped = value.clamp(0.0, 2.0);
-    _volumes[key] = clamped;
-    await _peers[key]?.setVolume(clamped);
-  }
+  Future<void> setVolume(String key, double value) async => volumes.setVoice(_userOf(key), value);
+
+  Future<void> setStreamVolume(String key, double value) async => volumes.setStream(_userOf(key), value);
 
   void _set(VoiceSession? session) {
     _session = session;
@@ -214,8 +231,7 @@ class ServerVoice {
 
   PeerMedia _track(String key, PeerMedia peer) {
     _peers[key] = peer;
-    final vol = _volumes[key];
-    if (vol != null) unawaited(peer.setVolume(vol));
+    unawaited(_applyVolumes(key, peer));
     _peerStates[key] = peer.states.listen((state) {
       final session = _session;
       if (session == null) return;
@@ -374,6 +390,7 @@ class ServerVoice {
 
   Future<void> dispose() async {
     await leave();
+    await _volumeChanges.cancel();
     await _changes.close();
   }
 }

@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/platform/desktop_window.dart';
 
-Future<void> openFullscreenStream(BuildContext context, {required WidgetBuilder video, required String title}) async {
+Future<void> openFullscreenStream(BuildContext context, {required WidgetBuilder video, required String title, Widget? controls}) async {
   final mobile = !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
   if (mobile) {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
@@ -19,7 +19,7 @@ Future<void> openFullscreenStream(BuildContext context, {required WidgetBuilder 
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => FullscreenStream(video: video, title: title),
+        builder: (_) => FullscreenStream(video: video, title: title, controls: controls),
       ),
     );
   } finally {
@@ -33,10 +33,11 @@ Future<void> openFullscreenStream(BuildContext context, {required WidgetBuilder 
 }
 
 class FullscreenStream extends StatefulWidget {
-  const FullscreenStream({super.key, required this.video, required this.title});
+  const FullscreenStream({super.key, required this.video, required this.title, this.controls});
 
   final WidgetBuilder video;
   final String title;
+  final Widget? controls;
 
   @override
   State<FullscreenStream> createState() => _FullscreenStreamState();
@@ -143,6 +144,9 @@ class _FullscreenStreamState extends State<FullscreenStream> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (widget.controls case final controls?)
+                      Material(key: const ValueKey('stream_controls'), color: Colors.black54, borderRadius: BorderRadius.circular(24), child: controls),
+                    const SizedBox(width: 8),
                     if (_isMobile)
                       Material(
                         color: Colors.black54,

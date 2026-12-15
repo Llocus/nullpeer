@@ -39,7 +39,7 @@ std::string transceiverDirectionString(RTCRtpTransceiverDirection direction) {
     case RTCRtpTransceiverDirection::kInactive:
       return "inactive";
     case RTCRtpTransceiverDirection::kStopped:
-      return "stoped";
+      return "stopped";
   }
   return "";
 }
@@ -549,7 +549,7 @@ RTCRtpTransceiverDirection FlutterPeerConnection::stringToTransceiverDirection(
     return RTCRtpTransceiverDirection::kSendOnly;
   } else if (0 == direction.compare("recvonly")) {
     return RTCRtpTransceiverDirection::kRecvOnly;
-  } else if (0 == direction.compare("stoped")) {
+  } else if (0 == direction.compare("stopped") || 0 == direction.compare("stoped")) {
     return RTCRtpTransceiverDirection::kStopped;
   } else if (0 == direction.compare("inactive")) {
     return RTCRtpTransceiverDirection::kInactive;

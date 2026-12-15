@@ -9,6 +9,7 @@ import '../models/call.dart';
 import '../models/group_call.dart';
 import 'call_media.dart';
 import 'call_service.dart';
+import 'peer_volumes.dart';
 
 class GroupCallService {
   GroupCallService({
@@ -28,8 +29,24 @@ class GroupCallService {
     this.ringTimeout = const Duration(seconds: 45),
     this.linkWait = const Duration(seconds: 12),
     this.aliveEvery = const Duration(seconds: 60),
-  }) : _now = now ?? DateTime.now {
+    PeerVolumes? volumes,
+  }) : _now = now ?? DateTime.now,
+       volumes = volumes ?? PeerVolumes() {
     _subscription = _transport.events.listen(_onEvent);
+    _volumeChanges = this.volumes.changes.listen((user) {
+      for (final entry in _peers.entries) {
+        if (entry.key.startsWith('$user|')) unawaited(_applyVolumes(entry.value, user));
+      }
+    });
+  }
+
+  final PeerVolumes volumes;
+  late final StreamSubscription<String> _volumeChanges;
+
+  Future<void> _applyVolumes(PeerMedia peer, String user) async {
+    final volume = volumes.of(user);
+    await peer.setVolume(volume.voice);
+    await peer.setStreamVolume(volume.stream);
   }
 
   static const roomTimeout = Duration(seconds: 150);
@@ -317,6 +334,7 @@ class GroupCallService {
       return null;
     }
     _peers[key] = peer;
+    unawaited(_applyVolumes(peer, user));
     _peerStates[key] = peer.states.listen((state) {
       if (state == CallLinkState.connected) {
         _updateParticipant(key, (participant) => participant.copyWith(connected: true));
@@ -478,6 +496,7 @@ class GroupCallService {
   Future<void> dispose() async {
     await leave();
     await _subscription.cancel();
+    await _volumeChanges.cancel();
     await _changes.close();
     await _roomChanges.close();
     await _ready.close();

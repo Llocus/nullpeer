@@ -23,7 +23,7 @@ class RTCRtpTransceiverInitNative extends RTCRtpTransceiverInit {
 
   factory RTCRtpTransceiverInitNative.fromMap(Map<dynamic, dynamic> map) {
     return RTCRtpTransceiverInitNative(
-        typeStringToRtpTransceiverDirection[map['direction']]!,
+        typeStringToRtpTransceiverDirection[map['direction']] ?? TransceiverDirection.Stopped,
         (map['streams'] as List<dynamic>)
             .map((e) => MediaStreamNative.fromMap(map))
             .toList(),
@@ -64,7 +64,7 @@ class RTCRtpTransceiverNative extends RTCRtpTransceiver {
       {required String peerConnectionId}) {
     var transceiver = RTCRtpTransceiverNative(
         map['transceiverId'] ?? '',
-        typeStringToRtpTransceiverDirection[map['direction']]!,
+        typeStringToRtpTransceiverDirection[map['direction']] ?? TransceiverDirection.Stopped,
         map['mid'] ?? '',
         RTCRtpSenderNative.fromMap(map['sender'],
             peerConnectionId: peerConnectionId),

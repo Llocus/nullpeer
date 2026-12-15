@@ -18,6 +18,7 @@ import '../models/group_call.dart';
 import '../providers/group_call_providers.dart';
 import 'active_call.dart';
 import 'fullscreen_stream.dart';
+import 'peer_volume.dart';
 import 'incoming_call.dart';
 import 'soundboard_panel.dart';
 
@@ -238,6 +239,7 @@ class _GroupCallViewState extends ConsumerState<GroupCallView> {
     final participants = call.participants.values.toList();
     final own = ref.watch(ownIdentityProvider);
 
+    final volumes = service?.volumes;
     final tilesMap = <String, Widget>{};
     tilesMap['me'] = _Tile(
       key: const ValueKey('group_tile_me'),
@@ -277,8 +279,23 @@ class _GroupCallViewState extends ConsumerState<GroupCallView> {
                     title: participant.screenSharing
                         ? tx(en: '${member.name}’s screen', pt: 'Tela de ${member.name}', es: 'Pantalla de ${member.name}')
                         : tx(en: '${member.name}’s video', pt: 'Vídeo de ${member.name}', es: 'Video de ${member.name}'),
+                    controls: volumes == null
+                        ? null
+                        : VolumeSlider(
+                            label: participant.screenSharing
+                                ? tx(en: 'Stream volume', pt: 'Volume da transmissão', es: 'Volumen de la transmisión')
+                                : tx(en: 'Voice volume', pt: 'Volume da voz', es: 'Volumen de la voz'),
+                            icon: Icons.volume_up_rounded,
+                            volumes: volumes,
+                            userId: participant.userId,
+                            stream: participant.screenSharing,
+                            compact: true,
+                          ),
                   )
                 : null,
+            onVolume: volumes == null
+                ? null
+                : () => showPeerVolume(context, volumes: volumes, userId: participant.userId, name: member.name, streaming: participant.screenSharing),
           );
         },
       );
@@ -555,8 +572,10 @@ class _Tile extends StatelessWidget {
     required this.connecting,
     this.onTap,
     this.onFullscreen,
+    this.onVolume,
   });
 
+  final VoidCallback? onVolume;
   final String name;
   final String photoName;
   final Uint8List? photo;
@@ -606,6 +625,24 @@ class _Tile extends StatelessWidget {
                   ),
                 ),
               ),
+            if (onVolume != null)
+              Positioned(
+                top: 6,
+                left: video != null && onFullscreen != null ? 40 : 6,
+                child: Material(
+                  color: Colors.black54,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    key: const ValueKey('group_tile_volume'),
+                    iconSize: 18,
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(),
+                    tooltip: tx(en: 'Volume', pt: 'Volume', es: 'Volumen'),
+                    icon: const Icon(Icons.volume_up_rounded, color: Colors.white),
+                    onPressed: onVolume,
+                  ),
+                ),
+              ),
             Positioned(
               left: 8,
               bottom: 8,
@@ -633,8 +670,8 @@ class _Tile extends StatelessWidget {
         ),
       ),
     );
-    if (onTap != null) {
-      return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: content);
+    if (onTap != null || onVolume != null) {
+      return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, onSecondaryTap: onVolume, onLongPress: onVolume, child: content);
     }
     return content;
   }

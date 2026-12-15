@@ -7,6 +7,7 @@ import '../../chat/services/key_directory.dart';
 import '../../chat/services/message_cipher.dart';
 import '../models/call.dart';
 import 'call_media.dart';
+import 'peer_volumes.dart';
 
 class CallEnded {
   const CallEnded(this.call, this.reason);
@@ -31,8 +32,14 @@ class CallService {
     DateTime Function()? now,
     this.ringTimeout = const Duration(seconds: 45),
     this.linkWait = const Duration(seconds: 12),
+    PeerVolumes? volumes,
   }) : _now = now ?? DateTime.now {
+    this.volumes = volumes ?? PeerVolumes();
     _subscription = _transport.events.listen(_onEvent);
+    _volumeChanges = this.volumes.changes.listen((user) {
+      final link = _link;
+      if (link != null && _call?.peerId == user) unawaited(_applyVolumes(link, user));
+    });
   }
 
   static const requestType = 'call_request';
@@ -52,6 +59,8 @@ class CallService {
   final bool Function()? busy;
   final AudioDefaults Function()? audioDefaults;
   final Duration ringTimeout;
+  late final PeerVolumes volumes;
+  late final StreamSubscription<String> _volumeChanges;
   Duration linkWait;
   CallMediaException? lastMediaError;
   late final StreamSubscription<RealtimeEvent> _subscription;
@@ -181,6 +190,14 @@ class CallService {
       }
     });
     _screenEnded = link.screenEnded.listen((_) => unawaited(setScreenSharing(false)));
+    final peer = _call?.peerId;
+    if (peer != null) await _applyVolumes(link, peer);
+  }
+
+  Future<void> _applyVolumes(CallLink link, String user) async {
+    final volume = volumes.of(user);
+    await link.setVolume(volume.voice);
+    await link.setStreamVolume(volume.stream);
   }
 
   Future<CallLink?> _openLink(Call call) async {
@@ -410,6 +427,7 @@ class CallService {
   Future<void> dispose() async {
     await hangUp();
     await _subscription.cancel();
+    await _volumeChanges.cancel();
     await _changes.close();
     await _ended.close();
     await _ready.close();

@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../../../core/crypto/kdf.dart';
 import '../../../core/realtime/peer_link.dart';
 import '../../calls/services/call_media.dart';
+import '../../calls/services/peer_volumes.dart';
 import '../../../core/storage/sealed_documents.dart';
 import '../models/server.dart';
 import '../protocol/certificate.dart';
@@ -33,10 +34,11 @@ class ServersHub {
     required Future<IceConfig> Function() ice,
     bool Function()? busy,
     void Function(String sound)? onSound,
+    PeerVolumes? volumes,
     this.defaultTextChannel = 'general',
     this.defaultVoiceChannel = 'Lounge',
   }) {
-    voice = ServerVoice(media: media, ice: ice, nodeOf: node, busy: busy, onSound: onSound);
+    voice = ServerVoice(media: media, ice: ice, nodeOf: node, busy: busy, onSound: onSound, volumes: volumes);
   }
 
   late final ServerVoice voice;

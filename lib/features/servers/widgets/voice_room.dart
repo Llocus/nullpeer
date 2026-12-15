@@ -12,6 +12,7 @@ import '../../activities/widgets/activity_card.dart';
 import '../../activities/widgets/activity_panel.dart';
 import '../../calls/providers/device_controls.dart';
 import '../../calls/widgets/fullscreen_stream.dart';
+import '../../calls/widgets/peer_volume.dart';
 import '../../calls/widgets/microphone_access.dart';
 import '../../chat/models/message_content.dart';
 import '../models/server.dart';
@@ -578,6 +579,18 @@ class _VoiceRoomViewState extends ConsumerState<VoiceRoomView> {
                 context,
                 video: (_) => mine ? voice.local!.view() : voice.peer(presence.key)!.view(contain: presence.screen),
                 title: caption,
+                controls: mine
+                    ? null
+                    : VolumeSlider(
+                        label: presence.screen
+                            ? tx(en: 'Stream volume', pt: 'Volume da transmissão', es: 'Volumen de la transmisión')
+                            : tx(en: 'Voice volume', pt: 'Volume da voz', es: 'Volumen de la voz'),
+                        icon: Icons.volume_up_rounded,
+                        volumes: voice.volumes,
+                        userId: presence.userId,
+                        stream: presence.screen,
+                        compact: true,
+                      ),
               )
             : null,
         onTap: ownScreen ? null : () => setState(() => _pinned = _pinned == presence.key ? null : presence.key),
@@ -890,7 +903,6 @@ void _openMemberVoiceSettings(BuildContext context, WidgetRef ref, String server
   if (node == null || voice == null) return;
   final canModerate = (node.can(Permission.moveVoice) && node.outranks(presence.userId)) || node.roleOf(node.myId) == ServerRole.owner;
   final otherChannels = (node.state?.channels ?? const <ServerChannel>[]).where((c) => c.kind == ChannelKind.voice && c.id != channelId).toList();
-  var volume = voice.volume(presence.key);
 
   showDialog<void>(
     context: context,
@@ -915,29 +927,23 @@ void _openMemberVoiceSettings(BuildContext context, WidgetRef ref, String server
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${tx(en: 'User volume', pt: 'Volume do usuário', es: 'Volumen del usuario')}: ${(volume * 100).round()}%',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+            VolumeSlider(
+              key: ValueKey('voice_member_volume_${presence.key}'),
+              label: tx(en: 'Voice volume', pt: 'Volume da voz', es: 'Volumen de la voz'),
+              icon: Icons.mic_rounded,
+              volumes: voice.volumes,
+              userId: presence.userId,
+              stream: false,
             ),
-            Row(
-              children: [
-                Icon(Icons.volume_mute_rounded, color: AppColors.textMuted, size: 20),
-                Expanded(
-                  child: Slider(
-                    value: volume,
-                    min: 0.0,
-                    max: 2.0,
-                    divisions: 20,
-                    activeColor: AppColors.neonCyan,
-                    onChanged: (val) {
-                      setState(() => volume = val);
-                      unawaited(voice.setVolume(presence.key, val));
-                    },
-                  ),
-                ),
-                Icon(Icons.volume_up_rounded, color: AppColors.neonCyan, size: 20),
-              ],
-            ),
+            if (presence.screen)
+              VolumeSlider(
+                key: ValueKey('voice_member_stream_volume_${presence.key}'),
+                label: tx(en: 'Stream volume', pt: 'Volume da transmissão', es: 'Volumen de la transmisión'),
+                icon: Icons.screen_share_rounded,
+                volumes: voice.volumes,
+                userId: presence.userId,
+                stream: true,
+              ),
             if (canModerate) ...[
               Divider(color: AppColors.border, height: 24),
               Text(

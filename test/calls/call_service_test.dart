@@ -5,6 +5,7 @@ import 'package:nullpeer/core/realtime/realtime_client.dart';
 import 'package:nullpeer/features/calls/models/call.dart';
 import 'package:nullpeer/features/calls/services/call_media.dart';
 import 'package:nullpeer/features/calls/services/call_service.dart';
+import 'package:nullpeer/features/calls/services/peer_volumes.dart';
 import 'package:nullpeer/features/chat/services/key_directory.dart';
 import 'package:nullpeer/features/chat/services/message_cipher.dart';
 import 'package:nullpeer/features/chat/services/peer_transport.dart';
@@ -75,6 +76,15 @@ class FakeLink implements CallLink {
   @override
   void setDeafened(bool value) => deafened = value;
 
+  double voiceVolume = 1.0;
+  double streamVolume = 1.0;
+
+  @override
+  Future<void> setVolume(double value) async => voiceVolume = value;
+
+  @override
+  Future<void> setStreamVolume(double value) async => streamVolume = value;
+
   @override
   Widget localView() => const SizedBox();
 
@@ -124,6 +134,11 @@ class FakePeer implements PeerMedia {
   Future<void> setVolume(double value) async {
     volume = value;
   }
+
+  double streamVolume = 1.0;
+
+  @override
+  Future<void> setStreamVolume(double value) async => streamVolume = value;
 
   AudioLevels levels = (incoming: 0.0, outgoing: 0.0);
 
@@ -242,7 +257,7 @@ void main() {
   late TestUser alice;
   late TestUser bob;
 
-  Device device(TestUser user, {Duration ring = const Duration(seconds: 5), bool Function(String)? silenced, AudioDefaults? defaults}) {
+  Device device(TestUser user, {Duration ring = const Duration(seconds: 5), bool Function(String)? silenced, AudioDefaults? defaults, PeerVolumes? volumes}) {
     final relay = hub.join(user.id, user.identity.deviceId);
     final transport = PeerTransport(
       userId: user.id,
@@ -267,6 +282,7 @@ void main() {
       audioDefaults: defaults == null ? null : () => defaults,
       ringTimeout: ring,
       linkWait: const Duration(seconds: 2),
+      volumes: volumes,
     );
     created = Device(user, relay, transport, media, calls);
     calls.ended.listen((ended) => created.ends.add(ended.reason));
@@ -318,6 +334,38 @@ void main() {
     expect(a.records.single.outgoing, isTrue);
     expect(b.records.single.result, CallResult.answered);
     expect(a.media.links.single.closed && b.media.links.single.closed, isTrue);
+  });
+
+  test('the volume chosen for a friend applies to their voice and stream in every call and follows changes', () async {
+    final volumes = PeerVolumes()
+      ..setVoice('bob', 1.8)
+      ..setStream('bob', 0.4)
+      ..setVoice('carol', 0.1);
+    final a = device(alice, volumes: volumes);
+    final b = device(bob);
+    expect(await a.calls.start('bob', CallKind.voice), isTrue);
+    await pump();
+    expect(await b.calls.accept(), isTrue);
+    await pump();
+    final link = a.media.links.single;
+    expect((link.voiceVolume, link.streamVolume), (1.8, 0.4));
+    expect((b.media.links.single.voiceVolume, b.media.links.single.streamVolume), (1.0, 1.0));
+
+    volumes.setVoice('bob', 2.0);
+    volumes.setStream('bob', 0.0);
+    volumes.setVoice('carol', 1.5);
+    await pump();
+    expect((link.voiceVolume, link.streamVolume), (2.0, 0.0));
+    await a.calls.hangUp();
+    await pump();
+
+    expect(await b.calls.start('alice', CallKind.voice), isTrue);
+    await pump();
+    expect(await a.calls.accept(), isTrue);
+    await pump();
+    expect((a.media.links.last.voiceVolume, a.media.links.last.streamVolume), (2.0, 0.0));
+    await a.calls.hangUp();
+    await pump();
   });
 
   test('saved microphone and headset choices apply before the call connects', () async {
