@@ -1,5 +1,6 @@
 package com.cloudwebrtc.webrtc;
 
+import com.cloudwebrtc.webrtc.audio.ScreenAudioMixer;
 import org.webrtc.SurfaceTextureHelper;
 import org.webrtc.CapturerObserver;
 import org.webrtc.ThreadUtils;
@@ -139,6 +140,10 @@ public class OrientationAwareScreenCapturer implements VideoCapturer, VideoSink 
         surfaceTextureHelper.startListening(this);
     }
 
+    public MediaProjection getMediaProjection() {
+        return mediaProjection;
+    }
+
     @Override
     public void stopCapture() {
         // synchronized removed: stopCapture() used to hold the capturer monitor while
@@ -158,6 +163,7 @@ public class OrientationAwareScreenCapturer implements VideoCapturer, VideoSink 
                 }
                 releaseVirtualDisplaySurface();
                 if (mediaProjection != null) {
+                    ScreenAudioMixer.instance.stop();
                     // Unregister the callback before stopping, otherwise the callback recursively
                     // calls this method.
                     mediaProjection.unregisterCallback(mediaProjectionCallback);

@@ -26,7 +26,11 @@ Future<RTCRtpTransceiver?> adoptOfferedVideo(RTCPeerConnection connection, RTCRt
     if (_negotiatedMid(transceiver) == null || transceiver.receiver.track?.kind != 'video' || transceiver.sender.track != null) continue;
     await transceiver.setDirection(TransceiverDirection.SendRecv);
     await transceiver.sender.replaceTrack(own.sender.track);
-    await own.stop();
+    try {
+      await own.stop();
+    } on Object {
+      await own.sender.replaceTrack(null);
+    }
     return transceiver;
   }
   return null;
@@ -72,7 +76,11 @@ Future<RTCRtpTransceiver?> adoptOfferedStreamAudio(RTCPeerConnection connection,
     if (voice.contains(transceiver.sender.track?.id)) continue;
     await transceiver.setDirection(TransceiverDirection.SendRecv);
     await transceiver.sender.replaceTrack(own.sender.track);
-    await own.stop();
+    try {
+      await own.stop();
+    } on Object {
+      await own.sender.replaceTrack(null);
+    }
     return transceiver;
   }
   return null;
@@ -94,6 +102,15 @@ Future<void> _applyVolumes(RTCPeerConnection connection, MediaStream microphone,
     } on Object {
       continue;
     }
+  }
+}
+
+Future<bool> _screenAudioState({bool? microphoneMuted}) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  try {
+    return await WebRTC.invokeMethod<bool, Map<String, dynamic>>('screenAudioState', {'micMuted': ?microphoneMuted}) ?? false;
+  } on Object {
+    return false;
   }
 }
 
@@ -164,6 +181,8 @@ class _WebRtcCallLink implements CallLink {
   MediaStream? _camera;
   MediaStream? _screen;
   bool _screenIsWindow = false;
+  bool _microphoneOn = true;
+  bool _screenMixed = false;
   final _remoteStream = RemoteStream();
   bool _deafened = false;
   bool _closed = false;
@@ -323,9 +342,21 @@ class _WebRtcCallLink implements CallLink {
 
   @override
   Future<void> setMicrophone(bool enabled) async {
+    _microphoneOn = enabled;
+    await _applyMicrophone();
+  }
+
+  Future<void> _applyMicrophone() async {
     for (final track in _microphone.getAudioTracks()) {
-      track.enabled = enabled;
+      track.enabled = _microphoneOn || _screenMixed;
     }
+    if (_screenMixed) await _screenAudioState(microphoneMuted: !_microphoneOn);
+  }
+
+  Future<void> _unmix() async {
+    if (!_screenMixed) return;
+    _screenMixed = false;
+    await _applyMicrophone();
   }
 
   Future<void> _stop(MediaStream? stream) async {
@@ -371,6 +402,7 @@ class _WebRtcCallLink implements CallLink {
       await _showLocal();
       await _stop(screen);
       await _stopAndroidScreenCapture();
+      await _unmix();
       return true;
     }
     if (_screen != null) return true;
@@ -388,9 +420,12 @@ class _WebRtcCallLink implements CallLink {
       await setScreen(false);
       return false;
     }
+    _screenMixed = await _screenAudioState(microphoneMuted: !_microphoneOn);
+    await _applyMicrophone();
     track.onEnded = () {
       _stopAndroidScreenCapture();
       _stopScreenMonitor();
+      unawaited(_unmix());
       if (!_screenEnded.isClosed) _screenEnded.add(null);
     };
     await _showLocal();
@@ -555,13 +590,22 @@ Future<void> _stopAndroidScreenCapture() async {
   }
 }
 
+Future<bool> _askScreenCapture() async {
+  try {
+    return await Helper.requestCapturePermission();
+  } on Object {
+    return false;
+  }
+}
+
 Future<({Map<String, dynamic> constraints, bool window})?> _screenConstraints(ScreenQuality quality, ScreenChooser? choose) async {
   if (kIsWeb || defaultTargetPlatform == TargetPlatform.android) {
+    if (!kIsWeb && !await _askScreenCapture()) return null;
     await _startAndroidScreenCapture();
     return (
       window: false,
       constraints: <String, dynamic>{
-        'audio': false,
+        'audio': !kIsWeb,
         'video': {
           'width': {'ideal': quality.width},
           'height': {'ideal': quality.height},
@@ -602,6 +646,8 @@ class _WebRtcLocal implements LocalMedia {
   MediaStream? _camera;
   MediaStream? _screen;
   bool _screenIsWindow = false;
+  bool _microphoneOn = true;
+  bool _screenMixed = false;
   bool _deafened = false;
   bool _closed = false;
   Timer? _screenMonitor;
@@ -699,9 +745,21 @@ class _WebRtcLocal implements LocalMedia {
 
   @override
   Future<void> setMicrophone(bool enabled) async {
+    _microphoneOn = enabled;
+    await _applyMicrophone();
+  }
+
+  Future<void> _applyMicrophone() async {
     for (final track in _microphone.getAudioTracks()) {
-      track.enabled = enabled;
+      track.enabled = _microphoneOn || _screenMixed;
     }
+    if (_screenMixed) await _screenAudioState(microphoneMuted: !_microphoneOn);
+  }
+
+  Future<void> _unmix() async {
+    if (!_screenMixed) return;
+    _screenMixed = false;
+    await _applyMicrophone();
   }
 
   @override
@@ -732,6 +790,7 @@ class _WebRtcLocal implements LocalMedia {
       await _refresh();
       await _stopStream(screen);
       await _stopAndroidScreenCapture();
+      await _unmix();
       return true;
     }
     if (_screen != null) return true;
@@ -749,9 +808,12 @@ class _WebRtcLocal implements LocalMedia {
       await setScreen(false);
       return false;
     }
+    _screenMixed = await _screenAudioState(microphoneMuted: !_microphoneOn);
+    await _applyMicrophone();
     track.onEnded = () {
       _stopAndroidScreenCapture();
       _stopScreenMonitor();
+      unawaited(_unmix());
       if (!_screenEnded.isClosed) _screenEnded.add(null);
     };
     await _refresh();

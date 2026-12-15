@@ -1,5 +1,6 @@
 package com.cloudwebrtc.webrtc;
 
+import com.cloudwebrtc.webrtc.audio.ScreenAudioMixer;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Fragment;
@@ -521,15 +522,21 @@ public class GetUserMediaImpl {
                                 resultError("screenRequestPermissions", "User didn't give permission to capture the screen.", result);
                                 return;
                             }
-                            getDisplayMedia(result, mediaStream, mediaProjectionData);
+                            getDisplayMedia(result, mediaStream, mediaProjectionData, wantsAudio(constraints));
                         }
                     });
         } else {
-            getDisplayMedia(result, mediaStream, mediaProjectionData);
+            getDisplayMedia(result, mediaStream, mediaProjectionData, wantsAudio(constraints));
         }
     }
 
-    private void getDisplayMedia(final Result result, final MediaStream mediaStream, final Intent mediaProjectionData) {
+    private static boolean wantsAudio(ConstraintsMap constraints) {
+        if (constraints == null || !constraints.hasKey("audio")) return false;
+        if (constraints.getType("audio") == ObjectType.Boolean) return constraints.getBoolean("audio");
+        return constraints.getType("audio") == ObjectType.Map;
+    }
+
+    private void getDisplayMedia(final Result result, final MediaStream mediaStream, final Intent mediaProjectionData, final boolean audio) {
         /* Create ScreenCapture */
         VideoTrack displayTrack = null;
         VideoCapturer videoCapturer = null;
@@ -540,6 +547,7 @@ public class GetUserMediaImpl {
                             @Override
                             public void onStop() {
                                 super.onStop();
+                                ScreenAudioMixer.instance.stop();
                                 // After Huawei P30 and Android 10 version test, the onstop method is called, which will not affect the next process,
                                 // and there is no need to call the resulterror method
                                 //resultError("MediaProjection.Callback()", "User revoked permission to capture the screen.", result);
@@ -574,6 +582,9 @@ public class GetUserMediaImpl {
         info.capturer = videoCapturer;
 
         videoCapturer.startCapture(info.width, info.height, info.fps);
+        if (audio && videoCapturer instanceof OrientationAwareScreenCapturer) {
+            ScreenAudioMixer.instance.start(((OrientationAwareScreenCapturer) videoCapturer).getMediaProjection());
+        }
         Log.d(TAG, "OrientationAwareScreenCapturer.startCapture: " + info.width + "x" + info.height + "@" + info.fps);
 
         String trackId = stateProvider.getNextTrackUUID();

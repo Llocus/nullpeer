@@ -26,6 +26,7 @@ import androidx.annotation.RequiresApi;
 import com.cloudwebrtc.webrtc.audio.AudioDeviceKind;
 import com.cloudwebrtc.webrtc.audio.AudioProcessingController;
 import com.cloudwebrtc.webrtc.audio.AudioSwitchManager;
+import com.cloudwebrtc.webrtc.audio.ScreenAudioMixer;
 import com.cloudwebrtc.webrtc.audio.AudioUtils;
 import com.cloudwebrtc.webrtc.audio.LocalAudioTrack;
 import com.cloudwebrtc.webrtc.audio.PlaybackSamplesReadyCallbackAdapter;
@@ -367,6 +368,8 @@ public class MethodCallHandlerImpl implements MethodCallHandler, StateProvider {
     if (audioAttributes != null) {
       audioDeviceModuleBuilder.setAudioAttributes(audioAttributes);
     }
+
+    audioDeviceModuleBuilder.setAudioBufferCallback(ScreenAudioMixer.instance);
 
     audioDeviceModule = audioDeviceModuleBuilder.createAudioDeviceModule();
 
@@ -886,6 +889,12 @@ public class MethodCallHandlerImpl implements MethodCallHandler, StateProvider {
       case "clearAndroidCommunicationDevice": {
         AudioSwitchManager.instance.clearCommunicationDevice();
         result.success(null);
+        break;
+      }
+      case "screenAudioState": {
+        Boolean muted = call.argument("micMuted");
+        if (muted != null) ScreenAudioMixer.instance.setMicrophoneMuted(muted);
+        result.success(ScreenAudioMixer.instance.isActive());
         break;
       }
       case "setMicrophoneMute":
