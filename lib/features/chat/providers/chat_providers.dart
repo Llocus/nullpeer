@@ -773,6 +773,8 @@ class ChatController extends Notifier<ChatState> {
 
   Future<String?> openRequestNote(String senderId, String sealed) async => _service?.openRequestNote(senderId, sealed);
 
+  void closeConversation(String peerId) => _service?.closeConversation(peerId);
+
   void openConversation(String? peerId) {
     _service?.openConversation(peerId);
     if (peerId != null) unawaited(MessageAlerts.clear(ref.read(notifierProvider), peerId));
@@ -804,7 +806,8 @@ class ChatController extends Notifier<ChatState> {
       presence: _ownPresence,
     );
     final decision = MessageAlerts.decide(settings, mute: service.muteOf(peerId), viewing: service.foreground && service.activeConversation == peerId);
-    if (decision.sound && service.foreground) unawaited(_messageSound.play());
+    final soundHere = decision.sound && (service.foreground || MessageAlerts.soundInApp);
+    if (soundHere) unawaited(_messageSound.play());
     if (!decision.notify) return;
     final group = service.groups[peerId];
     final sender = group == null
@@ -814,7 +817,7 @@ class ChatController extends Notifier<ChatState> {
     unawaited(
       ref
           .read(notifierProvider)
-          .show(text.key, title: text.title, body: text.body, sound: decision.sound && !service.foreground, actions: MessageAlerts.actionsFor(text.key)),
+          .show(text.key, title: text.title, body: text.body, sound: decision.sound && !soundHere, actions: MessageAlerts.actionsFor(text.key)),
     );
   }
 
@@ -1094,8 +1097,9 @@ class MessageSound {
         player = _player = AudioPlayer();
         await player.setReleaseMode(ReleaseMode.stop);
       }
+      if (player.state == PlayerState.playing) await player.stop();
       await player.play(AssetSource(assetPath), volume: volume);
-    } on Exception {
+    } on Object {
       return;
     }
   }

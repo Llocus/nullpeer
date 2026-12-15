@@ -97,7 +97,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
   @override
   void dispose() {
     PendingShare.instance.deliveries.removeListener(_deliverShared);
-    if (!_notes) _chat.openConversation(null);
+    if (!_notes) _chat.closeConversation(widget.peerId);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();

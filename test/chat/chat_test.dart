@@ -755,6 +755,50 @@ void main() {
       expect(restarted.mutes, isEmpty);
     });
 
+    test('switching straight to another chat keeps the new one open when the old one closes', () async {
+      final (aliceChat, aliceTransport, _) = await service(alice);
+      final (bobChat, bobTransport, _) = await service(bob);
+      bobChat.openConversation('alice');
+      bobChat.closeConversation('carol');
+      await aliceChat.send('bob', 'still here');
+      bobTransport.events$.add(deliver(aliceTransport.sent.where((event) => event.type == 'message').single, 'alice', alice.identity.deviceId));
+      await settle();
+      expect(bobChat.unread['alice'], isNull);
+      bobChat.closeConversation('alice');
+      expect(bobChat.activeConversation, isNull);
+    });
+
+    test('hints for the open chat add nothing, and a hinted message is counted once', () async {
+      final (aliceChat, aliceTransport, _) = await service(alice);
+      final (bobChat, bobTransport, _) = await service(bob);
+      bobChat.openConversation('alice');
+      bobTransport.events$.add(
+        const RealtimeEvent(
+          type: 'pending_hints',
+          payload: [
+            {'sender_id': 'alice', 'kind': 'message', 'count': 1},
+          ],
+        ),
+      );
+      await settle();
+      expect(bobChat.unread['alice'], isNull);
+      bobChat.closeConversation('alice');
+      bobTransport.events$.add(
+        const RealtimeEvent(
+          type: 'pending_hints',
+          payload: [
+            {'sender_id': 'alice', 'kind': 'message', 'count': 1},
+          ],
+        ),
+      );
+      await settle();
+      expect(bobChat.unread['alice'], 1);
+      await aliceChat.send('bob', 'sent while you were away');
+      bobTransport.events$.add(deliver(aliceTransport.sent.where((event) => event.type == 'message').single, 'alice', alice.identity.deviceId));
+      await settle();
+      expect(bobChat.unread['alice'], 1);
+    });
+
     test('messages arriving in the background are not marked read until the app returns', () async {
       final (aliceChat, aliceTransport, _) = await service(alice);
       final (bobChat, bobTransport, _) = await service(bob);

@@ -72,6 +72,7 @@ class ChatService {
   final Map<String, List<ChatMessage>> _conversations = {};
   final Map<String, PresenceStatus> _presence = {};
   final Map<String, int> _unread = {};
+  final Map<String, int> _hinted = {};
   final Map<String, Profile> _profiles = {};
   final List<String> _pinned = [];
   final Set<String> _archived = {};
@@ -184,8 +185,15 @@ class ChatService {
     markRead(peerId);
   }
 
+  void closeConversation(String peerId) {
+    if (_activeConversation == peerId) _activeConversation = null;
+  }
+
+  bool _viewing(String peerId) => _foreground && _activeConversation == peerId;
+
   void markRead(String peerId) {
     _unread.remove(peerId);
+    _hinted.remove(peerId);
     _markRead(peerId);
     _changed();
   }
@@ -1362,7 +1370,9 @@ class ChatService {
             final count = ((hint['count'] as num?)?.toInt() ?? 1).clamp(1, 999);
             if (sender is! String || sender.isEmpty) continue;
             if (hint['kind'] == 'message') {
+              if (_viewing(sender)) continue;
               _unread[sender] = (_unread[sender] ?? 0) + count;
+              _hinted[sender] = (_hinted[sender] ?? 0) + count;
             } else if (hint['kind'] == 'call' || hint['kind'] == 'video_call') {
               final updated = hint['updated_at'];
               final at = updated is num && updated > 0 ? updated.toInt() * 1000 : now().millisecondsSinceEpoch;
@@ -1568,7 +1578,7 @@ class ChatService {
       return;
     }
     final grouped = GroupState.isGroupId(peer);
-    final open = _foreground && _activeConversation == peer;
+    final open = _viewing(peer);
     final status = copy ? DeliveryStatus.sent : (open ? DeliveryStatus.read : DeliveryStatus.delivered);
     final received = ChatMessage(
       id: id,
@@ -1587,7 +1597,10 @@ class ChatService {
     if (added && !copy) {
       _archived.remove(peer);
       _incoming.add((peer, received));
-      if (!open) {
+      final hinted = _hinted[peer] ?? 0;
+      if (!open && hinted > 0) {
+        _hinted[peer] = hinted - 1;
+      } else if (!open) {
         _unread[peer] = (_unread[peer] ?? 0) + 1;
         _schedulePersist();
       } else if (readReceipts && !grouped) {

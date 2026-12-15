@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/i18n/translations.dart';
 import '../../../core/notifications/system_notifier.dart';
 import '../../../core/preferences/app_preferences.dart';
@@ -44,6 +46,8 @@ class NotificationText {
 
 abstract final class MessageAlerts {
   static const sharedKey = 'nullpeer';
+
+  static bool get soundInApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
 
   static AlertDecision decide(AlertSettings settings, {required Mute? mute, required bool viewing}) {
     if (viewing || (mute?.messages ?? false)) return AlertDecision.none;
