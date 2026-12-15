@@ -30,6 +30,8 @@ class StoryViewer extends ConsumerStatefulWidget {
   final List<String> authors;
   final String start;
 
+  static AnimationController clock(TickerProvider vsync) => AnimationController(vsync: vsync, animationBehavior: AnimationBehavior.preserve);
+
   static Duration imageDuration(String caption) => Duration(milliseconds: (8000 + caption.trim().length * 60).clamp(8000, 15000));
 
   static Duration textDuration(String text) => Duration(milliseconds: (4000 + text.length * 50).clamp(5000, 12000));
@@ -49,7 +51,7 @@ class _StoryViewerState extends ConsumerState<StoryViewer> with TickerProviderSt
   final _progress = ValueNotifier<double>(0);
   final _reply = TextEditingController();
   final _replyFocus = FocusNode();
-  late final AnimationController _timer = AnimationController(vsync: this)
+  late final AnimationController _timer = StoryViewer.clock(this)
     ..addListener(() => _progress.value = _timer.value)
     ..addStatusListener((status) {
       if (status == AnimationStatus.completed) _next();
