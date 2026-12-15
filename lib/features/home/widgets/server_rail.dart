@@ -62,16 +62,26 @@ class ServerRail extends StatelessWidget {
                 onTap: onDirectMessages,
                 onLongPress: onAssistant,
                 borderRadius: BorderRadius.circular(directSelected ? 16 : 24),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(directSelected ? 16 : 24),
-                    border: Border.all(color: directSelected ? AppColors.neonCyan : Colors.transparent, width: 2),
+                child: SizedBox(
+                  width: 56,
+                  height: 52,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(directSelected ? 16 : 24),
+                          border: Border.all(color: directSelected ? AppColors.neonCyan : Colors.transparent, width: 2),
+                        ),
+                        alignment: Alignment.center,
+                        child: const AppLogo(size: 28),
+                      ),
+                      if (unreadDirect > 0) Positioned(right: 0, bottom: 0, child: UnreadBadge(unreadDirect, key: const ValueKey('rail_direct_unread'))),
+                    ],
                   ),
-                  alignment: Alignment.center,
-                  child: const AppLogo(size: 28),
                 ),
               ),
             ),
@@ -240,23 +250,7 @@ class _ServerIconState extends State<ServerIcon> {
                           )
                         : null,
                   ),
-                  if (widget.unread > 0)
-                    Positioned(
-                      right: 8,
-                      bottom: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: AppColors.neonRed,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.serverBackground, width: 2),
-                        ),
-                        child: Text(
-                          widget.unread > 99 ? '99+' : '${widget.unread}',
-                          style: TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
+                  if (widget.unread > 0) Positioned(right: 8, bottom: 2, child: UnreadBadge(widget.unread)),
                 ],
               ),
             ),
@@ -265,4 +259,24 @@ class _ServerIconState extends State<ServerIcon> {
       ),
     );
   }
+}
+
+class UnreadBadge extends StatelessWidget {
+  const UnreadBadge(this.count, {super.key});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+    decoration: BoxDecoration(
+      color: AppColors.neonRed,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.serverBackground, width: 2),
+    ),
+    child: Text(
+      count > 99 ? '99+' : '$count',
+      style: TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.w700),
+    ),
+  );
 }

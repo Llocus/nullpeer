@@ -258,6 +258,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return ServerRail(
       servers: servers,
       unreadServers: ref.watch(serverUnreadProvider),
+      unreadDirect: ref.watch(chatControllerProvider.select((chat) => chat.totalUnread)),
       selectedId: desktop || _section == HomeSection.servers ? _serverId : null,
       width: desktop ? 72 : 80,
       onDirectMessages: () => _openServer(null, desktop: desktop),
