@@ -125,7 +125,7 @@ class _VoiceNoteState extends ConsumerState<VoiceNote> {
 
   Future<void> _seek(double fraction, Uint8List bytes) async {
     final player = await _prepare(bytes);
-    if (player == null || _duration == Duration.zero) return;
+    if (player == null || _duration == Duration.zero || !mounted) return;
     final target = _duration * fraction.clamp(0.0, 1.0);
     setState(() => _position = target);
     await player.seek(target);

@@ -267,7 +267,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onReorder: (newOrder) async {
         if (userId.isNotEmpty) {
           await prefs.setServerOrder(userId, newOrder);
-          setState(() {});
+          if (mounted) setState(() {});
         }
       },
       onAddServer: () async {

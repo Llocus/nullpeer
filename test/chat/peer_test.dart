@@ -201,6 +201,41 @@ void main() {
     expect(aliceChat.conversations['bob']!.single.status, DeliveryStatus.delivered);
   });
 
+  test('when no direct link can open, messages and receipts go sealed through the server, which keeps nothing', () async {
+    network.blocked = true;
+    final a = peer(alice, connectTimeout: const Duration(milliseconds: 200));
+    final b = peer(bob, connectTimeout: const Duration(milliseconds: 200));
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+      linkOpen: owner.transport.canDeliver,
+      wake: owner.transport.wake,
+    );
+    final aliceChat = chat(a);
+    final bobChat = chat(b);
+    await aliceChat.start();
+    await bobChat.start();
+    await aliceChat.send('bob', 'through the server');
+    for (var round = 0; round < 20 && (bobChat.conversations['alice']?.isEmpty ?? true); round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await settle();
+    }
+    expect(bobChat.conversations['alice']!.single.text, 'through the server');
+    for (var round = 0; round < 20 && aliceChat.conversations['bob']!.single.status != DeliveryStatus.delivered; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await settle();
+    }
+    expect(aliceChat.conversations['bob']!.single.status, DeliveryStatus.delivered);
+    final frames = hub.relayed.where((event) => event.type == 'p2p_frame').toList();
+    expect(frames, isNotEmpty);
+    expect(jsonEncode([for (final event in frames) event.payload]), isNot(contains('through the server')));
+    expect(a.transport.openDevices('bob'), isEmpty);
+    expect(a.transport.diagnostics().singleWhere((link) => link.userId == 'bob').route, LinkRoute.server);
+  });
+
   test('in the background idle links close, and a new message opens them again', () async {
     final a = peer(alice);
     final b = peer(bob);

@@ -76,7 +76,7 @@ class _ServerProfileEditorState extends ConsumerState<_ServerProfileEditor> {
 
   Future<void> _pick() async {
     final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (file == null) return;
+    if (file == null || !mounted) return;
     setState(() => _busy = true);
     final encoded = await serverPhotoFrom(await file.readAsBytes());
     if (!mounted) return;

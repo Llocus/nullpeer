@@ -242,7 +242,7 @@ class RelayEndpoint implements RealtimeTransport {
       hints.add(targetId);
       return true;
     }
-    if (type != 'p2p_signal' && type != 'call_request') return true;
+    if (type != 'p2p_signal' && type != 'p2p_frame' && type != 'call_request') return true;
     final event = RealtimeEvent(type: type, senderId: userId, senderDeviceId: deviceId, targetId: targetId, targetDeviceId: targetDeviceId, payload: payload);
     _hub.relayed.add(event);
     for (final endpoint in _hub._endpoints.values) {

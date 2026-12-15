@@ -1334,6 +1334,8 @@ class ChatService {
         }
       case 'message_read_ack':
         _readAcknowledged(event.senderId, event.data['ids']);
+      case 'peer_fallback':
+        unawaited(_flushOutbox());
       case 'peer_ready':
         if (event.senderId == userId && event.senderDeviceId != _cipher.identity.deviceId) _queueSync(event.senderDeviceId, _sendDigest);
         if (event.senderId != userId) _flushReads(event.senderId, newLink: true);

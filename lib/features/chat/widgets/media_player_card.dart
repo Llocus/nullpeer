@@ -186,7 +186,7 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
       await controller.setVolume(_isMuted ? 0.0 : _volume);
       await controller.play();
     } on Exception {
-      setState(() => _video = null);
+      if (mounted) setState(() => _video = null);
       unawaited(controller.dispose());
       final opened = await openInSystemPlayer(url);
       messenger.showSnackBar(
@@ -271,7 +271,7 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
     if (controller == null) return;
     _speed = _speed >= 2.0 ? 1.0 : _speed + 0.5;
     await controller.setPlaybackSpeed(_speed);
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Future<void> _toggleMute() async {

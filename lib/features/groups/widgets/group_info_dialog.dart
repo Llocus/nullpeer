@@ -208,7 +208,7 @@ class _GroupInfoDialogState extends ConsumerState<GroupInfoDialog> {
     String? heir;
     if (lastAdmin) {
       heir = await _chooseHeir(group);
-      if (heir == null) return;
+      if (heir == null || !mounted) return;
     }
     setState(() => _busy = true);
     final left = await ref.read(chatControllerProvider.notifier).leaveGroup(widget.groupId, heir: heir);

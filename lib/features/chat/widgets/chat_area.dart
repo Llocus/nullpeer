@@ -195,7 +195,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
         return;
       }
       final reply = _takeReply();
-      setState(() {});
+      if (mounted) setState(() {});
       await _chat.send(widget.peerId, text, replyTo: reply, viewOnce: viewOnce);
     } on ApiException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(txError(error.errorCode))));
@@ -243,7 +243,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
       return;
     }
     final reply = _takeReply();
-    setState(() {});
+    if (mounted) setState(() {});
     final userId = ref.read(authControllerProvider).session?.userId ?? '';
     final transcription = ref.read(transcriptionProvider.notifier);
     final transcribe = !viewOnce && ref.read(appPreferencesProvider).transcribeOnSend(userId) && transcription.ready;
@@ -372,7 +372,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
       return;
     }
     final reply = _takeReply();
-    setState(() {});
+    if (mounted) setState(() {});
     final id = await _chat.sendContent(widget.peerId, content, replyTo: reply);
     if (id != null && content is LocationContent && content.live) {
       ref.read(liveLocationProvider.notifier).start(widget.peerId, id, DateTime.fromMillisecondsSinceEpoch(content.liveUntil));
@@ -395,7 +395,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
       return;
     }
     final reply = _takeReply();
-    setState(() {});
+    if (mounted) setState(() {});
     await _chat.sendGif(widget.peerId, bytes, gif.title, replyTo: reply);
   }
 
@@ -413,7 +413,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
       return;
     }
     final reply = _takeReply();
-    setState(() {});
+    if (mounted) setState(() {});
     switch (pick) {
       case BuiltinPick(:final id):
         await _chat.sendSticker(widget.peerId, builtin: id, replyTo: reply);

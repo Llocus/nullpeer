@@ -34,6 +34,7 @@ import '../providers/appearance_provider.dart';
 import '../widgets/language_selector.dart';
 import '../../../core/background/background_connection.dart';
 import '../widgets/background_section.dart';
+import '../widgets/connection_section.dart';
 import '../widgets/themes_section.dart';
 import '../widgets/transcription_section.dart';
 import '../widgets/settings_dialogs.dart';
@@ -1976,6 +1977,9 @@ class _VersionTab extends StatelessWidget {
     children: [
       _SectionHeader(tx(en: 'SYSTEM UPDATES', pt: 'ATUALIZAÇÕES DO SISTEMA', es: 'ACTUALIZACIONES DEL SISTEMA')),
       const _Card(child: _UpdatePanel()),
+      const SizedBox(height: 16),
+      _SectionHeader(tx(en: 'CONNECTION', pt: 'CONEXÃO', es: 'CONEXIÓN')),
+      const _Card(padding: EdgeInsets.all(14), child: ConnectionSection()),
     ],
   );
 }

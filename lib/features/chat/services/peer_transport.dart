@@ -20,6 +20,19 @@ class PeerFrame {
   final Uint8List? binary;
 }
 
+enum LinkRoute { direct, connecting, server, failing, idle }
+
+class LinkReport {
+  const LinkReport({required this.userId, required this.deviceId, required this.route, this.rtt, this.failures = 0, this.retryAt});
+
+  final String userId;
+  final String deviceId;
+  final LinkRoute route;
+  final Duration? rtt;
+  final int failures;
+  final DateTime? retryAt;
+}
+
 class _Link {
   _Link(this.userId, this.deviceId, this.sessionId, this.session);
 
@@ -88,6 +101,32 @@ class PeerTransport implements RealtimeTransport {
   }
 
   static const signalType = 'p2p_signal';
+  static const relayFrameType = 'p2p_frame';
+  static const fallbackType = 'peer_fallback';
+  static const fallbackAfter = Duration(seconds: 10);
+  static const fallbackFor = Duration(minutes: 10);
+  static const relayedPerSecond = 20;
+  static const relayableTypes = {
+    'message',
+    'message_copy',
+    'reaction',
+    'reaction_copy',
+    'message_edit',
+    'message_edit_copy',
+    'message_delete',
+    'message_delete_copy',
+    'ephemeral_timer',
+    'ephemeral_timer_copy',
+    'poll_vote',
+    'poll_vote_copy',
+    'once_viewed',
+    'message_ack',
+    'message_read',
+    'message_read_ack',
+    'op_ack',
+    'ratchet_reset',
+    'profile',
+  };
   static const hintType = 'message_hint';
   static const readyType = 'peer_ready';
   static const callRequestType = 'call_request';
@@ -214,6 +253,9 @@ class PeerTransport implements RealtimeTransport {
   final Map<String, DateTime> _aliveAt = {};
   final Map<String, (DateTime, List<String>)> _pendingCandidates = {};
   final Map<String, (int, DateTime)> _quiet = {};
+  final Map<String, DateTime> _unreachable = {};
+  var _relayedSecond = 0;
+  var _relayedCount = 0;
   Timer? _watchdog;
   final RealtimeTransport _relay;
   final KeyDirectory _keys;
@@ -522,6 +564,102 @@ class PeerTransport implements RealtimeTransport {
 
   bool linkOpen(String user, String device) => _links[_key(user, device)]?.isOpen ?? false;
 
+  bool canDeliver(String user, String device) => linkOpen(user, device) || _fallbackReady(user, device);
+
+  bool get relayConnected => _relay.isConnected;
+
+  List<LinkReport> diagnostics() {
+    final keys = {..._links.keys, ..._quiet.keys, ..._unreachable.keys};
+    final reports = <LinkReport>[];
+    for (final key in keys) {
+      final split = key.indexOf('|');
+      if (split <= 0) continue;
+      final user = key.substring(0, split);
+      final device = key.substring(split + 1);
+      final link = _links[key];
+      final quiet = _quiet[key];
+      final route = switch (link) {
+        final open? when open.isOpen => LinkRoute.direct,
+        _ when _fallbackReady(user, device) => LinkRoute.server,
+        _? => LinkRoute.connecting,
+        null when quiet != null => LinkRoute.failing,
+        null => LinkRoute.idle,
+      };
+      reports.add(
+        LinkReport(
+          userId: user,
+          deviceId: device,
+          route: route,
+          rtt: link != null && link.isOpen ? link.rtt : null,
+          failures: quiet?.$1 ?? 0,
+          retryAt: quiet?.$2,
+        ),
+      );
+    }
+    reports.sort((a, b) => '${a.userId}|${a.deviceId}'.compareTo('${b.userId}|${b.deviceId}'));
+    return reports;
+  }
+
+  bool _fallbackReady(String user, String device) {
+    if (!_relay.isConnected || (user == userId && device == _deviceId)) return false;
+    final key = _key(user, device);
+    final now = DateTime.now();
+    final failed = _unreachable[key];
+    if (failed != null && now.difference(failed) < fallbackFor) return true;
+    final link = _links[key];
+    return link != null && link.responsive && !link.isOpen && now.difference(link.startedAt) >= fallbackAfter;
+  }
+
+  void _unreachableNow(String key, String user, String device) {
+    _unreachable[key] = DateTime.now();
+    if (!_events.isClosed) _events.add(RealtimeEvent(type: fallbackType, senderId: user, senderDeviceId: device));
+  }
+
+  bool _relayAllowed() {
+    final second = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (second != _relayedSecond) {
+      _relayedSecond = second;
+      _relayedCount = 0;
+    }
+    return ++_relayedCount <= relayedPerSecond;
+  }
+
+  Future<void> _sendRelayed(String user, String device, String frame) async {
+    final PublicDevice? target;
+    try {
+      target = await _keys.device(user, device);
+    } on Exception {
+      return;
+    }
+    if (target == null || _disposed) return;
+    final sealed = await _cipher.encrypt(user, target, {'frame': frame});
+    _relay.send(relayFrameType, targetId: user, targetDeviceId: device, payload: sealed);
+  }
+
+  Future<void> _onRelayedFrame(String user, String device, RealtimeEvent event) async {
+    final PublicDevice? sender;
+    try {
+      sender = await _keys.device(user, device);
+    } on Exception {
+      return;
+    }
+    if (sender == null) return;
+    final body = await _cipher.decrypt(user, sender, event.payload);
+    final frame = body?['frame'];
+    if (frame is String && !linkOpen(user, device)) _unreachable[_key(user, device)] = DateTime.now();
+    if (frame is! String || frame.length > maxFrameLength) return;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(frame);
+    } on FormatException {
+      return;
+    }
+    if (decoded is! Map) return;
+    final type = decoded['type'];
+    if (type is! String || !relayableTypes.contains(type) || _events.isClosed) return;
+    _events.add(RealtimeEvent(type: type, senderId: user, senderDeviceId: device, targetId: userId, targetDeviceId: _deviceId, payload: decoded['payload']));
+  }
+
   void wake(String user, String device, String type, {bool retry = false}) {
     if (_disposed) return;
     _wanted.add(user);
@@ -578,6 +716,10 @@ class PeerTransport implements RealtimeTransport {
       return true;
     }
     unawaited(_ensure(targetId, targetDeviceId));
+    if (relayableTypes.contains(type) && _fallbackReady(targetId, targetDeviceId) && _relayAllowed()) {
+      unawaited(_sendRelayed(targetId, targetDeviceId, frame));
+      return true;
+    }
     if (type == 'message' && targetId != userId) _relay.send(hintType, targetId: targetId);
     return false;
   }
@@ -690,10 +832,12 @@ class PeerTransport implements RealtimeTransport {
     } on Object {
       final key = _key(link.userId, link.deviceId);
       if (_links[key] == link && !link.responsive) _failed(key);
+      if (_links[key] == link && link.responsive) _unreachableNow(key, link.userId, link.deviceId);
       await _drop(link);
       return;
     }
     _quiet.remove(_key(link.userId, link.deviceId));
+    _unreachable.remove(_key(link.userId, link.deviceId));
     if (_links[_key(link.userId, link.deviceId)] != link || _disposed) {
       await link.session.close();
       return;
@@ -805,9 +949,9 @@ class PeerTransport implements RealtimeTransport {
   }
 
   Future<void> _onRelayEvent(RealtimeEvent event) async {
-    if (event.type != signalType) {
+    if (event.type != signalType && event.type != relayFrameType) {
       _wake(event);
-      if (!contentTypes.contains(event.type) && event.type != readyType && !_events.isClosed) _events.add(event);
+      if (!contentTypes.contains(event.type) && event.type != readyType && event.type != fallbackType && !_events.isClosed) _events.add(event);
       return;
     }
     final user = event.senderId;
@@ -818,7 +962,11 @@ class PeerTransport implements RealtimeTransport {
     final current = () async {
       if (previous != null) await previous;
       try {
-        await _onSignal(user, device, event);
+        if (event.type == relayFrameType) {
+          await _onRelayedFrame(user, device, event);
+        } else {
+          await _onSignal(user, device, event);
+        }
       } on Object {
         return;
       }

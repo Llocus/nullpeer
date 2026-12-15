@@ -220,6 +220,10 @@ class ChatController extends Notifier<ChatState> {
   final _messageSound = MessageSound();
   AppLifecycleListener? _lifecycle;
   PeerTransport? _transport;
+
+  List<LinkReport> connectionReport() => _transport?.diagnostics() ?? const [];
+
+  bool get relayConnected => _transport?.relayConnected ?? false;
   BlobExchange? _exchange;
   MediaService? _mediaService;
   Future<IceConfig?>? _ice;
@@ -292,7 +296,7 @@ class ChatController extends Notifier<ChatState> {
       history: EncryptedChatHistory(session.userId),
       onAttachmentReleased: media.release,
       backlog: transport.bufferedAmount,
-      linkOpen: transport.linkOpen,
+      linkOpen: transport.canDeliver,
       wake: transport.wake,
     )..readReceipts = preferences.readReceipts(session.userId);
     final volumes = PeerVolumes(
