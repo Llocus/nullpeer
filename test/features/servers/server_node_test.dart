@@ -125,7 +125,7 @@ void main() {
     );
   }
 
-  Future<ServerNode> node(Person who, MemberProof proof, {ServerState? state, String? device}) async {
+  Future<ServerNode> node(Person who, MemberProof proof, {ServerState? state, String? device, DateTime Function()? now}) async {
     final address = device ?? who.id;
     final created = ServerNode(
       config: ServerConfig(serverId: serverId, key: serverKey, ownerKey: owner.publicKey, public: false, receiptKey: appKey, proof: proof),
@@ -135,6 +135,7 @@ void main() {
       peerSource: (count) async => const [],
       initialState: state,
       maintenanceEvery: const Duration(hours: 1),
+      now: now,
     );
     network.nodes[address] = created;
     await created.start();
@@ -712,6 +713,62 @@ void main() {
     expect(bobNode.voiceIn('lounge'), isEmpty);
     expect(ownerSounds, contains('sounds/voice_joined.mp3'));
     expect(ownerSounds, contains('sounds/voice_left.mp3'));
+  });
+
+  test('a voice connection that never completes is dropped and tried again', () async {
+    final alice = await person('alice');
+    final authorization = await invite(owner.master);
+    final ownerNode = await node(owner, MemberProof(await receipt(owner)), state: await initialState());
+    final aliceNode = await node(alice, MemberProof(await receipt(alice), invite: authorization));
+    network.connect('owner', 'alice');
+    await settle();
+    final nodes = {'owner': ownerNode, 'alice': aliceNode};
+    ServerVoice voiceFor(String id, FakeMedia media) => ServerVoice(
+      media: media,
+      ice: () async => const IceConfig(),
+      nodeOf: (_) => nodes[id],
+      retryAfter: Duration.zero,
+      connectWithin: const Duration(milliseconds: 200),
+    );
+    final ownerMedia = FakeMedia();
+    final aliceMedia = FakeMedia();
+    final ownerVoice = voiceFor('owner', ownerMedia);
+    final aliceVoice = voiceFor('alice', aliceMedia);
+    expect(await ownerVoice.join(serverId, 'lounge'), isNull);
+    ownerMedia.locals.single.refuse = true;
+    expect(await aliceVoice.join(serverId, 'lounge'), isNull);
+    for (var round = 0; round < 5; round++) {
+      await settle();
+    }
+    expect(aliceVoice.session!.connected, isEmpty);
+    final first = aliceMedia.locals.single.peers.first;
+    ownerMedia.locals.single.refuse = false;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    for (var round = 0; round < 5; round++) {
+      await settle();
+    }
+    expect(first.closed, isTrue);
+    expect(aliceVoice.session!.connected, {'owner|device-owner'});
+    expect(ownerVoice.session!.connected, {'alice|device-alice'});
+    await aliceVoice.dispose();
+    await ownerVoice.dispose();
+  });
+
+  test('a friend whose clock runs behind stays in the voice room between refreshes', () async {
+    final alice = await person('alice');
+    final authorization = await invite(owner.master);
+    var ownerClock = DateTime.now();
+    final ownerNode = await node(owner, MemberProof(await receipt(owner)), state: await initialState(), now: () => ownerClock);
+    final aliceNode = await node(alice, MemberProof(await receipt(alice), invite: authorization), now: () => ownerClock.subtract(const Duration(seconds: 40)));
+    network.connect('owner', 'alice');
+    await settle();
+    await aliceNode.announceVoice(channel: 'lounge');
+    await settle();
+    expect(ownerNode.voiceIn('lounge').map((presence) => presence.userId), ['alice']);
+    ownerClock = ownerClock.add(ServerNode.voiceRefresh);
+    expect(ownerNode.voiceIn('lounge').map((presence) => presence.userId), ['alice']);
+    ownerClock = ownerClock.add(ServerNode.voiceExpiry);
+    expect(ownerNode.voiceIn('lounge'), isEmpty);
   });
 
   test('forged voice presence is ignored', () async {

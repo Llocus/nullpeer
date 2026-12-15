@@ -148,6 +148,8 @@ class ServerNode {
   VoicePresence? _myVoice;
   static const voiceRefresh = Duration(seconds: 20);
   static const voiceExpiry = Duration(seconds: 55);
+  static const voiceClockSkew = Duration(minutes: 5);
+  final Map<String, int> _heard = {};
   final Map<String, int> _read = {};
   final Map<String, DateTime> _neighbors = {};
   final Map<String, DateTime> _seen = {};
@@ -1307,7 +1309,7 @@ class ServerNode {
 
   Stream<(String, Map<String, dynamic>)> get voiceSignals => _voiceSignals.stream;
 
-  bool _fresh(VoicePresence presence) => _now().millisecondsSinceEpoch - presence.at < voiceExpiry.inMilliseconds;
+  bool _fresh(VoicePresence presence) => _now().millisecondsSinceEpoch - (_heard[presence.key] ?? presence.at) < voiceExpiry.inMilliseconds;
 
   List<List<VoicePresence>> get voiceParticipants {
     final groups = <String, List<VoicePresence>>{};
@@ -1356,6 +1358,7 @@ class ServerNode {
     );
     _myVoice = channel.isEmpty ? null : signed;
     _voice[signed.key] = signed;
+    _heard[signed.key] = signed.at;
     _changed();
     for (final user in _neighbors.keys) {
       unawaited(link.send(user, ServerFrames.voice, _voiceFrame(signed)));
@@ -1376,10 +1379,11 @@ class ServerNode {
     final known = _voice[presence.key];
     if (known != null && known.at >= presence.at) return;
     final now = _now().millisecondsSinceEpoch;
-    if (presence.at > now + 60000 || now - presence.at > voiceExpiry.inMilliseconds) return;
+    if ((presence.at - now).abs() > voiceClockSkew.inMilliseconds) return;
     final key = _proofs[presence.userId]?.publicKey;
     if (key == null || !await verify(key, presence.signedText(serverId), presence.signature)) return;
     _voice[presence.key] = presence;
+    _heard[presence.key] = now;
     _changed();
     for (final user in _neighbors.keys) {
       if (user != sender && user != presence.userId) unawaited(link.send(user, ServerFrames.voice, _voiceFrame(presence)));

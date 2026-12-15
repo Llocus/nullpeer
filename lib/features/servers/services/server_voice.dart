@@ -52,6 +52,7 @@ class ServerVoice {
     this.retryAfter = const Duration(seconds: 8),
     this.onSound,
     this.levelEvery = const Duration(milliseconds: 250),
+    this.connectWithin = const Duration(seconds: 30),
     PeerVolumes? volumes,
   }) : volumes = volumes ?? PeerVolumes() {
     _volumeChanges = this.volumes.changes.listen((user) {
@@ -62,6 +63,8 @@ class ServerVoice {
   }
 
   final PeerVolumes volumes;
+  final Duration connectWithin;
+  final Map<String, Timer> _dials = {};
   late final StreamSubscription<String> _volumeChanges;
 
   final CallMedia media;
@@ -223,6 +226,7 @@ class ServerVoice {
   }
 
   Future<void> _close(String key) async {
+    _dials.remove(key)?.cancel();
     await _peerStates.remove(key)?.cancel();
     await _peers.remove(key)?.close();
     final session = _session;
@@ -231,11 +235,16 @@ class ServerVoice {
 
   PeerMedia _track(String key, PeerMedia peer) {
     _peers[key] = peer;
+    _dials.remove(key)?.cancel();
+    _dials[key] = Timer(connectWithin, () {
+      if (_peers[key] == peer && !(_session?.connected.contains(key) ?? false)) unawaited(_close(key).then((_) => _sync()));
+    });
     unawaited(_applyVolumes(key, peer));
     _peerStates[key] = peer.states.listen((state) {
       final session = _session;
       if (session == null) return;
       if (state == CallLinkState.connected) {
+        _dials.remove(key)?.cancel();
         _set(session.copyWith(connected: {...session.connected, key}));
       } else {
         unawaited(_close(key));
@@ -299,7 +308,13 @@ class ServerVoice {
       return;
     }
     _track(presence.key, peer);
-    final sdp = await peer.offer();
+    final String sdp;
+    try {
+      sdp = await peer.offer();
+    } on Object {
+      if (_peers[presence.key] == peer) await _close(presence.key);
+      return;
+    }
     final sent = await node.sendVoiceSignal(presence.userId, presence.deviceId, {'k': 'offer', 'c': session.channelId, 'sdp': sdp});
     if (!sent) await _close(presence.key);
   }
@@ -347,7 +362,13 @@ class ServerVoice {
           return;
         }
         _track(key, peer);
-        final answer = await peer.answer(sdp);
+        final String answer;
+        try {
+          answer = await peer.answer(sdp);
+        } on Object {
+          if (_peers[key] == peer) await _close(key);
+          return;
+        }
         await node.sendVoiceSignal(sender, from, {'k': 'answer', 'c': session.channelId, 'sdp': answer});
       case 'answer':
         await _peers[key]?.complete(sdp);

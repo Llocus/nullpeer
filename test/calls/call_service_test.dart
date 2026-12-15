@@ -100,6 +100,7 @@ class FakeLink implements CallLink {
 }
 
 class FakePeer implements PeerMedia {
+  bool refuse = false;
   final _states = StreamController<CallLinkState>.broadcast();
   bool closed = false;
   String? remoteOffer;
@@ -117,6 +118,7 @@ class FakePeer implements PeerMedia {
 
   @override
   Future<String> answer(String offer) async {
+    if (refuse) throw StateError('refused');
     remoteOffer = offer;
     _connect();
     return 'group-answer';
@@ -163,6 +165,7 @@ class FakeLocal implements LocalMedia {
   bool screen = false;
   bool deafened = false;
   bool closed = false;
+  bool refuse = false;
   final peers = <FakePeer>[];
   final _screen = StreamController<void>.broadcast();
 
@@ -171,7 +174,7 @@ class FakeLocal implements LocalMedia {
 
   @override
   Future<PeerMedia> connect(IceConfig ice) async {
-    final peer = FakePeer();
+    final peer = FakePeer()..refuse = refuse;
     peers.add(peer);
     return peer;
   }
