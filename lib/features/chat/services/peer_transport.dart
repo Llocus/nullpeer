@@ -74,7 +74,6 @@ class PeerTransport implements RealtimeTransport {
     this.keepAlive = const Duration(seconds: 25),
     this.refreshRelay,
   }) {
-    _idleSweep = Timer.periodic(idleSweep, (_) => unawaited(closeIdle()));
     _subscriptions
       ..add(_relay.events.listen(_onRelayEvent))
       ..add(
@@ -368,6 +367,15 @@ class PeerTransport implements RealtimeTransport {
     }
     _pendingCandidates.removeWhere((_, entry) => at.difference(entry.$1) > pendingCandidatesFor);
     if (!_background) keepLinksAlive(now: at);
+    if (_links.isEmpty && _pendingCandidates.isEmpty) {
+      _idleSweep?.cancel();
+      _idleSweep = null;
+    }
+  }
+
+  void _sweep() {
+    if (_idleSweep != null || _disposed) return;
+    _idleSweep = Timer.periodic(idleSweep, (_) => unawaited(closeIdle()));
   }
 
   void keepLinksAlive({DateTime? now}) {
@@ -637,6 +645,7 @@ class PeerTransport implements RealtimeTransport {
     }
     final link = _Link(user, device, sessionId, session);
     _links[key] = link;
+    _sweep();
     link.candidates = session.candidates.listen((candidate) => _queueCandidate(link, candidate));
     unawaited(_await(link));
     return link;
@@ -873,6 +882,7 @@ class PeerTransport implements RealtimeTransport {
         if (_pendingCandidates.length >= 64) return;
         final pending = _pendingCandidates[sessionId];
         _pendingCandidates[sessionId] = (pending?.$1 ?? DateTime.now(), [...?pending?.$2, ...candidates].take(maxCandidates).toList());
+        _sweep();
       case 'restart':
         final sdp = body['sdp'];
         final link = _links[key];
