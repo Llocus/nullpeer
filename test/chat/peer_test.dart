@@ -99,6 +99,7 @@ void main() {
     bool trickle = true,
     Duration? restartAfter,
     Duration? keepAlive,
+    void Function()? refreshRelay,
   }) {
     final relay = hub.join(user.id, user.identity.deviceId);
     final connector = LoopbackConnector(network);
@@ -119,6 +120,7 @@ void main() {
       trickle: trickle,
       restartAfter: restartAfter ?? const Duration(milliseconds: 100),
       keepAlive: keepAlive ?? const Duration(seconds: 25),
+      refreshRelay: refreshRelay,
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
     final source = FlippingSource(store);
@@ -512,7 +514,7 @@ void main() {
       await b.transport.dispose();
     });
 
-    test('with the real timeouts, a message sent on a link that died silently arrives within a few seconds', () async {
+    test('with the real timeouts, a message sent on a link that died silently arrives within a few seconds, after an in-place repair is tried first', () async {
       ChatService chat(Peer owner) => ChatService(
         userId: owner.user.id,
         transport: owner.transport,
@@ -538,7 +540,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(bobChat.conversations['alice']!.map((message) => message.text), ['first', 'second']);
-      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 5)));
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 7)));
     });
 
     test('in the background, a dead device is tried much less often, and coming back resets it', () async {
@@ -735,6 +737,54 @@ void main() {
       await a.transport.closeIdle();
       await Future<void>.delayed(const Duration(milliseconds: 800));
       expect(a.transport.openLinks, 1, reason: 'nothing was sent, so nothing noticed the dead link');
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('a message waiting for a link asks the server connection to come back at once, but not in the background', () async {
+      var refreshed = 0;
+      final a = peer(alice, refreshRelay: () => refreshed++);
+      a.relay.connected = false;
+      a.transport.wake('bob', bob.identity.deviceId, 'message');
+      await settle();
+      expect(refreshed, 1);
+      a.transport.background = true;
+      a.transport.wake('bob', bob.identity.deviceId, 'message');
+      await settle();
+      expect(refreshed, 1);
+      await a.transport.dispose();
+    });
+
+    test('signals that go unanswered from a device that was just talking reopen the server connection', () async {
+      var refreshed = 0;
+      final a = peer(alice, refreshRelay: () => refreshed++);
+      final b = peer(bob);
+      a.transport.reach('bob');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      b.relay.connected = false;
+      network.losePaths();
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(refreshed, inInclusiveRange(1, 2));
+      b.relay.connected = true;
+      await a.transport.dispose();
+      await b.transport.dispose();
+    });
+
+    test('an offer lost while the other device was off the server is sent again as soon as that device says hello', () async {
+      final a = peer(alice);
+      final b = peer(bob);
+      b.relay.connected = false;
+      a.transport.reach('bob');
+      await settle();
+      await settle();
+      expect(a.transport.openLinks, 0);
+      b.relay.connected = true;
+      final started = DateTime.now();
+      b.transport.reach('alice');
+      await until(() => a.transport.openLinks == 1 && b.transport.openLinks == 1);
+      expect(a.transport.openLinks, 1);
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 2)));
       await a.transport.dispose();
       await b.transport.dispose();
     });

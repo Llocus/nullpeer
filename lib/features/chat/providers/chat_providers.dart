@@ -278,6 +278,7 @@ class ChatController extends Notifier<ChatState> {
       cipher: cipher,
       connector: ref.read(peerConnectorProvider),
       ice: () => _iceConfig(api, session.userId),
+      refreshRelay: client.refresh,
     );
     _network = networkChanges().listen((_) => _networkChanged());
     final exchange = BlobExchange(transport, ref.read(mediaVaultProvider));

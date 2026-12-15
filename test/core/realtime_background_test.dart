@@ -124,4 +124,60 @@ void main() {
       await client.dispose();
     }
   });
+
+  testWidgets('a suspected stale server connection is reopened, but one that just connected is left alone', (tester) async {
+    {
+      final sockets = <FakeSocket>[];
+      final client = RealtimeClient(
+        uri: Uri.parse('ws://test'),
+        token: () => 't',
+        deviceId: 'd',
+        connector: (_) => (sockets..add(FakeSocket())).last,
+        refreshGrace: const Duration(milliseconds: 50),
+      );
+      unawaited(client.connect());
+      await tester.pump();
+      sockets.last.incoming.add(jsonEncode({'type': 'ready'}));
+      await tester.pump();
+      client.refresh();
+      await tester.pump();
+      expect(sockets, hasLength(1));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      client.refresh();
+      await tester.pump();
+      expect(sockets, hasLength(2));
+      client.refresh();
+      await tester.pump();
+      expect(sockets, hasLength(2), reason: 'an attempt that just started gets time to finish');
+      await client.dispose();
+    }
+  });
+
+  testWidgets('a connection attempt that hangs on a dead network is abandoned and tried again right away', (tester) async {
+    {
+      final sockets = <HangingSocket>[];
+      final client = RealtimeClient(
+        uri: Uri.parse('ws://test'),
+        token: () => 't',
+        deviceId: 'd',
+        connector: (_) => (sockets..add(HangingSocket())).last,
+        attemptTimeout: const Duration(seconds: 6),
+      );
+      unawaited(client.connect());
+      await tester.pump();
+      expect(sockets, hasLength(1));
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(seconds: 1));
+      expect(sockets, hasLength(2));
+      await tester.pump(const Duration(seconds: 7));
+      expect(sockets, hasLength(3), reason: 'no growing backoff while the network is just silent');
+      await client.dispose();
+      await tester.pump(const Duration(seconds: 7));
+    }
+  });
+}
+
+class HangingSocket extends FakeSocket {
+  @override
+  Future<void> get ready => Completer<void>().future;
 }

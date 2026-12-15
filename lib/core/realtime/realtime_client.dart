@@ -47,8 +47,15 @@ abstract interface class RealtimeTransport {
 }
 
 class RealtimeClient implements RealtimeTransport {
-  RealtimeClient({required this.uri, required this.token, required this.deviceId, this.presence = 'online', ChannelConnector? connector})
-    : _connector = connector ?? WebSocketChannel.connect;
+  RealtimeClient({
+    required this.uri,
+    required this.token,
+    required this.deviceId,
+    this.presence = 'online',
+    ChannelConnector? connector,
+    this.refreshGrace = const Duration(seconds: 4),
+    this.attemptTimeout = const Duration(seconds: 6),
+  }) : _connector = connector ?? WebSocketChannel.connect;
 
   final Uri uri;
   final String Function() token;
@@ -100,6 +107,7 @@ class RealtimeClient implements RealtimeTransport {
   void _setStatus(RealtimeStatus value) {
     if (_current == value || _status.isClosed) return;
     _current = value;
+    _statusAt = DateTime.now();
     _status.add(value);
   }
 
@@ -111,10 +119,19 @@ class RealtimeClient implements RealtimeTransport {
     try {
       channel = _connector(uri);
       _channel = channel;
-      await channel.ready;
+      await (_background ? channel.ready : channel.ready.timeout(attemptTimeout));
       if (_channel != channel) return;
       _subscription = channel.stream.listen(_onData, onDone: _onClosed, onError: (_) => _onClosed());
       _write(RealtimeEvent(type: 'auth', payload: {'token': token(), 'device_id': deviceId, 'status': presence}));
+    } on TimeoutException {
+      if (_channel != channel) return;
+      _close();
+      _setStatus(RealtimeStatus.disconnected);
+      _retry?.cancel();
+      _retry = Timer(const Duration(milliseconds: 500), () {
+        _retry = null;
+        connect();
+      });
     } on Object {
       if (_channel == channel) _onClosed();
     }
@@ -166,6 +183,17 @@ class RealtimeClient implements RealtimeTransport {
     final channel = _channel;
     _channel = null;
     channel?.sink.close();
+  }
+
+  final Duration refreshGrace;
+  final Duration attemptTimeout;
+  DateTime _statusAt = DateTime.now();
+
+  void refresh() {
+    if (_current == RealtimeStatus.connecting || _current == RealtimeStatus.connected) {
+      if (DateTime.now().difference(_statusAt) < refreshGrace) return;
+    }
+    networkChanged();
   }
 
   void networkChanged() {

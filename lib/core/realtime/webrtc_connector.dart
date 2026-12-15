@@ -49,7 +49,7 @@ class _WebRtcSession implements PeerSession {
     };
   }
 
-  static const stallGrace = Duration(seconds: 15);
+  static const stallGrace = Duration(seconds: 30);
   Timer? _stalled;
   bool _trickle = false;
   bool _remoteReady = false;

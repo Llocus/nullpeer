@@ -243,7 +243,7 @@ class RelayEndpoint implements RealtimeTransport {
     final event = RealtimeEvent(type: type, senderId: userId, senderDeviceId: deviceId, targetId: targetId, targetDeviceId: targetDeviceId, payload: payload);
     _hub.relayed.add(event);
     for (final endpoint in _hub._endpoints.values) {
-      if (endpoint.userId == targetId && (targetDeviceId.isEmpty || endpoint.deviceId == targetDeviceId) && endpoint != this) {
+      if (endpoint.userId == targetId && (targetDeviceId.isEmpty || endpoint.deviceId == targetDeviceId) && endpoint != this && endpoint.connected) {
         scheduleMicrotask(() => endpoint._events.add(event));
       }
     }
