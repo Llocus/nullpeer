@@ -257,7 +257,7 @@ jobs:
           path: dist/*
 
   publish:
-    needs: [plan, android, linux, windows, macos, web]
+    needs: [plan, android, linux, windows, web]
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -275,6 +275,7 @@ jobs:
       - run: flutter pub get
       - uses: actions/download-artifact@v4
         with:
+          pattern: '{android,linux,windows,web}'
           path: dist
           merge-multiple: true
       - name: open a tunnel to the update service
@@ -325,6 +326,61 @@ jobs:
               gh release delete "$old" --yes
             fi
           done
+      - name: remove secrets
+        if: always()
+        run: rm -f ~/.ssh/deploy
+
+  publish-macos:
+    needs: [plan, macos, publish]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+    env:
+      MODE: ${{ needs.plan.outputs.mode }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+      - name: open a tunnel to the update service
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy
+          ssh -i ~/.ssh/deploy -o ExitOnForwardFailure=yes -f -N -L 18080:127.0.0.1:8080 "deploy@$DEPLOY_HOST"
+          for attempt in $(seq 1 20); do curl -sf http://127.0.0.1:18080/health > /dev/null && break; sleep 1; done
+      - name: publish the Mac app
+        env:
+          NULLPEER_RELEASE_KEY_PEM: ${{ secrets.RELEASE_SIGNING_KEY }}
+          NULLPEER_UPDATE_ADMIN_TOKEN: ${{ secrets.UPDATE_ADMIN_TOKEN }}
+          NOTES: ${{ needs.plan.outputs.notes }}
+        run: >
+          dart run tool/release.dart publish --server http://127.0.0.1:18080 --dist dist
+          --mode "$MODE" --version ${{ needs.plan.outputs.version }}
+          --build ${{ needs.plan.outputs.build }} --native-build ${{ needs.plan.outputs.native_build }}
+          --patch ${{ needs.plan.outputs.patch }} --notes "$NOTES"
+      - name: add it to the GitHub release
+        if: needs.plan.outputs.mode == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS --dir sums
+          (cd dist && sha256sum nullpeer-macos.zip) >> sums/SHA256SUMS
+          gh release upload "$TAG" dist/nullpeer-macos.zip sums/SHA256SUMS --clobber
       - name: remove secrets
         if: always()
         run: rm -f ~/.ssh/deploy
