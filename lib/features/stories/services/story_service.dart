@@ -4,6 +4,7 @@ import '../../../core/storage/json_store.dart';
 import '../../chat/models/attachment.dart';
 import '../../chat/services/chat_service.dart';
 import '../models/story.dart';
+import '../../../core/time/network_clock.dart';
 
 class StoryPrivacy {
   const StoryPrivacy({this.audience = StoryAudience.friends, this.people = const {}});
@@ -39,7 +40,7 @@ class StoryService {
   final Iterable<String> Function() friends;
   final Future<void> Function(Attachment attachment)? onRelease;
   final void Function(Story story)? onReceived;
-  DateTime Function() now = DateTime.now;
+  DateTime Function() now = NetworkClock.now;
 
   final List<Story> _mine = [];
   final Map<String, List<Story>> _others = {};

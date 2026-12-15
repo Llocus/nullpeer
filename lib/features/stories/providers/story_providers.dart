@@ -8,6 +8,7 @@ import '../../chat/providers/friends_providers.dart';
 import '../../chat/services/media_service.dart';
 import '../models/story.dart';
 import '../services/story_service.dart';
+import '../../../core/time/network_clock.dart';
 
 class StoryState {
   const StoryState({this.mine = const [], this.others = const {}, this.seen = const {}, this.liked = const {}, this.privacy = const StoryPrivacy()});
@@ -89,7 +90,7 @@ class StoryController extends Notifier<StoryState> {
         id: Story.newId(),
         author: service.userId,
         kind: draft.kind,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
+        createdAt: NetworkClock.now().millisecondsSinceEpoch,
         text: draft.text,
         background: draft.background,
         font: draft.font,

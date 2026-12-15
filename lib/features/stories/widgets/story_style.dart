@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/i18n/translations.dart';
+import '../../../core/time/network_clock.dart';
 
 class StoryStyle {
   static const backgrounds = [
@@ -85,7 +86,7 @@ class StoryStyle {
   }
 
   static String age(DateTime at, {DateTime? now}) {
-    final current = now ?? DateTime.now();
+    final current = now ?? NetworkClock.now();
     final difference = current.difference(at);
     String two(int value) => value.toString().padLeft(2, '0');
     final clock = '${two(at.hour)}:${two(at.minute)}';
