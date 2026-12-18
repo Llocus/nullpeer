@@ -7,6 +7,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'peer_link.dart';
 import 'candidate_filter.dart';
+import 'peer_connection_release.dart';
 
 class WebRtcConnector implements PeerConnector {
   const WebRtcConnector();
@@ -110,8 +111,7 @@ class _WebRtcSession implements PeerSession {
     await gathered.future.timeout(_gatherTimeout, onTimeout: () {});
     quiet?.cancel();
     _settle = null;
-    final description = await _connection.getLocalDescription();
-    final sdp = description?.sdp;
+    final sdp = await localSdp(_connection);
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
     return CandidateFilter.sdp(sdp);
   }
@@ -130,7 +130,7 @@ class _WebRtcSession implements PeerSession {
   Future<String> _describe(RTCSessionDescription description) async {
     await _connection.setLocalDescription(description);
     if (!_trickle) return _localDescription();
-    final sdp = (await _connection.getLocalDescription())?.sdp;
+    final sdp = await localSdp(_connection);
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
     return CandidateFilter.sdp(sdp);
   }
@@ -208,8 +208,7 @@ class _WebRtcSession implements PeerSession {
     _stalled?.cancel();
     _fail(StateError('closed'));
     await _candidates.close();
-    await _connection.close();
-    await _connection.dispose();
+    await releasePeerConnection(_connection);
   }
 }
 

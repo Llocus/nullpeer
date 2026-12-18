@@ -5,6 +5,7 @@
 #include "flutter_noise_reducer.h"
 
 #include <string.h>
+#include <functional>
 #include <list>
 #include <map>
 #include <memory>
@@ -159,6 +160,7 @@ class FlutterWebRTCBase {
   std::unique_ptr<FlutterNoiseReducer> noise_reducer_;
   scoped_refptr<RTCPeerConnectionFactory> factory_;
   scoped_refptr<RTCAudioDevice> audio_device_;
+  RTCAudioOptions microphone_audio_options_;
   scoped_refptr<RTCVideoDevice> video_device_;
   scoped_refptr<RTCDesktopDevice> desktop_device_;
   scoped_refptr<RTCAudioProcessing> audio_processing_;
@@ -171,6 +173,7 @@ class FlutterWebRTCBase {
   std::map<std::string, scoped_refptr<RTCVideoCapturer>> video_capturers_;
   // Sources of the local video tracks in `local_tracks_`, keyed by track id.
   std::map<std::string, LocalVideoSource> video_sources_;
+  std::map<std::string, std::function<void()>> video_source_stops_;
   std::map<int64_t, std::shared_ptr<FlutterVideoRenderer>> renders_;
   std::map<std::string, std::shared_ptr<FlutterRTCDataChannelObserver>>
       data_channel_observers_;

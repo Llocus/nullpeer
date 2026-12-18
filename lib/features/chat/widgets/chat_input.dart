@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../../../core/i18n/translations.dart';
 import '../../../core/preferences/preferences_provider.dart';
@@ -13,11 +14,13 @@ import '../models/chat_message.dart';
 import '../providers/chat_providers.dart';
 import '../services/emoji_shortcuts.dart';
 import '../services/gif_service.dart';
+import '../services/gallery_source.dart';
 import '../services/media_service.dart';
 import '../services/voice_recorder.dart';
 import '../../../core/audio/media_effects.dart';
 import '../../../core/audio/voice_effects.dart';
 import '../services/emoji_kitchen.dart';
+import 'attach_sheet.dart';
 import 'attachments.dart';
 import 'chat_area.dart';
 import 'emoji_mix_bar.dart';
@@ -200,13 +203,24 @@ class _ChatInputState extends ConsumerState<ChatInput> {
 
   Future<void> _attach() async {
     if (widget.onSendFiles == null || _uploading) return;
-    final source = await showAttachmentMenu(
-      context,
-      _attachButton,
-      viewOnce: _viewOnce,
-      allowViewOnce: widget.allowViewOnce,
-      allowActivity: widget.allowActivity,
-    );
+    final AttachmentSource? source;
+    if (attachSheetPreferred) {
+      final pick = await AttachSheet.open(
+        context,
+        source: SystemGallerySource(),
+        viewOnce: _viewOnce,
+        allowViewOnce: widget.allowViewOnce,
+        allowActivity: widget.allowActivity,
+      );
+      if (pick == null || !mounted) return;
+      if (pick.files.isNotEmpty) {
+        await _sendPicked([for (final file in pick.files) XFile(file.path)]);
+        return;
+      }
+      source = pick.source;
+    } else {
+      source = await showAttachmentMenu(context, _attachButton, viewOnce: _viewOnce, allowViewOnce: widget.allowViewOnce, allowActivity: widget.allowActivity);
+    }
     if (source == null || !mounted) return;
     if (source == AttachmentSource.viewOnce) {
       setState(() => _viewOnce = !_viewOnce);
@@ -221,6 +235,21 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     final List<PreparedFile> files;
     try {
       files = await pickAttachments(context, source);
+    } on Exception catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(mediaError(error)), backgroundColor: AppColors.neonRed));
+      return;
+    }
+    if (files.isEmpty || !mounted) return;
+    final caption = _controller.text.trim();
+    _controller.clear();
+    await _upload(files, caption);
+  }
+
+  Future<void> _sendPicked(List<XFile> picked) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final List<PreparedFile> files;
+    try {
+      files = await prepareAttachments(picked);
     } on Exception catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(mediaError(error)), backgroundColor: AppColors.neonRed));
       return;

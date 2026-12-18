@@ -8,6 +8,7 @@ import '../models/attachment.dart';
 import '../models/photo_grouping.dart';
 import '../providers/chat_providers.dart';
 import 'attachments.dart';
+import 'conversation_gallery.dart';
 import 'fullscreen_media_viewer.dart';
 
 class PhotoGrid extends ConsumerWidget {
@@ -93,12 +94,18 @@ class _PhotoTile extends ConsumerWidget {
       borderRadius: BorderRadius.circular(12),
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: bytes.hasValue ? () => FullScreenMediaViewer.open(context, photos: photos, initialIndex: index) : null,
-          child: image,
-        ),
+        child: InkWell(mouseCursor: SystemMouseCursors.click, onTap: bytes.hasValue ? () => _open(context, attachment, photos) : null, child: image),
       ),
     );
+  }
+
+  void _open(BuildContext context, Attachment attachment, List<Attachment> photos) {
+    final gallery = ConversationGallery.maybeOf(context)?.photos();
+    final start = gallery?.photos.indexOf(attachment) ?? -1;
+    if (gallery == null || start < 0) {
+      FullScreenMediaViewer.open(context, photos: photos, initialIndex: index);
+      return;
+    }
+    FullScreenMediaViewer.open(context, photos: gallery.photos, holders: gallery.holders, initialIndex: start);
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -27,6 +29,7 @@ import 'features/settings/providers/appearance_provider.dart';
 import 'features/update/update_platform.dart';
 import 'features/update/update_prompt.dart';
 import 'widgets/app_logo.dart';
+import 'core/platform/desktop_entry.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +37,7 @@ Future<void> main() async {
   if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.windows)) DesktopVideoPlayer.register();
   raiseFileDescriptorLimit();
   DesktopWindow.init();
+  unawaited(DesktopEntry.repair());
   MinimalBackgroundMode.initialize();
   final lock = AppLock();
   final (_, _, _, preferences, _) = await (

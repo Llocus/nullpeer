@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -8,9 +9,11 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../../../core/realtime/peer_link.dart';
 import '../models/media_settings.dart';
 import '../widgets/screen_self_view.dart';
+import '../widgets/screen_source_picker.dart';
 import 'call_media.dart';
 import 'noise_reduction.dart';
 import '../../../core/realtime/candidate_filter.dart';
+import '../../../core/realtime/peer_connection_release.dart';
 
 String? _negotiatedMid(RTCRtpTransceiver transceiver) {
   try {
@@ -117,7 +120,11 @@ Future<bool> _screenAudioState({bool? microphoneMuted}) async {
 
 bool get _sharesSystemAudio => !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
 
-typedef ScreenChooser = Future<DesktopCapturerSource?> Function(List<DesktopCapturerSource> sources);
+typedef ScreenChooser = Future<ScreenChoice?> Function(List<DesktopCapturerSource> sources, bool offerAudio);
+
+bool get _windowsListable => defaultTargetPlatform != TargetPlatform.linux || Platform.environment['XDG_SESSION_TYPE'] == 'x11';
+
+bool get _windowsFromSystem => defaultTargetPlatform == TargetPlatform.linux && Platform.environment['XDG_SESSION_TYPE'] == 'wayland';
 
 class WebRtcCallMedia implements CallMedia {
   const WebRtcCallMedia({this.settings = _defaults, this.chooseScreen});
@@ -292,7 +299,7 @@ class _WebRtcCallLink implements CallLink {
     };
     if (_connection.iceGatheringState == RTCIceGatheringState.RTCIceGatheringStateComplete && !gathered.isCompleted) gathered.complete();
     await gathered.future.timeout(_gatherTimeout, onTimeout: () {});
-    final sdp = (await _connection.getLocalDescription())?.sdp;
+    final sdp = await localSdp(_connection);
     if (sdp == null) throw StateError('missing local description');
     return CandidateFilter.sdp(sdp);
   }
@@ -476,8 +483,7 @@ class _WebRtcCallLink implements CallLink {
     }
     await Future.wait([_stop(camera), _stop(screen), _stop(_microphone)]);
     await _stopAndroidScreenCapture();
-    await _connection.close();
-    await _connection.dispose();
+    await releasePeerConnection(_connection);
     await Future.wait([_local.dispose(), _remote.dispose()]);
     await _remoteStream.dispose();
   }
@@ -562,8 +568,8 @@ Future<String> _gathered(RTCPeerConnection connection) async {
   };
   if (connection.iceGatheringState == RTCIceGatheringState.RTCIceGatheringStateComplete && !gathered.isCompleted) gathered.complete();
   await gathered.future.timeout(const Duration(seconds: 4), onTimeout: () {});
-  final sdp = (await connection.getLocalDescription())?.sdp;
-  if (sdp == null) throw StateError('missing local description');
+  final sdp = await localSdp(connection);
+  if (sdp == null) throw const CallMediaException('connection');
   return CandidateFilter.sdp(sdp);
 }
 
@@ -615,18 +621,28 @@ Future<({Map<String, dynamic> constraints, bool window})?> _screenConstraints(Sc
       },
     );
   }
-  final sources = await desktopCapturer.getSources(
-    types: [SourceType.Screen, if (choose != null && defaultTargetPlatform != TargetPlatform.linux) SourceType.Window],
-    thumbnailSize: ThumbnailSize(320, 180),
-  );
+  final sources = [
+    ...await desktopCapturer.getSources(
+      types: [SourceType.Screen, if (choose != null && _windowsListable) SourceType.Window],
+      thumbnailSize: ThumbnailSize(320, 180),
+    ),
+    if (choose != null && _windowsFromSystem) SystemWindowSource(),
+  ];
   final screens = sources.where((source) => source.type == SourceType.Screen).toList();
   if (sources.isEmpty) return null;
-  final source = choose == null ? (screens.firstOrNull ?? sources.first) : await choose(sources);
-  if (source == null) return null;
+  final ScreenChoice? choice = choose == null
+      ? (source: screens.firstOrNull ?? sources.first, audio: _sharesSystemAudio, windowOnly: false)
+      : await choose(sources, _sharesSystemAudio);
+  if (choice == null) return null;
+  final source = choice.source;
   return (
     window: source.type == SourceType.Window,
     constraints: <String, dynamic>{
-      'audio': _sharesSystemAudio,
+      'audio': !_sharesSystemAudio || !choice.audio
+          ? false
+          : choice.windowOnly
+          ? {'window': true}
+          : true,
       'video': {
         'deviceId': {'exact': source.id},
         'mandatory': {'frameRate': quality.frameRate, 'maxWidth': quality.width, 'maxHeight': quality.height},
@@ -996,8 +1012,7 @@ class _WebRtcPeer implements PeerMedia {
     for (final sender in await _connection.getSenders()) {
       await sender.replaceTrack(null);
     }
-    await _connection.close();
-    await _connection.dispose();
+    await releasePeerConnection(_connection);
     await _renderer.dispose();
     await _remote.dispose();
   }

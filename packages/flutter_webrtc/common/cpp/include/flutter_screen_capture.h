@@ -30,6 +30,13 @@ class FlutterScreenCapture : public MediaListObserver,
   void GetDisplayMedia(const EncodableMap& constraints,
                        std::unique_ptr<MethodResultProxy> result);
 
+#ifdef __linux__
+  void StartPortalCapture(scoped_refptr<RTCMediaStream> stream,
+                          const std::string& stream_id, EncodableMap params,
+                          const EncodableMap& video, double fps,
+                          std::unique_ptr<MethodResultProxy> result);
+#endif
+
   void GetDesktopSources(const EncodableList& types,
                          std::unique_ptr<MethodResultProxy> result);
 

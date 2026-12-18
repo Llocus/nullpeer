@@ -99,6 +99,8 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
   }
 
   Future<void> _updateStored() async {
+    // The periodic timer may fire after dispose(); `ref` is invalid by then.
+    if (!mounted) return;
     final state = await ref.read(mediaServiceProvider).streamState(_attachment);
     if (!mounted || state == null || state.segments == 0) return;
     setState(() => _stored = state.available / state.segments);
@@ -124,11 +126,17 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
         final stream = media.stream(_attachment, holders);
         await stream.ensure(0, 1);
         url = await streamUrl(stream);
-        _watchStorage();
       } else {
         final bytes = await media.download(_attachment, holders: holders);
         url = await bytesUrl(_attachment.blobId, bytes, _attachment.name, _attachment.mime);
       }
+      // The card may have been disposed while awaiting: dispose() already ran, so starting
+      // the storage timer or keeping the URL here would leak both.
+      if (!mounted) {
+        if (url != null) unawaited(releaseUrl(url));
+        return null;
+      }
+      if (_attachment.streamed) _watchStorage();
       return _url = url;
     } on MediaException catch (error) {
       messenger.showSnackBar(SnackBar(content: Text(mediaError(error)), backgroundColor: AppColors.neonRed));

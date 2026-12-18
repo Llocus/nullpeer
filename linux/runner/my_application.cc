@@ -1,5 +1,6 @@
 #include "my_application.h"
 
+
 #include <dlfcn.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,10 +22,15 @@ struct _MyApplication {
   gboolean start_minimized;
   gboolean tray_ok;
   gboolean quitting;
+  void* indicator;
+  gchar* icon_dir;
+  gboolean focused;
   gchar* geometry;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static void notify_focus(MyApplication* self);
 
 static void notify_visibility(MyApplication* self, gboolean visible) {
   if (self->window_channel == nullptr) return;
@@ -39,12 +45,14 @@ static void show_window(MyApplication* self) {
   gtk_window_deiconify(self->window);
   gtk_window_present_with_time(self->window, GDK_CURRENT_TIME);
   notify_visibility(self, TRUE);
+  notify_focus(self);
 }
 
 static void hide_window(MyApplication* self) {
   if (self->window == nullptr) return;
   gtk_widget_hide(GTK_WIDGET(self->window));
   notify_visibility(self, FALSE);
+  notify_focus(self);
 }
 
 static void quit_app(MyApplication* self) {
@@ -75,6 +83,10 @@ typedef void (*AppIndicatorSetMenuFn)(void*, GtkMenu*);
 typedef void (*AppIndicatorSetIconThemePathFn)(void*, const gchar*);
 typedef void (*AppIndicatorSetTitleFn)(void*, const gchar*);
 typedef void (*AppIndicatorSetSecondaryTargetFn)(void*, GtkWidget*);
+typedef void (*AppIndicatorSetIconFullFn)(void*, const gchar*, const gchar*);
+
+static AppIndicatorSetIconFullFn indicator_set_icon_full = nullptr;
+static AppIndicatorSetTitleFn indicator_set_title = nullptr;
 
 static gboolean create_tray(MyApplication* self, const gchar* icon_dir) {
   void* lib = dlopen("libayatana-appindicator3.so.1", RTLD_LAZY);
@@ -95,6 +107,9 @@ static gboolean create_tray(MyApplication* self, const gchar* icon_dir) {
 
   void* indicator = indicator_new("nullpeer", "app_icon", 1);
   if (indicator == nullptr) return FALSE;
+  self->indicator = indicator;
+  indicator_set_title = set_title;
+  indicator_set_icon_full = (AppIndicatorSetIconFullFn)dlsym(lib, "app_indicator_set_icon_full");
   if (set_theme_path != nullptr && icon_dir != nullptr) set_theme_path(indicator, icon_dir);
   if (set_title != nullptr) set_title(indicator, "NullPeer");
 
@@ -116,6 +131,60 @@ static gboolean create_tray(MyApplication* self, const gchar* icon_dir) {
   if (set_secondary != nullptr) set_secondary(indicator, open_item);
   set_status(indicator, 1);
   return TRUE;
+}
+
+static void notify_focus(MyApplication* self) {
+  if (self->window_channel == nullptr || self->window == nullptr) return;
+  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  gboolean iconified = gdk_window != nullptr && (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_ICONIFIED);
+  gboolean focused = gtk_widget_get_visible(GTK_WIDGET(self->window)) && gtk_window_is_active(self->window) && !iconified;
+  if (focused) gtk_window_set_urgency_hint(self->window, FALSE);
+  if (focused == self->focused) return;
+  self->focused = focused;
+  fl_method_channel_invoke_method(self->window_channel, "focusChanged", fl_value_new_bool(focused), nullptr, nullptr, nullptr);
+}
+
+static void window_active_cb(GObject* object, GParamSpec* spec, MyApplication* self) {
+  notify_focus(self);
+}
+
+static gboolean window_state_cb(GtkWidget* widget, GdkEventWindowState* event, MyApplication* self) {
+  notify_focus(self);
+  return FALSE;
+}
+
+static void emit_launcher_count(const gchar* uri, gint64 count) {
+  GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+  if (bus == nullptr) return;
+  GVariantBuilder properties;
+  g_variant_builder_init(&properties, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&properties, "{sv}", "count", g_variant_new_int64(count));
+  g_variant_builder_add(&properties, "{sv}", "count-visible", g_variant_new_boolean(count > 0));
+  g_dbus_connection_emit_signal(bus, nullptr, "/com/nullpeer/app", "com.canonical.Unity.LauncherEntry", "Update",
+                                g_variant_new("(sa{sv})", uri, &properties), nullptr);
+  g_object_unref(bus);
+}
+
+static void set_badge(MyApplication* self, FlValue* args) {
+  gint64 count = 0;
+  if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+    FlValue* value = fl_value_lookup_string(args, "count");
+    if (value != nullptr && fl_value_get_type(value) == FL_VALUE_TYPE_INT) count = fl_value_get_int(value);
+  }
+  emit_launcher_count("application://nullpeer.desktop", count);
+  emit_launcher_count("application://" APPLICATION_ID ".desktop", count);
+  if (self->window != nullptr && count > 0 && !self->focused) gtk_window_set_urgency_hint(self->window, TRUE);
+  if (count == 0 && self->window != nullptr) gtk_window_set_urgency_hint(self->window, FALSE);
+  if (self->indicator == nullptr) return;
+  if (indicator_set_icon_full != nullptr) {
+    g_autofree gchar* badge = self->icon_dir == nullptr ? nullptr : g_build_filename(self->icon_dir, "nullpeer-badge.png", nullptr);
+    gboolean dot = count > 0 && badge != nullptr && g_file_test(badge, G_FILE_TEST_EXISTS);
+    indicator_set_icon_full(self->indicator, dot ? badge : "app_icon", "NullPeer");
+  }
+  if (indicator_set_title != nullptr) {
+    g_autofree gchar* title = count > 0 ? g_strdup_printf("NullPeer (%" G_GINT64_FORMAT ")", count) : g_strdup("NullPeer");
+    indicator_set_title(self->indicator, title);
+  }
 }
 
 static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
@@ -165,6 +234,11 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
       if (on) gtk_window_fullscreen(self->window); else gtk_window_unfullscreen(self->window);
     }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "setBadge") == 0) {
+    set_badge(self, fl_method_call_get_args(call));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "isFocused") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(fl_value_new_bool(self->focused)));
   } else if (g_strcmp0(method, "quit") == 0) {
     quit_app(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
@@ -177,6 +251,7 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
 static void first_frame_cb(MyApplication* self, FlView* view) {
   if (self->start_hidden && self->tray_ok) {
     notify_visibility(self, FALSE);
+    notify_focus(self);
     return;
   }
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -184,6 +259,45 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
     gtk_window_iconify(self->window);
   }
   notify_visibility(self, TRUE);
+  notify_focus(self);
+}
+
+static const gint badge_side = 64;
+
+static void write_badge(const gchar* dir, const gchar* icon_path) {
+  g_autoptr(GdkPixbuf) icon = gdk_pixbuf_new_from_file_at_scale(icon_path, badge_side, badge_side, TRUE, nullptr);
+  if (icon == nullptr) return;
+  const double side = badge_side;
+  const double radius = side * 0.2;
+  const double center_x = side - radius - side * 0.04;
+  const double center_y = radius + side * 0.04;
+  g_autofree gchar* path = g_build_filename(dir, "nullpeer-badge.png", nullptr);
+  cairo_surface_t* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, badge_side, badge_side);
+  cairo_t* cr = cairo_create(surface);
+  gdk_cairo_set_source_pixbuf(cr, icon, 0, 0);
+  cairo_paint(cr);
+  cairo_arc(cr, center_x, center_y, radius + side * 0.04, 0, 2 * G_PI);
+  cairo_set_source_rgb(cr, 0x0B / 255.0, 0x0F / 255.0, 0x14 / 255.0);
+  cairo_fill(cr);
+  cairo_arc(cr, center_x, center_y, radius, 0, 2 * G_PI);
+  cairo_set_source_rgb(cr, 1.0, 0x3B / 255.0, 0x4A / 255.0);
+  cairo_fill(cr);
+  cairo_destroy(cr);
+  cairo_surface_write_to_png(surface, path);
+  cairo_surface_destroy(surface);
+}
+
+static gchar* tray_icon_dir(const gchar* bundled) {
+  if (bundled == nullptr) return nullptr;
+  g_autofree gchar* dir = g_build_filename(g_get_user_cache_dir(), APPLICATION_ID, "tray", nullptr);
+  if (g_mkdir_with_parents(dir, 0700) != 0) return g_strdup(bundled);
+  g_autofree gchar* source_path = g_build_filename(bundled, "app_icon.png", nullptr);
+  g_autofree gchar* target_path = g_build_filename(dir, "app_icon.png", nullptr);
+  g_autoptr(GFile) source = g_file_new_for_path(source_path);
+  g_autoptr(GFile) target = g_file_new_for_path(target_path);
+  if (!g_file_copy(source, target, G_FILE_COPY_OVERWRITE, nullptr, nullptr, nullptr, nullptr)) return g_strdup(bundled);
+  write_badge(dir, target_path);
+  return g_strdup(dir);
 }
 
 static void my_application_activate(GApplication* application) {
@@ -287,8 +401,12 @@ static void my_application_activate(GApplication* application) {
     }
   }
 
-  self->tray_ok = create_tray(self, icon_dir);
+  self->icon_dir = tray_icon_dir(icon_dir);
+  self->focused = TRUE;
+  self->tray_ok = create_tray(self, self->icon_dir);
   g_signal_connect(window, "delete-event", G_CALLBACK(window_delete_cb), self);
+  g_signal_connect(window, "notify::is-active", G_CALLBACK(window_active_cb), self);
+  g_signal_connect(window, "window-state-event", G_CALLBACK(window_state_cb), self);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   g_autofree gchar* patch = patch_loader_active_library(APPLICATION_ID, FLUTTER_VERSION);
@@ -404,6 +522,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->window_channel);
   g_clear_pointer(&self->geometry, g_free);
+  g_clear_pointer(&self->icon_dir, g_free);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

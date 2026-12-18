@@ -37,6 +37,7 @@ import '../../calls/widgets/microphone_access.dart';
 import 'chat_input.dart';
 import '../../settings/widgets/themes_section.dart';
 import 'chat_backdrop.dart';
+import 'conversation_gallery.dart';
 import 'desktop_drop_zone.dart';
 import 'emoji_mix_bar.dart';
 import 'expressive_panel.dart';
@@ -74,6 +75,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
   final _items = ItemScrollController();
+  final _positions = ItemPositionsListener.create();
+  final Map<String, GlobalKey> _rowKeys = {};
   List<ChatMessage> _shown = const [];
   Map<int, PhotoGroup> _photoGroups = const {};
   bool _showResults = false;
@@ -151,7 +154,13 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     final index = _shown.indexWhere((message) => message.id == messageId);
     if (index < 0 || !_items.isAttached) return false;
     final leader = _photoGroups[index]?.leader ?? index;
-    _items.scrollTo(index: _shown.length - 1 - leader, alignment: 0.4, duration: duration, curve: Curves.easeInOutCubic);
+    final target = _shown.length - 1 - leader;
+    final visible = _positions.itemPositions.value.any((position) => position.index == target);
+    if (visible) {
+      _items.scrollTo(index: target, alignment: 0.4, duration: duration, curve: Curves.easeInOutCubic);
+    } else {
+      _items.jumpTo(index: target, alignment: 0.4);
+    }
     return true;
   }
 
@@ -553,7 +562,10 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
               constraints: const BoxConstraints(maxWidth: 900),
               child: messages.isEmpty
                   ? _EmptyConversation(notes: _notes)
-                  : ActivityConversation(conversation: widget.peerId, child: _messageList(messages, contact)),
+                  : ActivityConversation(
+                      conversation: widget.peerId,
+                      child: ConversationGallery(messages: messages, holdersOf: _holders, child: _messageList(messages, contact)),
+                    ),
             ),
           ),
         ),
@@ -685,9 +697,16 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     final paired = pairs.values.toSet();
     _shown = messages;
     _photoGroups = groups;
+    final ids = {for (final message in messages) message.id};
+    _rowKeys.removeWhere((id, _) => !ids.contains(id));
+    Widget keep(String id, Widget child) => KeyedSubtree(
+      key: _rowKeys.putIfAbsent(id, () => GlobalObjectKey('${widget.peerId}/$id')),
+      child: KeyedSubtree(key: ValueKey(id), child: child),
+    );
     final spacing = ref.watch(appearanceProvider.select((s) => s.spacing.gap));
     return ScrollablePositionedList.builder(
       itemScrollController: _items,
+      itemPositionsListener: _positions,
       reverse: true,
       padding: const EdgeInsets.symmetric(vertical: 12),
       itemCount: messages.length,
@@ -700,9 +719,9 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
         }
         if (group != null && group.leader == index) {
           final groupMessages = [for (final i in group.indices) messages[i]];
-          return KeyedSubtree(
-            key: ValueKey(message.id),
-            child: MessageRow(
+          return keep(
+            message.id,
+            MessageRow(
               message: message,
               mine: message.isMine(userId),
               showDate: index == 0 || !ChatTime.sameDay(messages[index - 1].date, message.date),
@@ -750,9 +769,9 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
         final partner = pairs[index];
         if (partner != null) {
           final mine = message.isMine(userId);
-          return KeyedSubtree(
-            key: ValueKey(message.id),
-            child: Row(
+          return keep(
+            message.id,
+            Row(
               key: ValueKey('sticker_pair_${message.id}'),
               mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -763,7 +782,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
             ),
           );
         }
-        return KeyedSubtree(key: ValueKey(message.id), child: row(index));
+        return keep(message.id, row(index));
       },
     );
   }

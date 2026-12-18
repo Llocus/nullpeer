@@ -13,7 +13,7 @@ namespace flutter_webrtc_plugin {
 class FlutterNoiseReducer
     : public libwebrtc::RTCAudioProcessing::CustomProcessing {
  public:
-  enum class Mode { kOff = 0, kRemoveNoise = 1, kVoiceOnly = 2 };
+  enum class Mode { kOff = 0, kRemoveNoise = 1, kVoiceOnly = 2, kStrong = 3 };
 
   FlutterNoiseReducer();
   ~FlutterNoiseReducer() override;
@@ -28,7 +28,7 @@ class FlutterNoiseReducer
   void Release() override;
 
  private:
-  void ApplyVoiceGate(float* frame, float voice_probability);
+  void ApplyVoiceGate(float* frame, float voice_probability, float floor);
 
   std::atomic<Mode> mode_{Mode::kOff};
   DenoiseState* state_ = nullptr;

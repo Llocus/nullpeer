@@ -2,7 +2,7 @@ name: nullpeer
 description: "NullPeer end-to-end encrypted messenger."
 publish_to: 'none'
 
-version: 0.0.2+1
+version: 0.0.3+1
 
 environment:
   sdk: ^3.13.5

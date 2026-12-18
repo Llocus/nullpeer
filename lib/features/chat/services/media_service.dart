@@ -16,6 +16,7 @@ import '../../../core/files/file_io_stream.dart';
 import '../../../core/storage/blob_store.dart';
 import '../../../core/storage/media_vault.dart';
 import '../../media/services/download_policy.dart';
+import '../../media/services/transfer_profile.dart';
 import 'video_metadata.dart';
 import 'video_probe.dart';
 import '../models/attachment.dart';
@@ -316,6 +317,7 @@ class MediaService {
 
   void attach(BlobExchange? exchange) {
     _exchange = exchange;
+    exchange?.level = _transferLevel;
     unawaited(_progress?.cancel());
     _progress = exchange?.progress.listen((event) {
       final entry = _downloads[event.blobId];
@@ -531,10 +533,14 @@ class MediaService {
   Future<Uint8List> _loadStreamed(Attachment attachment, Iterable<String> holders, DownloadEntry entry) async {
     _exchange?.resume(attachment.blobId);
     final total = SegmentedMedia.count(attachment.size);
+    final window = (await _exchange?.profile())?.window ?? BlobExchange.maxSegmentsPerRequest * 2;
+    Future<void>? ahead;
     try {
-      for (var from = 0; from < total; from += BlobExchange.maxSegmentsPerRequest * 2) {
+      for (var from = 0; from < total; from += window) {
         if (entry.state == DownloadState.cancelled) throw const MediaException('ERR_MEDIA_CANCELLED');
-        await ensureSegments(attachment, holders, from, from + BlobExchange.maxSegmentsPerRequest * 2);
+        final current = ahead ?? ensureSegments(attachment, holders, from, from + window);
+        ahead = from + window < total ? ensureSegments(attachment, holders, from + window, from + window * 2) : null;
+        await current;
       }
       final plain = await vault.plaintext(attachment.blobId);
       if (plain == null || plain.length != attachment.size) throw const MediaException('ERR_MEDIA_UNAVAILABLE');
@@ -545,6 +551,7 @@ class MediaService {
       _remember(attachment.blobId, plain);
       return plain;
     } on MediaException catch (error) {
+      ahead?.ignore();
       if (entry.state == DownloadState.cancelled) throw const MediaException('ERR_MEDIA_CANCELLED');
       entry
         ..state = DownloadState.failed
@@ -609,6 +616,11 @@ class MediaService {
       AttachmentKind.audio => 'audio',
       AttachmentKind.file => attachment.mime.startsWith('video/') ? 'video' : 'file',
     };
+    final profile = await _exchange?.profile();
+    if (profile != null && profile.prefetches(category, attachment.size)) {
+      await download(attachment, holders: holders).then<void>((_) {}, onError: (Object _) {});
+      return;
+    }
     if (!shouldAutoDownload(
       mode: DownloadMode.fromString(_autoDownloadMode),
       categories: _autoDownloadCategories,
@@ -627,6 +639,15 @@ class MediaService {
   int _autoDownloadLimitMb = 25;
 
   bool _autoDownloadOnMobileData = false;
+
+  TransferLevel _transferLevel = TransferLevel.max;
+
+  TransferLevel get transferLevel => _transferLevel;
+
+  set transferLevel(TransferLevel level) {
+    _transferLevel = level;
+    _exchange?.level = level;
+  }
 
   void setAutoDownloadPolicy({required String mode, required List<String> categories, required int limitMb, bool onMobileData = false}) {
     _autoDownloadMode = mode;

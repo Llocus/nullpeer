@@ -5,11 +5,12 @@ import '../models/media_settings.dart';
 
 typedef NoiseReductionInvoke = Future<Object?> Function(Map<String, Object?> arguments);
 
-enum NoiseReductionMode { off, removeNoise, voiceOnly }
+enum NoiseReductionMode { off, removeNoise, strong, voiceOnly }
 
 NoiseReductionMode noiseReductionMode(NoiseLevel level) => switch (level) {
-  NoiseLevel.off || NoiseLevel.standard => NoiseReductionMode.off,
-  NoiseLevel.strong => NoiseReductionMode.removeNoise,
+  NoiseLevel.off => NoiseReductionMode.off,
+  NoiseLevel.standard => NoiseReductionMode.removeNoise,
+  NoiseLevel.strong => NoiseReductionMode.strong,
   NoiseLevel.maximum => NoiseReductionMode.voiceOnly,
 };
 

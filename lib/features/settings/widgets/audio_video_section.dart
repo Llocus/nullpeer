@@ -63,9 +63,9 @@ class AudioVideoSection extends ConsumerWidget {
       es: 'Sin eliminación de ruido: tu voz sale como la capta el micrófono.',
     ),
     NoiseLevel.standard when noiseReductionSupported => tx(
-      en: 'Normal noise removal: good for fans and traffic. For keyboards and clicks, use Strong.',
-      pt: 'A remoção de ruído normal: boa para ventilador e trânsito. Para teclado e cliques, use o Forte.',
-      es: 'La eliminación de ruido normal: buena para ventilador y tráfico. Para teclado y clics, usa Fuerte.',
+      en: 'Removes fans, traffic, keyboard and other background noise with a light filter that runs on your computer.',
+      pt: 'Remove ventilador, trânsito, teclado e outros ruídos de fundo com um filtro leve que roda no seu computador.',
+      es: 'Elimina ventiladores, tráfico, teclado y otros ruidos de fondo con un filtro ligero que funciona en tu computadora.',
     ),
     NoiseLevel.standard => tx(
       en: 'Normal noise removal: good for fans and traffic.',
@@ -73,9 +73,9 @@ class AudioVideoSection extends ConsumerWidget {
       es: 'La eliminación de ruido normal: buena para ventilador y tráfico.',
     ),
     NoiseLevel.strong when noiseReductionSupported => tx(
-      en: 'Removes keyboard, mouse clicks, fans and other background noise with an AI filter (RNNoise) that runs on your computer.',
-      pt: 'Remove teclado, cliques do mouse, ventilador e outros ruídos de fundo com um filtro de IA (RNNoise) que roda no seu computador.',
-      es: 'Elimina teclado, clics del ratón, ventiladores y otros ruidos de fondo con un filtro de IA (RNNoise) que funciona en tu computadora.',
+      en: 'Everything in Standard, and the sound between your words is turned down a lot, so clicks and short noises almost disappear.',
+      pt: 'Tudo do Padrão, e o som entre as suas palavras fica bem mais baixo, então cliques e barulhos curtos quase somem.',
+      es: 'Todo lo de Estándar, y el sonido entre tus palabras baja mucho, así que los clics y ruidos cortos casi desaparecen.',
     ),
     NoiseLevel.maximum when noiseReductionSupported => tx(
       en: 'Everything in Strong, and your microphone goes silent between phrases, so nothing is heard while you are not speaking. Very soft speech may start a little late.',

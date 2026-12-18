@@ -1,26 +1,55 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/i18n/translations.dart';
+import '../../../core/theme.dart';
 import '../models/attachment.dart';
 import '../providers/chat_providers.dart';
 import 'attachments.dart';
+import 'media_player_card.dart';
 import 'tap_away_image.dart';
 
-class FullScreenMediaViewer extends StatefulWidget {
-  const FullScreenMediaViewer({super.key, required this.photos, this.initialIndex = 0});
+class MediaStripVisible extends Notifier<bool> {
+  static const _key = 'nullpeer.media_strip_visible';
+
+  @override
+  bool build() {
+    unawaited(_load());
+    return true;
+  }
+
+  Future<void> _load() async {
+    final stored = (await SharedPreferences.getInstance()).getBool(_key);
+    if (stored != null && ref.mounted) state = stored;
+  }
+
+  Future<void> toggle() async {
+    state = !state;
+    await (await SharedPreferences.getInstance()).setBool(_key, state);
+  }
+}
+
+final mediaStripVisibleProvider = NotifierProvider<MediaStripVisible, bool>(MediaStripVisible.new);
+
+class FullScreenMediaViewer extends ConsumerStatefulWidget {
+  const FullScreenMediaViewer({super.key, required this.photos, this.holders, this.initialIndex = 0});
 
   final List<Attachment> photos;
+  final List<List<String>>? holders;
   final int initialIndex;
 
-  static Future<void> open(BuildContext context, {required List<Attachment> photos, int initialIndex = 0}) {
+  static Future<void> open(BuildContext context, {required List<Attachment> photos, List<List<String>>? holders, int initialIndex = 0}) {
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: tx(en: 'Close', pt: 'Fechar', es: 'Cerrar'),
       barrierColor: Colors.black.withValues(alpha: 0.8),
       transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (ctx, anim1, anim2) => FullScreenMediaViewer(photos: photos, initialIndex: initialIndex),
+      pageBuilder: (ctx, anim1, anim2) => FullScreenMediaViewer(photos: photos, holders: holders, initialIndex: initialIndex),
       transitionBuilder: (ctx, anim, secondaryAnim, child) {
         return FadeTransition(
           opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
@@ -34,16 +63,50 @@ class FullScreenMediaViewer extends StatefulWidget {
   }
 
   @override
-  State<FullScreenMediaViewer> createState() => _FullScreenMediaViewerState();
+  ConsumerState<FullScreenMediaViewer> createState() => _FullScreenMediaViewerState();
 }
 
-class _FullScreenMediaViewerState extends State<FullScreenMediaViewer> {
+class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
+  static const thumbSide = 56.0;
+  static const thumbGap = 8.0;
+
   late PageController _pageController;
+  final ScrollController _strip = ScrollController();
   int _current = 0;
+
+  List<String> _holdersAt(int i) {
+    final holders = widget.holders;
+    return holders != null && i < holders.length ? holders[i] : const [];
+  }
 
   void _goTo(int i) {
     if (i < 0 || i >= widget.photos.length) return;
     _pageController.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+  }
+
+  void _jumpTo(int i) {
+    if (i < 0 || i >= widget.photos.length || i == _current) return;
+    if ((i - _current).abs() > 1) {
+      _pageController.jumpToPage(i);
+    } else {
+      _goTo(i);
+    }
+  }
+
+  void _centerStrip({bool animate = true}) {
+    if (!_strip.hasClients) return;
+    final target = (_current * (thumbSide + thumbGap)).clamp(0.0, _strip.position.maxScrollExtent);
+    if (animate) {
+      unawaited(_strip.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut));
+    } else {
+      _strip.jumpTo(target);
+    }
+  }
+
+  void _wheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_strip.hasClients || event.scrollDelta.dx != 0) return;
+    final position = _strip.position;
+    _strip.jumpTo((position.pixels + event.scrollDelta.dy).clamp(0.0, position.maxScrollExtent));
   }
 
   @override
@@ -51,17 +114,59 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer> {
     super.initState();
     _pageController = PageController(initialPage: widget.initialIndex);
     _current = widget.initialIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _centerStrip(animate: false);
+    });
   }
 
   @override
   void dispose() {
     _pageController.dispose();
+    _strip.dispose();
     super.dispose();
+  }
+
+  Widget _thumbnails(List<Attachment> photos) {
+    const extent = thumbSide + thumbGap;
+    return Container(
+      key: const ValueKey('fullscreen_media_strip'),
+      height: thumbSide + 20,
+      color: Colors.black.withValues(alpha: 0.6),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final side = ((constraints.maxWidth - extent) / 2).clamp(0.0, double.infinity);
+          return Listener(
+            onPointerSignal: _wheel,
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet(), scrollbars: false),
+              child: ListView.builder(
+                controller: _strip,
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.symmetric(horizontal: side),
+                itemExtent: extent,
+                itemCount: photos.length,
+                itemBuilder: (context, i) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: thumbGap / 2),
+                  child: BlobHolders(
+                    ids: _holdersAt(i),
+                    child: _Thumbnail(key: ValueKey('fullscreen_media_thumb_$i'), attachment: photos[i], selected: i == _current, onTap: () => _jumpTo(i)),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final photos = widget.photos;
+    final multiple = photos.length > 1;
+    final stripVisible = ref.watch(mediaStripVisibleProvider);
+    final showStrip = multiple && stripVisible;
     return Scaffold(
       key: const ValueKey('fullscreen_media_scaffold'),
       backgroundColor: Colors.transparent,
@@ -71,8 +176,14 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer> {
             child: PageView.builder(
               controller: _pageController,
               itemCount: photos.length,
-              onPageChanged: (i) => setState(() => _current = i),
-              itemBuilder: (context, i) => _PhotoPage(attachment: photos[i]),
+              onPageChanged: (i) {
+                setState(() => _current = i);
+                _centerStrip();
+              },
+              itemBuilder: (context, i) => BlobHolders(
+                ids: _holdersAt(i),
+                child: photos[i].isImage ? _PhotoPage(attachment: photos[i]) : _VideoPage(attachment: photos[i]),
+              ),
             ),
           ),
           if (photos.length > 1) ...[
@@ -104,24 +215,6 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer> {
                   ),
                 ),
               ),
-            Positioned(
-              bottom: 20,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                child: Center(
-                  child: Container(
-                    key: const ValueKey('fullscreen_media_counter'),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(16)),
-                    child: Text(
-                      '${_current + 1} / ${photos.length}',
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ],
           Positioned(
             top: 0,
@@ -157,28 +250,107 @@ class _FullScreenMediaViewerState extends State<FullScreenMediaViewer> {
             left: 0,
             right: 0,
             child: SafeArea(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                color: Colors.black45,
-                child: Consumer(
-                  builder: (context, ref, _) {
-                    return Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showStrip) _thumbnails(photos),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    color: Colors.black45,
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        if (multiple)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              '${_current + 1} / ${photos.length}',
+                              key: const ValueKey('fullscreen_media_counter'),
+                              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ),
                         IconButton(
                           key: const ValueKey('fullscreen_media_save'),
                           tooltip: tx(en: 'Save', pt: 'Salvar', es: 'Guardar'),
                           icon: const Icon(Icons.download_rounded, color: Colors.white),
-                          onPressed: () => saveAttachment(context, ref, photos[_current]),
+                          onPressed: () => saveAttachment(context, ref, photos[_current], holders: _holdersAt(_current)),
                         ),
+                        if (multiple)
+                          IconButton(
+                            key: const ValueKey('fullscreen_media_strip_toggle'),
+                            tooltip: stripVisible
+                                ? tx(en: 'Hide media strip', pt: 'Ocultar barra de mídias', es: 'Ocultar barra de medios')
+                                : tx(en: 'Show media strip', pt: 'Mostrar barra de mídias', es: 'Mostrar barra de medios'),
+                            icon: Icon(stripVisible ? Icons.view_carousel_rounded : Icons.view_carousel_outlined, color: Colors.white),
+                            onPressed: () {
+                              unawaited(ref.read(mediaStripVisibleProvider.notifier).toggle());
+                              if (!stripVisible) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  if (mounted) _centerStrip(animate: false);
+                                });
+                              }
+                            },
+                          ),
                       ],
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Thumbnail extends ConsumerWidget {
+  const _Thumbnail({super.key, required this.attachment, required this.selected, required this.onTap});
+
+  final Attachment attachment;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preview = attachment.previewBytes;
+    final Widget image;
+    if (attachment.isImage) {
+      final bytes = ref.watch(attachmentBytesProvider(BlobRequest(attachment, BlobHolders.of(context))));
+      image = switch (bytes) {
+        AsyncData(:final value) => Image.memory(value, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: 160),
+        AsyncError() => const Icon(Icons.broken_image_rounded, color: Colors.white54, size: 24),
+        _ => preview != null ? Image.memory(preview, fit: BoxFit.cover, gaplessPlayback: true) : const SizedBox.shrink(),
+      };
+    } else {
+      image = Stack(
+        fit: StackFit.expand,
+        children: [
+          if (preview != null) Image.memory(preview, fit: BoxFit.cover, gaplessPlayback: true) else const ColoredBox(color: Colors.black54),
+          const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 22)),
+        ],
+      );
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(
+            color: Colors.white10,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: selected ? AppColors.neonGreen : Colors.transparent, width: 2),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 160),
+              opacity: selected ? 1 : 0.55,
+              child: SizedBox.expand(child: image),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -217,6 +389,29 @@ class _PhotoPage extends ConsumerWidget {
       data: (b) => TapAwayImage(bytes: b, onDismiss: () => Navigator.of(context).pop()),
       loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
       error: (e, _) => const Center(child: Icon(Icons.broken_image_rounded, color: Colors.white70, size: 64)),
+    );
+  }
+}
+
+class _VideoPage extends StatelessWidget {
+  const _VideoPage({required this.attachment});
+
+  final Attachment attachment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(64, 72, 64, 150),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: SizedBox.expand(
+            child: FittedBox(
+              child: MediaPlayerCard(key: ValueKey('fullscreen_media_video_${attachment.blobId}'), attachment: attachment, mine: false),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

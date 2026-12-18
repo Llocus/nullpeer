@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:nullpeer/features/media/services/transfer_profile.dart';
 import 'package:nullpeer/core/realtime/peer_link.dart';
 import 'package:nullpeer/core/realtime/realtime_client.dart';
 import 'package:nullpeer/core/storage/blob_store.dart';
@@ -139,6 +140,14 @@ void main() {
       ..keys['bob'] = await bob.keysJson();
     hub = RelayHub();
     network = LoopbackNetwork();
+  });
+
+  test('waking a device for a message hints the person once, and retries add no more hints', () async {
+    final a = peer(alice);
+    a.transport.wake('bob', 'old-device', 'message');
+    a.transport.wake('bob', 'old-device', 'message', retry: true);
+    a.transport.wake('bob', 'old-device', 'message', retry: true);
+    expect(a.relay.hints, ['bob']);
   });
 
   test('content travels only over the direct channel and the relay carries sealed signaling', () async {
@@ -427,6 +436,49 @@ void main() {
     expect(aliceSecondChat.conversations['bob']!.single.text, 'to every device');
     expect(bobChat.conversations['alice'], hasLength(1));
     expect(bobChat.unread['alice'], 1);
+  });
+
+  test('reading a conversation on one device clears it on the other devices of the same account that are online', () async {
+    final bobLaptop = await bob.addDevice('lin_bob_laptop');
+    directory.keys['bob'] = await bob.keysJson();
+    directory.keys['alice'] = await alice.keysJson();
+    ChatService chat(Peer owner) => ChatService(
+      userId: owner.user.id,
+      transport: owner.transport,
+      keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+      cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+      history: MemoryChatHistory(),
+    );
+    final aliceChat = chat(peer(alice));
+    final bobChat = chat(peer(bob));
+    final laptop = peer(bobLaptop);
+    final laptopChat = chat(laptop);
+    await aliceChat.start();
+    await bobChat.start();
+    await laptopChat.start();
+    final cleared = <String>[];
+    laptopChat.readElsewhere.listen(cleared.add);
+    await aliceChat.send('bob', 'seen on the phone');
+    await settle();
+    await settle();
+    await settle();
+    expect(bobChat.unread['alice'], 1);
+    expect(laptopChat.unread['alice'], 1);
+
+    bobChat.openConversation('alice');
+    await settle();
+    await settle();
+    expect(bobChat.unread['alice'], isNull);
+    expect(laptopChat.unread['alice'], isNull);
+    expect(laptopChat.conversations['alice']!.single.status, DeliveryStatus.read);
+    expect(cleared, ['alice']);
+
+    await aliceChat.send('bob', 'arrives while the chat is open');
+    await settle();
+    await settle();
+    await settle();
+    expect(bobChat.unread['alice'], isNull);
+    expect(laptopChat.unread['alice'], isNull);
   });
 
   test('a device that shows up while a message is still pending gets it too', () async {
@@ -1120,6 +1172,44 @@ void main() {
     b.media.setAutoDownloadPolicy(mode: 'all', categories: const [], limitMb: 25, onMobileData: true);
     await b.media.autoDownload(attachment, holders: ['alice']);
     expect(b.media.cached(attachment), bytes);
+  });
+
+  test('on Wi-Fi media arrives ready to open at the chosen speed, and on mobile data it waits', () async {
+    final a = peer(alice);
+    final bytes = Uint8List.fromList(List.generate(30000, (index) => index % 211));
+    final attachment = await a.media.upload(await PreparedFile.prepare(bytes, 'clip.mp4'));
+    expect(attachment.mime, 'video/mp4');
+
+    final wifi = peer(bob);
+    wifi.media.setAutoDownloadPolicy(mode: 'never', categories: const [], limitMb: 25);
+    wifi.media.transferLevel = TransferLevel.saver;
+    await wifi.media.autoDownload(attachment, holders: ['alice']);
+    expect(wifi.media.cached(attachment), isNull);
+    wifi.media.transferLevel = TransferLevel.max;
+    await wifi.media.autoDownload(attachment, holders: ['alice']);
+    expect(wifi.media.cached(attachment), bytes);
+
+    final carol = await TestUser.create('carol');
+    directory.keys['carol'] = await carol.keysJson();
+    final mobile = peer(carol, metered: true);
+    mobile.media.setAutoDownloadPolicy(mode: 'never', categories: const [], limitMb: 25);
+    await mobile.media.autoDownload(attachment, holders: ['alice']);
+    expect(mobile.media.cached(attachment), isNull);
+  });
+
+  test('transfer profiles stay light on mobile data and grow with the chosen level', () {
+    expect(TransferProfile.of(TransferLevel.max, metered: true), same(TransferProfile.metered));
+    expect(TransferProfile.metered.prefetches('photo', 1000), isFalse);
+    expect(TransferProfile.of(TransferLevel.saver, metered: false).prefetches('video', 1000), isFalse);
+    expect(TransferProfile.of(TransferLevel.max, metered: false).prefetches('video', 10 << 20), isTrue);
+    expect(TransferProfile.of(TransferLevel.max, metered: false).prefetches('video', 100 << 20), isFalse);
+    final levels = [for (final level in TransferLevel.values) TransferProfile.of(level, metered: false)];
+    for (var index = 1; index < levels.length; index++) {
+      expect(levels[index].highWater, greaterThan(levels[index - 1].highWater));
+      expect(levels[index].window, greaterThan(levels[index - 1].window));
+    }
+    expect(TransferLevel.fromString(null), TransferLevel.max);
+    expect(TransferLevel.fromString('saver'), TransferLevel.saver);
   });
 
   test('downloads report progress, can be cancelled and retried', () async {

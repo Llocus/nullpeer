@@ -26,6 +26,8 @@ class LoopbackCapturer {
 
   // Stop capturing and clean up platform resources.
   virtual void Stop() = 0;
+
+  virtual void FollowWindow(long /*pid*/, const std::string& /*name*/) {}
 };
 
 }  // namespace flutter_webrtc_plugin

@@ -207,23 +207,23 @@ class _MediaGalleryState extends State<MediaGallery> {
       itemBuilder: (_, i) {
         final item = _items[i];
         final order = _selected.indexOf(item.id);
-        return _Tile(key: ValueKey('galeria_item_${item.id}'), item: item, order: order < 0 ? null : order + 1, onTap: () => _toggle(item));
+        return GalleryTile(key: ValueKey('galeria_item_${item.id}'), item: item, order: order < 0 ? null : order + 1, onTap: () => _toggle(item));
       },
     );
   }
 }
 
-class _Tile extends StatefulWidget {
+class GalleryTile extends StatefulWidget {
   final GalleryItem item;
   final int? order;
   final VoidCallback onTap;
-  const _Tile({super.key, required this.item, required this.order, required this.onTap});
+  const GalleryTile({super.key, required this.item, required this.order, required this.onTap});
 
   @override
-  State<_Tile> createState() => _TileState();
+  State<GalleryTile> createState() => _GalleryTileState();
 }
 
-class _TileState extends State<_Tile> {
+class _GalleryTileState extends State<GalleryTile> {
   late final Future<Uint8List?> _thumb = widget.item.thumbnail(300);
 
   String _time(Duration d) {

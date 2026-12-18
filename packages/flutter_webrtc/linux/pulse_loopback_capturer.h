@@ -11,11 +11,14 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include "loopback_capturer.h"
 
 struct pa_threaded_mainloop;
 struct pa_context;
+struct pa_sink_input_info;
 struct pa_stream;
 
 namespace flutter_webrtc_plugin {
@@ -44,6 +47,8 @@ class PulseLoopbackCapturer : public LoopbackCapturer {
   void Append(uint32_t sink_input, const void* data, size_t bytes);
   void Refresh(uint32_t sink_input);
   void ListAll();
+  bool Wanted(const pa_sink_input_info* info) const;
+  void FollowWindow(long pid, const std::string& name) override;
 
   pa_context* context() const { return context_; }
 
@@ -52,6 +57,10 @@ class PulseLoopbackCapturer : public LoopbackCapturer {
   void Teardown();
 
   std::string source_id_;
+  mutable std::mutex window_mutex_;
+  long window_pid_ = 0;
+  std::string window_binary_;
+  std::vector<std::string> window_keys_;
   scoped_refptr<RTCAudioSource> source_;
   std::atomic<bool> running_{false};
   std::thread mix_thread_;

@@ -3,6 +3,7 @@
 #include "pulse_loopback_capturer.h"
 
 #include <pulse/context.h>
+#include <pulse/mainloop.h>
 #include <pulse/error.h>
 #include <pulse/introspect.h>
 #include <pulse/proplist.h>
@@ -12,9 +13,12 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstdio>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace flutter_webrtc_plugin {
@@ -35,11 +39,24 @@ struct Lookup {
   uint32_t sink_input;
 };
 
+const std::string& OwnBinary() {
+  static const std::string name = [] {
+    char path[4096];
+    const ssize_t length = readlink("/proc/self/exe", path, sizeof(path) - 1);
+    if (length <= 0) return std::string();
+    path[length] = '\0';
+    const char* slash = std::strrchr(path, '/');
+    return std::string(slash ? slash + 1 : path);
+  }();
+  return name;
+}
+
 bool IsOwn(const pa_sink_input_info* info) {
   if (!info->proplist) return false;
   const char* pid = pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_PROCESS_ID);
-  if (!pid) return false;
-  return std::strtol(pid, nullptr, 10) == static_cast<long>(getpid());
+  if (pid && std::strtol(pid, nullptr, 10) == static_cast<long>(getpid())) return true;
+  const char* binary = pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_PROCESS_BINARY);
+  return binary && !OwnBinary().empty() && OwnBinary() == binary;
 }
 
 void OnSink(pa_context*, const pa_sink_info* info, int eol, void* userdata) {
@@ -56,7 +73,7 @@ void OnSink(pa_context*, const pa_sink_info* info, int eol, void* userdata) {
 void OnSinkInput(pa_context* c, const pa_sink_input_info* info, int eol, void* userdata) {
   auto* owner = static_cast<PulseLoopbackCapturer*>(userdata);
   if (eol != 0 || !info) return;
-  if (IsOwn(info) || info->sink == PA_INVALID_INDEX) return;
+  if (IsOwn(info) || info->sink == PA_INVALID_INDEX || !owner->Wanted(info)) return;
   auto* lookup = new Lookup{owner, info->index};
   pa_operation* op = pa_context_get_sink_info_by_index(c, info->sink, OnSink, lookup);
   if (op) {
@@ -103,6 +120,109 @@ void OnStreamState(pa_stream* stream, void* userdata) {
 }  // namespace
 
 PulseLoopbackCapturer::PulseLoopbackCapturer(const std::string& source_id) : source_id_(source_id) {}
+
+namespace {
+
+std::string Squash(const std::string& text) {
+  std::string out;
+  for (unsigned char c : text) {
+    if (std::isalnum(c)) out += static_cast<char>(std::tolower(c));
+  }
+  return out;
+}
+
+std::vector<std::string> Keys(const std::string& text) {
+  static const char* generic[] = {"org", "com", "net", "io", "kde", "gnome", "desktop", "client", "app", "application", "flatpak"};
+  std::vector<std::string> keys;
+  size_t start = 0;
+  while (start <= text.size()) {
+    const size_t end = text.find_first_of("./ ", start);
+    const std::string key = Squash(text.substr(start, end == std::string::npos ? std::string::npos : end - start));
+    bool skip = key.size() < 3;
+    for (const char* word : generic) {
+      if (key == word) skip = true;
+    }
+    if (!skip) keys.push_back(key);
+    if (end == std::string::npos) break;
+    start = end + 1;
+  }
+  const std::string whole = Squash(text);
+  if (whole.size() >= 3) keys.push_back(whole);
+  return keys;
+}
+
+bool Similar(const std::string& a, const std::string& b) {
+  if (a.empty() || b.empty()) return false;
+  if (a == b) return true;
+  if (b.size() >= 4 && a.find(b) != std::string::npos) return true;
+  return a.size() >= 4 && b.find(a) != std::string::npos;
+}
+
+std::string BinaryOf(long pid) {
+  char path[4096];
+  const std::string link = "/proc/" + std::to_string(pid) + "/exe";
+  const ssize_t length = readlink(link.c_str(), path, sizeof(path) - 1);
+  if (length <= 0) return std::string();
+  path[length] = '\0';
+  const char* slash = std::strrchr(path, '/');
+  return std::string(slash ? slash + 1 : path);
+}
+
+long ParentOf(long pid) {
+  FILE* file = std::fopen(("/proc/" + std::to_string(pid) + "/stat").c_str(), "r");
+  if (!file) return 0;
+  char buffer[1024];
+  const size_t read = std::fread(buffer, 1, sizeof(buffer) - 1, file);
+  std::fclose(file);
+  buffer[read] = '\0';
+  const char* close = std::strrchr(buffer, ')');
+  long parent = 0;
+  if (close && std::sscanf(close + 1, " %*c %ld", &parent) == 1) return parent;
+  return 0;
+}
+
+}  // namespace
+
+void PulseLoopbackCapturer::FollowWindow(long pid, const std::string& name) {
+  {
+    std::lock_guard<std::mutex> lock(window_mutex_);
+    window_pid_ = pid;
+    window_binary_ = pid > 0 ? BinaryOf(pid) : std::string();
+    window_keys_ = Keys(name);
+  }
+  if (!mainloop_ || !context_) return;
+  pa_threaded_mainloop_lock(mainloop_);
+  ListAll();
+  pa_threaded_mainloop_unlock(mainloop_);
+}
+
+bool PulseLoopbackCapturer::Wanted(const pa_sink_input_info* info) const {
+  if (source_id_ != "window") return true;
+  if (!info->proplist) return false;
+  std::lock_guard<std::mutex> lock(window_mutex_);
+  if (window_pid_ <= 0 && window_keys_.empty()) return false;
+  const char* pid_text = pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_PROCESS_ID);
+  const char* binary = pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_PROCESS_BINARY);
+  if (window_pid_ > 0) {
+    long pid = pid_text ? std::strtol(pid_text, nullptr, 10) : 0;
+    for (int depth = 0; pid > 1 && depth < 8; depth++) {
+      if (pid == window_pid_) return true;
+      pid = ParentOf(pid);
+    }
+    if (binary && !window_binary_.empty() && window_binary_ == binary) return true;
+  }
+  const char* fields[] = {PA_PROP_APPLICATION_PROCESS_BINARY, PA_PROP_APPLICATION_NAME, PA_PROP_APPLICATION_ICON_NAME, PA_PROP_APPLICATION_ID, "pipewire.access.portal.app_id"};
+  for (const char* field : fields) {
+    const char* value = pa_proplist_gets(info->proplist, field);
+    if (!value) continue;
+    for (const auto& candidate : Keys(value)) {
+      for (const auto& key : window_keys_) {
+        if (Similar(key, candidate)) return true;
+      }
+    }
+  }
+  return false;
+}
 
 PulseLoopbackCapturer::~PulseLoopbackCapturer() {
   Stop();

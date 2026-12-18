@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/desktop_window.dart';
 import '../../../core/api_client.dart';
 import '../../../core/app_navigator.dart';
 import '../../../core/accessibility/accessibility_service.dart';
@@ -49,6 +50,7 @@ import '../models/contact.dart';
 import '../models/contact_settings.dart';
 import '../models/message_content.dart';
 import '../models/presence.dart';
+import '../../media/services/transfer_profile.dart';
 import '../services/blob_exchange.dart';
 import '../services/chat_history.dart';
 import '../services/chat_service.dart';
@@ -287,6 +289,7 @@ class ChatController extends Notifier<ChatState> {
     );
     _network = networkChanges().listen((_) => _networkChanged());
     final exchange = BlobExchange(transport, ref.read(mediaVaultProvider));
+    media.transferLevel = TransferLevel.fromString(ref.read(appPreferencesProvider).mediaTransferLevel(_userId));
     media.attach(exchange);
     final service = ChatService(
       userId: session.userId,
@@ -386,7 +389,7 @@ class ChatController extends Notifier<ChatState> {
       );
     _lifecycle = AppLifecycleListener(
       onStateChange: (lifecycle) {
-        service.foreground = lifecycle == AppLifecycleState.resumed;
+        _updateForeground();
         if (lifecycle == AppLifecycleState.resumed) {
           MinimalBackgroundMode.exit();
         }
@@ -394,11 +397,14 @@ class ChatController extends Notifier<ChatState> {
       },
     );
     MinimalBackgroundMode.registerOnClose(_handleMinimalBackgroundClose);
-    service.foreground = WidgetsBinding.instance.lifecycleState == null || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    _client = client;
+    DesktopWindow.visible.addListener(_updateForeground);
+    DesktopWindow.focused.addListener(_updateForeground);
     _service = service;
+    _updateForeground();
+    _client = client;
     _subscriptions
       ..add(service.changes.listen((_) => _publish()))
+      ..add(service.readElsewhere.listen((peerId) => unawaited(MessageAlerts.clear(ref.read(notifierProvider), peerId))))
       ..add(
         service.contactsOnline.listen((userId) {
           if (_friendIds().contains(userId)) _shareProfile(ref.read(ownProfileProvider), [userId]);
@@ -597,6 +603,7 @@ class ChatController extends Notifier<ChatState> {
       handles: Map.unmodifiable(_handles),
       ephemeralTimers: service.ephemeralTimers,
     );
+    DesktopWindow.setBadge(state.totalUnread);
   }
 
   Future<void> send(String peerId, String text, {Attachment? attachment, ReplyReference? replyTo, bool viewOnce = false}) async =>
@@ -923,7 +930,17 @@ class ChatController extends Notifier<ChatState> {
     await media.download(attachment, holders: [author]).then<void>((_) {}, onError: (Object _) {});
   }
 
+  void _updateForeground() {
+    final service = _service;
+    if (service == null) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    service.foreground = (lifecycle == null || lifecycle == AppLifecycleState.resumed) && DesktopWindow.visible.value && DesktopWindow.focused.value;
+  }
+
   void _teardown() {
+    DesktopWindow.visible.removeListener(_updateForeground);
+    DesktopWindow.focused.removeListener(_updateForeground);
+    DesktopWindow.setBadge(0);
     _idleCheck?.cancel();
     _idleCheck = null;
     MinimalBackgroundMode.unregisterOnClose(_handleMinimalBackgroundClose);
@@ -1082,9 +1099,9 @@ final ratchetStoreProvider = Provider<JsonStore Function(String userId, String d
 final callMediaProvider = Provider<CallMedia>(
   (ref) => WebRtcCallMedia(
     settings: () => ref.read(mediaSettingsProvider),
-    chooseScreen: (sources) async {
+    chooseScreen: (sources, offerAudio) async {
       final context = appNavigatorKey.currentContext;
-      return context == null ? null : pickScreenSource(context, sources);
+      return context == null ? null : pickScreenSource(context, sources, offerAudio: offerAudio);
     },
   ),
 );

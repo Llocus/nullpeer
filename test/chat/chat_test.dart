@@ -799,6 +799,29 @@ void main() {
       expect(bobChat.unread['alice'], 1);
     });
 
+    test('a hint for a message this device already has is taken back when the message arrives again', () async {
+      final (aliceChat, aliceTransport, _) = await service(alice);
+      final (bobChat, bobTransport, _) = await service(bob);
+      await aliceChat.send('bob', 'already here');
+      final message = aliceTransport.sent.where((event) => event.type == 'message').single;
+      bobTransport.events$.add(deliver(message, 'alice', alice.identity.deviceId));
+      await settle();
+      expect(bobChat.unread['alice'], 1);
+      bobTransport.events$.add(
+        const RealtimeEvent(
+          type: 'pending_hints',
+          payload: [
+            {'sender_id': 'alice', 'kind': 'message', 'count': 1},
+          ],
+        ),
+      );
+      await settle();
+      expect(bobChat.unread['alice'], 2);
+      bobTransport.events$.add(deliver(message, 'alice', alice.identity.deviceId));
+      await settle();
+      expect(bobChat.unread['alice'], 1);
+    });
+
     test('messages arriving in the background are not marked read until the app returns', () async {
       final (aliceChat, aliceTransport, _) = await service(alice);
       final (bobChat, bobTransport, _) = await service(bob);

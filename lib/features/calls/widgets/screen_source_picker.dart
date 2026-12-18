@@ -1,16 +1,42 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
 
-Future<DesktopCapturerSource?> pickScreenSource(BuildContext context, List<DesktopCapturerSource> sources) {
-  return showDialog<DesktopCapturerSource>(
+typedef ScreenChoice = ({DesktopCapturerSource source, bool audio, bool windowOnly});
+
+enum WindowSound { window, everything, none }
+
+bool get windowSoundChoosable => !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+
+class SystemWindowSource extends DesktopCapturerSource {
+  static const sourceId = 'portal:window';
+
+  @override
+  String get id => sourceId;
+
+  @override
+  String get name => tx(en: 'Choose a window…', pt: 'Escolher uma janela…', es: 'Elegir una ventana…');
+
+  @override
+  Uint8List? get thumbnail => null;
+
+  @override
+  ThumbnailSize get thumbnailSize => ThumbnailSize(0, 0);
+
+  @override
+  SourceType get type => SourceType.Window;
+}
+
+Future<ScreenChoice?> pickScreenSource(BuildContext context, List<DesktopCapturerSource> sources, {bool offerAudio = false, bool? chooseWindowSound}) {
+  return showDialog<ScreenChoice>(
     context: context,
-    builder: (_) => ScreenSourcePicker(sources: sources),
+    builder: (_) => ScreenSourcePicker(sources: sources, offerAudio: offerAudio, chooseWindowSound: chooseWindowSound ?? windowSoundChoosable),
   );
 }
 
@@ -24,9 +50,14 @@ String screenSourceName(DesktopCapturerSource source, int index, int screens) {
 }
 
 class ScreenSourcePicker extends StatefulWidget {
-  const ScreenSourcePicker({super.key, required this.sources});
+  const ScreenSourcePicker({super.key, required this.sources, this.offerAudio = false, this.chooseWindowSound = false});
 
   final List<DesktopCapturerSource> sources;
+  final bool offerAudio;
+  final bool chooseWindowSound;
+
+  static bool shareAudio = true;
+  static WindowSound windowSound = WindowSound.window;
 
   @override
   State<ScreenSourcePicker> createState() => _ScreenSourcePickerState();
@@ -54,6 +85,57 @@ class _ScreenSourcePickerState extends State<ScreenSourcePicker> {
       subscription.cancel();
     }
     super.dispose();
+  }
+
+  bool get _choosesWindowSound => widget.offerAudio && widget.chooseWindowSound && _selected?.type == SourceType.Window;
+
+  ScreenChoice _choice(DesktopCapturerSource source) {
+    if (_choosesWindowSound) {
+      final sound = ScreenSourcePicker.windowSound;
+      return (source: source, audio: sound != WindowSound.none, windowOnly: sound == WindowSound.window);
+    }
+    return (source: source, audio: widget.offerAudio && ScreenSourcePicker.shareAudio, windowOnly: false);
+  }
+
+  static String _soundLabel(WindowSound sound) => switch (sound) {
+    WindowSound.window => tx(en: 'Only the window sound', pt: 'Só o som da janela', es: 'Solo el sonido de la ventana'),
+    WindowSound.everything => tx(en: 'All the sound', pt: 'Todo o som', es: 'Todo el sonido'),
+    WindowSound.none => tx(en: 'No sound', pt: 'Sem som', es: 'Sin sonido'),
+  };
+
+  Widget _windowSound() {
+    final sound = ScreenSourcePicker.windowSound;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          sound == WindowSound.none ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+          color: sound == WindowSound.none ? AppColors.textMuted : AppColors.neonCyan,
+          size: 20,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: DropdownButton<WindowSound>(
+            key: const ValueKey('screen_source_window_sound'),
+            value: sound,
+            isExpanded: true,
+            underline: const SizedBox.shrink(),
+            dropdownColor: AppColors.dialogBackground,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+            items: [
+              for (final value in WindowSound.values)
+                DropdownMenuItem(
+                  value: value,
+                  child: Text(_soundLabel(value), overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => ScreenSourcePicker.windowSound = value);
+            },
+          ),
+        ),
+      ],
+    );
   }
 
   List<DesktopCapturerSource> _of(SourceType type) => widget.sources.where((source) => source.type == type).toList();
@@ -176,6 +258,46 @@ class _ScreenSourcePickerState extends State<ScreenSourcePicker> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    if (_choosesWindowSound)
+                      Expanded(
+                        child: Align(alignment: Alignment.centerLeft, child: _windowSound()),
+                      )
+                    else if (widget.offerAudio)
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: InkWell(
+                            key: const ValueKey('screen_source_audio'),
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => setState(() => ScreenSourcePicker.shareAudio = !ScreenSourcePicker.shareAudio),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    ScreenSourcePicker.shareAudio ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                                    color: ScreenSourcePicker.shareAudio ? AppColors.neonCyan : AppColors.textMuted,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      ScreenSourcePicker.shareAudio
+                                          ? tx(en: 'Sharing the sound', pt: 'Compartilhando o som', es: 'Compartiendo el sonido')
+                                          : tx(en: 'Sound muted: video only', pt: 'Som mutado: só a imagem', es: 'Sonido silenciado: solo imagen'),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Switch(value: ScreenSourcePicker.shareAudio, onChanged: (value) => setState(() => ScreenSourcePicker.shareAudio = value)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
                       child: Text(tx(en: 'Cancel', pt: 'Cancelar', es: 'Cancelar')),
@@ -183,7 +305,7 @@ class _ScreenSourcePickerState extends State<ScreenSourcePicker> {
                     const SizedBox(width: 8),
                     FilledButton(
                       key: const ValueKey('screen_source_share'),
-                      onPressed: selected == null ? null : () => Navigator.pop(context, selected),
+                      onPressed: selected == null ? null : () => Navigator.pop(context, _choice(selected)),
                       child: Text(tx(en: 'Share', pt: 'Compartilhar', es: 'Compartir')),
                     ),
                   ],

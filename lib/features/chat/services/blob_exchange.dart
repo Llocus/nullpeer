@@ -6,6 +6,7 @@ import '../../../core/crypto/segmented_media.dart';
 import '../../../core/platform/network_cost.dart';
 import '../../../core/storage/blob_store.dart';
 import '../../../core/storage/media_vault.dart';
+import '../../media/services/transfer_profile.dart';
 import 'peer_transport.dart';
 
 class _Incoming {
@@ -35,11 +36,13 @@ class BlobExchange {
   }
 
   final Future<bool> Function() _metered;
+  TransferLevel level = TransferLevel.max;
+
+  Future<TransferProfile> profile() async => TransferProfile.of(level, metered: await _metered());
   final Map<(String, String), DateTime> _busyUntil = {};
   static const busyMemory = Duration(minutes: 2);
 
   static const chunkSize = 64 << 10;
-  static const highWater = 2 << 20;
   static const checkQueueEvery = 512 << 10;
   static const linkWait = Duration(seconds: 12);
   static const stallTimeout = Duration(seconds: 30);
@@ -259,10 +262,12 @@ class BlobExchange {
   Future<void> _serve(String blobId, String user, String device, String? rid, Map<String, dynamic> request) async {
     final Uint8List? bytes;
     final reply = {'blob': blobId, 'rid': ?rid};
-    if (request['defer'] == true && await _metered()) {
+    final metered = await _metered();
+    if (request['defer'] == true && metered) {
       _transport.sendControl(user, device, 'blob_busy', reply);
       return;
     }
+    final highWater = TransferProfile.of(level, metered: metered).highWater;
     try {
       bytes = rid == null && request['part'] != null ? null : await _read(blobId, request);
     } on Exception {
@@ -284,8 +289,8 @@ class BlobExchange {
       if (end % checkQueueEvery != 0 && end != bytes.length) continue;
       var waited = 0;
       while (await _transport.queued(user, device) > highWater) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-        if ((waited += 10) > stallTimeout.inMilliseconds || _transport.openDevices(user).isEmpty) return;
+        await Future<void>.delayed(const Duration(milliseconds: 4));
+        if ((waited += 4) > stallTimeout.inMilliseconds || _transport.openDevices(user).isEmpty) return;
       }
     }
     _transport.sendControl(user, device, 'blob_end', reply);

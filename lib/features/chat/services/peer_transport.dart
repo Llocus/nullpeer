@@ -126,6 +126,7 @@ class PeerTransport implements RealtimeTransport {
     'op_ack',
     'ratchet_reset',
     'profile',
+    'read_sync',
   };
   static const hintType = 'message_hint';
   static const readyType = 'peer_ready';
@@ -174,6 +175,7 @@ class PeerTransport implements RealtimeTransport {
     'message_read_ack',
     'op_ack',
     'ratchet_reset',
+    'read_sync',
     'sync_digest',
     'sync_ids',
     'sync_messages',
@@ -665,7 +667,7 @@ class PeerTransport implements RealtimeTransport {
     _wanted.add(user);
     if (!retry) _quiet.remove(_key(user, device));
     unawaited(_ensure(user, device));
-    if (type == 'message' && user != userId) _relay.send(hintType, targetId: user);
+    if (type == 'message' && user != userId && !retry) _relay.send(hintType, targetId: user);
   }
 
   int bufferedAmount(String user, String device) => _links[_key(user, device)]?.channel?.bufferedAmount ?? 0;

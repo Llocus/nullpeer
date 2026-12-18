@@ -173,6 +173,12 @@ bool FlutterWebRTCBase::RemoveVideoProcessor(const std::string& track_id,
 }
 
 void FlutterWebRTCBase::RemoveVideoSourceForId(const std::string& track_id) {
+  auto stop = video_source_stops_.find(track_id);
+  if (stop != video_source_stops_.end()) {
+    auto release = std::move(stop->second);
+    video_source_stops_.erase(stop);
+    release();
+  }
   auto it = video_sources_.find(track_id);
   if (it == video_sources_.end())
     return;

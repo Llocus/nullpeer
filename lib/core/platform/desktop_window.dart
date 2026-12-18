@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 class DesktopWindow {
   static const MethodChannel _channel = MethodChannel('nullpeer/window');
   static final ValueNotifier<bool> visible = ValueNotifier<bool>(true);
+  static final ValueNotifier<bool> focused = ValueNotifier<bool>(true);
+  static String? _badge;
+  static Future<void> _badging = Future.value();
 
   static bool get isSupported => !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
 
@@ -14,6 +17,8 @@ class DesktopWindow {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'visibilityChanged') {
         visible.value = call.arguments == true;
+      } else if (call.method == 'focusChanged') {
+        focused.value = call.arguments == true;
       }
     });
   }
@@ -55,5 +60,15 @@ class DesktopWindow {
     try {
       await _channel.invokeMethod('attention');
     } catch (_) {}
+  }
+
+  static String badgeLabel(int count) => count <= 0 ? '' : (count > 9 ? '9+' : '$count');
+
+  static void setBadge(int count) {
+    if (!isSupported || !Platform.isLinux) return;
+    final label = badgeLabel(count);
+    if (label == _badge) return;
+    _badge = label;
+    _badging = _badging.then((_) => _channel.invokeMethod<void>('setBadge', {'count': count})).catchError((Object _) {});
   }
 }

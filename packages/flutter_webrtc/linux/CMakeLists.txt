@@ -32,6 +32,7 @@ add_library(${PLUGIN_NAME} SHARED
   "../common/cpp/src/flutter_common.cc"
   "loopback_capturer_factory.cc"
   "pulse_loopback_capturer.cc"
+  "portal_screencast.cc"
   "flutter_webrtc_plugin.cc"
   "flutter/core_implementations.cc"
   "flutter/standard_codec.cc"
@@ -91,6 +92,21 @@ else()
   message(WARNING "flutter_webrtc: libpulse NOT found -- Linux system-audio loopback capture disabled (getDisplayMedia({audio:true}) yields no audio track). Install the libpulse dev package to enable it.")
 endif()
 
+if(PkgConfig_FOUND)
+  pkg_check_modules(PIPEWIRE libpipewire-0.3 gio-unix-2.0)
+endif()
+if(PkgConfig_FOUND)
+  pkg_check_modules(XLIB IMPORTED_TARGET x11)
+endif()
+if(TARGET PkgConfig::XLIB)
+  target_compile_definitions(${PLUGIN_NAME} PRIVATE HAVE_X11)
+  target_link_libraries(${PLUGIN_NAME} PRIVATE PkgConfig::XLIB)
+endif()
+if(PIPEWIRE_FOUND)
+  target_compile_definitions(${PLUGIN_NAME} PRIVATE HAVE_PIPEWIRE)
+  target_include_directories(${PLUGIN_NAME} PRIVATE ${PIPEWIRE_INCLUDE_DIRS})
+  target_link_libraries(${PLUGIN_NAME} PRIVATE ${CMAKE_DL_LIBS})
+endif()
 
 target_link_libraries(${PLUGIN_NAME} PRIVATE 
   "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/libwebrtc/lib/libwebrtc.so"

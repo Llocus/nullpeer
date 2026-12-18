@@ -13,6 +13,7 @@ import '../../auth/providers/auth_providers.dart';
 import '../../chat/providers/chat_providers.dart';
 import '../../chat/widgets/attachments.dart';
 import '../../media/services/download_policy.dart';
+import '../../media/services/transfer_profile.dart';
 
 final storageUsageProvider = FutureProvider.autoDispose<VaultUsage>((ref) => ref.watch(mediaVaultProvider).usage());
 
@@ -209,6 +210,74 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
       ],
     ),
   );
+
+  Widget _transferSection(String userId, AppPreferences preferences) {
+    final level = TransferLevel.fromString(preferences.mediaTransferLevel(userId));
+    String label(TransferLevel value) => switch (value) {
+      TransferLevel.saver => tx(en: 'Saver', pt: 'Economia', es: 'Ahorro'),
+      TransferLevel.balanced => tx(en: 'Balanced', pt: 'Equilibrado', es: 'Equilibrado'),
+      TransferLevel.max => tx(en: 'Maximum', pt: 'Máximo', es: 'Máximo'),
+    };
+    final detail = switch (level) {
+      TransferLevel.saver => tx(
+        en: 'Uses little battery and processing. Only small photos arrive ready; the rest downloads when you open it.',
+        pt: 'Gasta pouca bateria e processamento. Só fotos pequenas já chegam prontas; o resto baixa quando você abrir.',
+        es: 'Usa poca batería y procesamiento. Solo las fotos pequeñas llegan listas; el resto se descarga al abrirlo.',
+      ),
+      TransferLevel.balanced => tx(
+        en: 'Faster transfers. Photos and audio arrive ready to open.',
+        pt: 'Transferências mais rápidas. Fotos e áudios já chegam prontos para abrir.',
+        es: 'Transferencias más rápidas. Fotos y audios llegan listos para abrir.',
+      ),
+      TransferLevel.max => tx(
+        en: 'As fast as the connection allows. Photos, audio and videos arrive ready to open, using more battery.',
+        pt: 'O mais rápido que a conexão permitir. Fotos, áudios e vídeos já chegam prontos para abrir, gastando mais bateria.',
+        es: 'Tan rápido como permita la conexión. Fotos, audios y videos llegan listos para abrir, usando más batería.',
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tx(en: 'Media transfer speed', pt: 'Velocidade de envio de mídias', es: 'Velocidad de envío de archivos'),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          tx(
+            en: 'On Wi-Fi or cable. On mobile data, transfers always stay light to save your data plan.',
+            pt: 'No Wi-Fi ou cabo. Nos dados móveis, o envio fica sempre leve para economizar seu plano.',
+            es: 'Con Wi-Fi o cable. Con datos móviles, el envío siempre es ligero para ahorrar tu plan.',
+          ),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final value in TransferLevel.values)
+              ChoiceChip(
+                key: ValueKey('media_transfer_${value.name}'),
+                label: Text(label(value)),
+                selected: level == value,
+                onSelected: (_) async {
+                  await preferences.setMediaTransferLevel(userId, value.name);
+                  ref.read(mediaServiceProvider).transferLevel = value;
+                  if (mounted) setState(() {});
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          detail,
+          key: const ValueKey('media_transfer_detail'),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+      ],
+    );
+  }
 
   Widget _autoDownloadSection(String userId, AppPreferences preferences) {
     final mode = DownloadMode.fromString(preferences.autoDownloadMode(userId));
@@ -449,6 +518,8 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
           (value) => _confirmMessages(userId, value),
           'storage_message_age',
         ),
+        divider,
+        _transferSection(userId, preferences),
         divider,
         _autoDownloadSection(userId, preferences),
         divider,

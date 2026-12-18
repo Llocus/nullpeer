@@ -10,8 +10,8 @@ import '../../../core/theme.dart';
 import '../providers/soundboard_providers.dart';
 import '../services/soundboard_service.dart';
 
-const _soundTypes = XTypeGroup(
-  label: 'Audio',
+XTypeGroup get _soundTypes => XTypeGroup(
+  label: tx(en: 'Audio', pt: 'Áudios', es: 'Audios'),
   extensions: ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus'],
   mimeTypes: ['audio/*'],
   uniformTypeIdentifiers: ['public.audio'],
@@ -92,7 +92,7 @@ class _SoundboardPanelState extends ConsumerState<SoundboardPanel> {
 
   Future<void> _add() async {
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final files = await openFiles(acceptedTypeGroups: const [_soundTypes]);
+    final files = await openFiles(acceptedTypeGroups: [_soundTypes]);
     var added = 0;
     for (final file in files.take(20)) {
       if (await file.length() > SoundboardService.maxBytes) {

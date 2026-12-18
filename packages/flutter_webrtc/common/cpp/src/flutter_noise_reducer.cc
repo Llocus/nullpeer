@@ -14,6 +14,7 @@ constexpr float kVoiceThreshold = 0.5f;
 constexpr int kGateHoldFrames = 25;
 constexpr float kGateOpenRate = 0.02f;
 constexpr float kGateCloseRate = 0.0015f;
+constexpr float kStrongFloor = 0.12f;
 
 void Resample(const float* in, int in_size, float* out, int out_size) {
   if (in_size <= 1 || out_size <= 1) {
@@ -67,7 +68,9 @@ void FlutterNoiseReducer::Process(int num_bands, int num_frames,
   }
   const float voice = rnnoise_process_frame(state_, frame, frame);
   if (mode == Mode::kVoiceOnly) {
-    ApplyVoiceGate(frame, voice);
+    ApplyVoiceGate(frame, voice, 0.0f);
+  } else if (mode == Mode::kStrong) {
+    ApplyVoiceGate(frame, voice, kStrongFloor);
   } else {
     gate_gain_ = 1.0f;
     gate_hold_ = 0;
@@ -78,13 +81,14 @@ void FlutterNoiseReducer::Process(int num_bands, int num_frames,
 }
 
 void FlutterNoiseReducer::ApplyVoiceGate(float* frame,
-                                         float voice_probability) {
+                                         float voice_probability,
+                                         float floor) {
   if (voice_probability >= kVoiceThreshold) {
     gate_hold_ = kGateHoldFrames;
   } else if (gate_hold_ > 0) {
     gate_hold_--;
   }
-  const float target = gate_hold_ > 0 ? 1.0f : 0.0f;
+  const float target = gate_hold_ > 0 ? 1.0f : floor;
   const float rate = target > gate_gain_ ? kGateOpenRate : kGateCloseRate;
   for (int i = 0; i < kFrameSize; i++) {
     gate_gain_ += (target - gate_gain_) * rate;

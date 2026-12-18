@@ -70,6 +70,59 @@ class BlobHolders extends InheritedWidget {
 
 bool get cameraAvailable => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
+typedef AttachmentAction = ({AttachmentSource source, IconData icon, Color color, String label});
+
+List<AttachmentAction> attachmentActions({bool viewOnce = false, bool allowViewOnce = true, bool allowActivity = false, bool camera = true}) => [
+  if (!viewOnce)
+    (
+      source: AttachmentSource.document,
+      icon: Icons.description_rounded,
+      color: const Color(0xFF9D65FF),
+      label: tx(en: 'Document', pt: 'Documento', es: 'Documento'),
+    ),
+  (
+    source: AttachmentSource.gallery,
+    icon: Icons.photo_library_rounded,
+    color: const Color(0xFF2196F3),
+    label: tx(en: 'Photos and videos', pt: 'Fotos e vídeos', es: 'Fotos y videos'),
+  ),
+  if (camera && cameraAvailable)
+    (source: AttachmentSource.camera, icon: Icons.camera_alt_rounded, color: const Color(0xFFFF2A6D), label: tx(en: 'Camera', pt: 'Câmera', es: 'Cámara')),
+  if (!viewOnce && mediaEffectsKnownAvailable)
+    (
+      source: AttachmentSource.soundEffect,
+      icon: Icons.graphic_eq_rounded,
+      color: const Color(0xFFFF4FA3),
+      label: tx(en: 'Video or audio with effect', pt: 'Vídeo ou áudio com efeito', es: 'Vídeo o audio con efecto'),
+    ),
+  if (!viewOnce) ...[
+    (source: AttachmentSource.contact, icon: Icons.person_rounded, color: AppColors.neonCyan, label: tx(en: 'Contact', pt: 'Contato', es: 'Contacto')),
+    (
+      source: AttachmentSource.location,
+      icon: Icons.location_on_rounded,
+      color: const Color(0xFF00E676),
+      label: tx(en: 'Location', pt: 'Localização', es: 'Ubicación'),
+    ),
+    (source: AttachmentSource.poll, icon: Icons.poll_rounded, color: const Color(0xFFFFB300), label: tx(en: 'Poll', pt: 'Enquete', es: 'Encuesta')),
+    if (allowActivity)
+      (
+        source: AttachmentSource.activity,
+        icon: Icons.sports_esports_rounded,
+        color: const Color(0xFF7C4DFF),
+        label: tx(en: 'Activity', pt: 'Atividade', es: 'Actividad'),
+      ),
+  ],
+  if (allowViewOnce)
+    (
+      source: AttachmentSource.viewOnce,
+      icon: Icons.looks_one_rounded,
+      color: AppColors.neonCyan,
+      label: viewOnce
+          ? tx(en: 'Cancel one-time view', pt: 'Cancelar visualização única', es: 'Cancelar visualización única')
+          : tx(en: 'One-time view', pt: 'Visualização única', es: 'Visualización única'),
+    ),
+];
+
 Future<AttachmentSource?> showAttachmentMenu(
   BuildContext context,
   GlobalKey anchor, {
@@ -128,49 +181,8 @@ Future<AttachmentSource?> showAttachmentMenu(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (!viewOnce)
-                      item(AttachmentSource.document, Icons.description_rounded, const Color(0xFF9D65FF), tx(en: 'Document', pt: 'Documento', es: 'Documento')),
-                    item(
-                      AttachmentSource.gallery,
-                      Icons.photo_library_rounded,
-                      const Color(0xFF2196F3),
-                      tx(en: 'Photos and videos', pt: 'Fotos e vídeos', es: 'Fotos y videos'),
-                    ),
-                    if (cameraAvailable)
-                      item(AttachmentSource.camera, Icons.camera_alt_rounded, const Color(0xFFFF2A6D), tx(en: 'Camera', pt: 'Câmera', es: 'Cámara')),
-                    if (!viewOnce && mediaEffectsKnownAvailable)
-                      item(
-                        AttachmentSource.soundEffect,
-                        Icons.graphic_eq_rounded,
-                        const Color(0xFFFF4FA3),
-                        tx(en: 'Video or audio with effect', pt: 'Vídeo ou áudio com efeito', es: 'Vídeo o audio con efecto'),
-                      ),
-                    if (!viewOnce) ...[
-                      item(AttachmentSource.contact, Icons.person_rounded, AppColors.neonCyan, tx(en: 'Contact', pt: 'Contato', es: 'Contacto')),
-                      item(
-                        AttachmentSource.location,
-                        Icons.location_on_rounded,
-                        const Color(0xFF00E676),
-                        tx(en: 'Location', pt: 'Localização', es: 'Ubicación'),
-                      ),
-                      item(AttachmentSource.poll, Icons.poll_rounded, const Color(0xFFFFB300), tx(en: 'Poll', pt: 'Enquete', es: 'Encuesta')),
-                      if (allowActivity)
-                        item(
-                          AttachmentSource.activity,
-                          Icons.sports_esports_rounded,
-                          const Color(0xFF7C4DFF),
-                          tx(en: 'Activity', pt: 'Atividade', es: 'Actividad'),
-                        ),
-                    ],
-                    if (allowViewOnce)
-                      item(
-                        AttachmentSource.viewOnce,
-                        Icons.looks_one_rounded,
-                        AppColors.neonCyan,
-                        viewOnce
-                            ? tx(en: 'Cancel one-time view', pt: 'Cancelar visualização única', es: 'Cancelar visualización única')
-                            : tx(en: 'One-time view', pt: 'Visualização única', es: 'Visualización única'),
-                      ),
+                    for (final action in attachmentActions(viewOnce: viewOnce, allowViewOnce: allowViewOnce, allowActivity: allowActivity))
+                      item(action.source, action.icon, action.color, action.label),
                   ],
                 ),
               ),
@@ -182,8 +194,10 @@ Future<AttachmentSource?> showAttachmentMenu(
   );
 }
 
-Future<List<PreparedFile>> pickAttachments(BuildContext context, AttachmentSource source) async {
-  final files = await _pickFiles(context, source);
+Future<List<PreparedFile>> pickAttachments(BuildContext context, AttachmentSource source) async =>
+    prepareAttachments(await _pickFiles(context, source), source: source);
+
+Future<List<PreparedFile>> prepareAttachments(List<XFile> files, {AttachmentSource source = AttachmentSource.gallery}) async {
   final prepared = <PreparedFile>[];
   for (final file in files.take(10)) {
     if (await file.length() > Attachment.limitFor(PreparedFile.mimeOf(file.name))) throw const MediaException('ERR_FILE_TOO_LARGE');
@@ -217,15 +231,15 @@ Future<List<XFile>> _capture(BuildContext context) async {
   return bytes == null ? const [] : [XFile.fromData(bytes, name: result.fileName)];
 }
 
-const _videosAndAudio = XTypeGroup(
-  label: 'Videos and audio',
+XTypeGroup get _videosAndAudio => XTypeGroup(
+  label: tx(en: 'Videos and audio', pt: 'Vídeos e áudios', es: 'Videos y audios'),
   extensions: ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', 'mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus'],
   mimeTypes: ['video/*', 'audio/*'],
   uniformTypeIdentifiers: ['public.movie', 'public.audio'],
 );
 
 Future<List<XFile>> _pickWithEffect(BuildContext context) async {
-  final file = await openFile(acceptedTypeGroups: const [_videosAndAudio]);
+  final file = await openFile(acceptedTypeGroups: [_videosAndAudio]);
   if (file == null || file.path.isEmpty || !context.mounted) return const [];
   final effect = await showVoiceEffectDialog(context);
   if (effect == null || !context.mounted) return const [];
@@ -293,8 +307,8 @@ Future<VoiceEffect?> showVoiceEffectDialog(BuildContext context) => showDialog<V
   ),
 );
 
-const _photosAndVideos = XTypeGroup(
-  label: 'Photos and videos',
+XTypeGroup get _photosAndVideos => XTypeGroup(
+  label: tx(en: 'Photos and videos', pt: 'Fotos e vídeos', es: 'Fotos y videos'),
   extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp'],
   mimeTypes: ['image/*', 'video/*'],
   uniformTypeIdentifiers: ['public.image', 'public.movie'],
@@ -302,7 +316,7 @@ const _photosAndVideos = XTypeGroup(
 
 Future<List<XFile>> _pickGallery(BuildContext context) async {
   final source = SystemGallerySource();
-  if (!source.available) return openFiles(acceptedTypeGroups: const [_photosAndVideos]);
+  if (!source.available) return openFiles(acceptedTypeGroups: [_photosAndVideos]);
   if (await source.requestAccess() == GalleryAccess.denied || !context.mounted) return ImagePicker().pickMultipleMedia(limit: 10);
   final result = await MediaGallery.open(context, source: source);
   if (result == null) return const [];

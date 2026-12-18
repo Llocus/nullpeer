@@ -111,6 +111,10 @@ class AppPreferences {
 
   Future<void> setAutoDownloadLimitMb(String userId, int value) => _preferences.setInt(_userKey(userId, 'auto_download_limit_mb'), value);
 
+  String mediaTransferLevel(String userId) => _preferences.getString(_userKey(userId, 'media_transfer_level')) ?? 'max';
+
+  Future<void> setMediaTransferLevel(String userId, String value) => _preferences.setString(_userKey(userId, 'media_transfer_level'), value);
+
   int downloadsSimultaneous(String userId) => _preferences.getInt(_userKey(userId, 'downloads_simultaneous')) ?? 1;
 
   Future<void> setDownloadsSimultaneous(String userId, int value) => _preferences.setInt(_userKey(userId, 'downloads_simultaneous'), value);

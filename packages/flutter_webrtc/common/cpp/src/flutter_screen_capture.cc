@@ -6,6 +6,10 @@
 #include <chrono>
 #include <stdexcept>
 
+#ifdef __linux__
+#include "portal_screencast.h"
+#endif
+
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -500,6 +504,7 @@ void FlutterScreenCapture::GetDisplayMedia(
   // AUDIO
 
   bool capture_audio = false;
+  std::string loopback_id = source_id;
   {
     auto audio_it = constraints.find(EncodableValue("audio"));
     if (audio_it != constraints.end()) {
@@ -507,6 +512,11 @@ void FlutterScreenCapture::GetDisplayMedia(
         capture_audio = GetValue<bool>(audio_it->second);
       } else if (TypeIs<EncodableMap>(audio_it->second)) {
         capture_audio = true;
+#ifdef __linux__
+        if (findBoolean(GetValue<EncodableMap>(audio_it->second), "window")) {
+          loopback_id = "window";
+        }
+#endif
       }
     }
   }
@@ -518,13 +528,7 @@ void FlutterScreenCapture::GetDisplayMedia(
       loopback_capturer_.reset();
     }
 
-    // Disable all audio processing for loopback capture.  Echo cancellation,
-    // AGC, and noise suppression are designed for microphone input; applied to
-    // system audio they treat the captured content as echo/noise and destroy it.
-    RTCAudioOptions loopback_opts;
-    loopback_opts.echo_cancellation = false;
-    loopback_opts.auto_gain_control = false;
-    loopback_opts.noise_suppression = false;
+    RTCAudioOptions loopback_opts = base_->microphone_audio_options_;
     const std::string loopback_source_label =
       "screen_loopback_input_" + base_->GenerateUUID();
     loopback_audio_source_ = base_->factory_->CreateAudioSource(
@@ -536,7 +540,7 @@ void FlutterScreenCapture::GetDisplayMedia(
         base_->factory_->CreateAudioTrack(loopback_audio_source_,
                                           audio_uuid.c_str());
 
-    loopback_capturer_ = CreateLoopbackCapturer(source_id);
+    loopback_capturer_ = CreateLoopbackCapturer(loopback_id);
 
     if (loopback_capturer_ && loopback_capturer_->Start(loopback_audio_source_)) {
       EncodableMap audio_info;
@@ -573,6 +577,14 @@ void FlutterScreenCapture::GetDisplayMedia(
     video_constraints = GetValue<EncodableMap>(it->second);
   }
 
+#ifdef __linux__
+  if (source_id == "portal:window") {
+    StartPortalCapture(stream, uuid, std::move(params), video_constraints, fps,
+                       std::move(result));
+    return;
+  }
+#endif
+
   scoped_refptr<MediaSource> source = FindSource(source_id);
 
 #ifdef __linux__
@@ -597,6 +609,10 @@ void FlutterScreenCapture::GetDisplayMedia(
     if (!source.get() && !sources.empty() && source_id == "0") {
       source = sources.front();
     }
+  }
+  if (source.get() && loopback_capturer_ && loopback_id == "window") {
+    const long pid = WindowProcessId(source->id().std_string());
+    loopback_capturer_->FollowWindow(pid, pid > 0 ? std::string() : source->name().std_string());
   }
 #endif
 
@@ -661,5 +677,77 @@ void FlutterScreenCapture::GetDisplayMedia(
 
   result->Success(EncodableValue(params));
 }
+
+#ifdef __linux__
+void FlutterScreenCapture::StartPortalCapture(
+    scoped_refptr<RTCMediaStream> stream, const std::string& stream_id,
+    EncodableMap params, const EncodableMap& video, double fps,
+    std::unique_ptr<MethodResultProxy> result) {
+  int max_width = 1920;
+  int max_height = 1080;
+  const EncodableMap mandatory = findMap(video, "mandatory");
+  if (mandatory != EncodableMap()) {
+    const double width = findDouble(mandatory, "maxWidth");
+    const double height = findDouble(mandatory, "maxHeight");
+    if (width > 0 && height > 0) {
+      max_width = static_cast<int>(width);
+      max_height = static_cast<int>(height);
+    }
+  }
+  scoped_refptr<RTCVideoSource> video_source =
+      base_->factory_->CreateCustomVideoSource(
+          "screen_capture_input", base_->ParseMediaConstraints(video));
+  scoped_refptr<RTCVideoTrack> track =
+      base_->factory_->CreateVideoTrack(video_source, stream_id.c_str());
+  auto capture = std::make_shared<PortalScreenCast>(
+      video_source, max_width, max_height, static_cast<int>(fps));
+  std::shared_ptr<MethodResultProxy> reply(std::move(result));
+  FlutterWebRTCBase* base = base_;
+  std::weak_ptr<PortalScreenCast> weak = capture;
+  capture->Start([this, base, stream, stream_id, params, video_source, track,
+                  reply, weak](bool started) mutable {
+    if (!started) {
+      for (auto audio : stream->audio_tracks().std_vector()) {
+        stream->RemoveTrack(audio);
+        base->local_tracks_.erase(audio->id().std_string());
+      }
+      if (loopback_capturer_) {
+        loopback_capturer_->Stop();
+        loopback_capturer_.reset();
+        loopback_audio_source_ = nullptr;
+      }
+      reply->Error("NotAllowedError", "Window sharing was cancelled");
+      return;
+    }
+    const std::string id = track->id().std_string();
+    EncodableMap info;
+    info[EncodableValue("id")] = EncodableValue(id);
+    info[EncodableValue("label")] = EncodableValue(id);
+    info[EncodableValue("kind")] = EncodableValue(track->kind().std_string());
+    info[EncodableValue("enabled")] = EncodableValue(track->enabled());
+    EncodableList videoTracks;
+    videoTracks.push_back(EncodableValue(info));
+    params[EncodableValue("videoTracks")] = EncodableValue(videoTracks);
+    stream->AddTrack(track);
+    base->local_tracks_[id] = track;
+    base->video_sources_[id] = {video_source};
+    std::shared_ptr<PortalScreenCast> owned = weak.lock();
+    base->video_source_stops_[id] = [this, owned]() {
+      owned->Stop();
+      if (loopback_capturer_) {
+        loopback_capturer_->Stop();
+        loopback_capturer_.reset();
+        loopback_audio_source_ = nullptr;
+      }
+    };
+    base->local_streams_[stream_id] = stream;
+    reply->Success(EncodableValue(params));
+  }, [this](const std::string& application) {
+    if (loopback_capturer_) {
+      loopback_capturer_->FollowWindow(0, application);
+    }
+  });
+}
+#endif
 
 }  // namespace flutter_webrtc_plugin

@@ -89,6 +89,8 @@ void FlutterWebRTC::HandleMethodCall(
     }
     if (mode == "voiceOnly") {
       noise_reducer_->SetMode(FlutterNoiseReducer::Mode::kVoiceOnly);
+    } else if (mode == "strong") {
+      noise_reducer_->SetMode(FlutterNoiseReducer::Mode::kStrong);
     } else if (mode == "removeNoise") {
       noise_reducer_->SetMode(FlutterNoiseReducer::Mode::kRemoveNoise);
     } else {

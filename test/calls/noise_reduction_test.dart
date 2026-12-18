@@ -3,10 +3,10 @@ import 'package:nullpeer/features/calls/services/noise_reduction.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('strong removes noise with the AI filter and maximum also silences the gaps between phrases', () {
+  test('standard removes noise, strong turns down the gaps and maximum silences them', () {
     expect(noiseReductionMode(NoiseLevel.off), NoiseReductionMode.off);
-    expect(noiseReductionMode(NoiseLevel.standard), NoiseReductionMode.off);
-    expect(noiseReductionMode(NoiseLevel.strong), NoiseReductionMode.removeNoise);
+    expect(noiseReductionMode(NoiseLevel.standard), NoiseReductionMode.removeNoise);
+    expect(noiseReductionMode(NoiseLevel.strong), NoiseReductionMode.strong);
     expect(noiseReductionMode(NoiseLevel.maximum), NoiseReductionMode.voiceOnly);
   });
 
@@ -22,8 +22,10 @@ void main() {
 
     expect(await reduction.apply(const MediaSettings(noise: NoiseLevel.maximum)), isTrue);
     expect(await reduction.apply(const MediaSettings(noise: NoiseLevel.standard)), isTrue);
+    expect(await reduction.apply(const MediaSettings(noise: NoiseLevel.off)), isTrue);
     expect(sent, [
       {'mode': 'voiceOnly'},
+      {'mode': 'removeNoise'},
       {'mode': 'off'},
     ]);
   });

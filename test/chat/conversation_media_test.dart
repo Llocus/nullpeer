@@ -58,7 +58,7 @@ void main() {
     expect(sharedFiles(messages).map((message) => message.id), ['f1', 'a1']);
   });
 
-  testWidgets('the contact profile shows the counters and the shared media, and a video opens its message', (tester) async {
+  testWidgets('the contact profile shows the counters and the shared media, and a video opens in the media viewer', (tester) async {
     tester.view.physicalSize = const Size(1200, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -94,8 +94,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('conversation_media_v1')));
     await tester.pumpAndSettle();
-    expect(opened, ['v1']);
-    expect(find.byKey(const ValueKey('conversation_media')), findsNothing);
-    expect(find.byKey(const ValueKey('conversation_stats')), findsNothing);
+    expect(opened, isEmpty);
+    expect(find.byKey(const ValueKey('fullscreen_media_scaffold')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fullscreen_media_strip')), findsOneWidget);
   });
 }

@@ -6,6 +6,7 @@ import 'package:nullpeer/features/chat/widgets/fullscreen_media_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
@@ -19,7 +20,96 @@ Attachment _photo(String id, String name) => Attachment(
   kind: AttachmentKind.image,
 );
 
+Future<void> _openViewer(WidgetTester tester, List<Attachment> photos, {int initialIndex = 0}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [for (final p in photos) attachmentBytesProvider(BlobRequest(p, const [])).overrideWith((ref) async => _png)],
+      child: MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => FullScreenMediaViewer.open(context, photos: photos, initialIndex: initialIndex),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('shows the media strip by default and jumps to a tapped thumbnail', (tester) async {
+    final photos = [
+      for (final id in ['a', 'b', 'c', 'd', 'e']) _photo(id, '$id.png'),
+    ];
+    await _openViewer(tester, photos);
+
+    expect(find.byKey(const ValueKey('fullscreen_media_strip')), findsOneWidget);
+    expect(find.byKey(const ValueKey('fullscreen_media_thumb_4')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('fullscreen_media_thumb_3')));
+    await tester.pumpAndSettle();
+    expect(find.text('4 / 5'), findsOneWidget);
+    expect(find.text('d.png'), findsOneWidget);
+  });
+
+  testWidgets('hides the media strip and remembers the choice', (tester) async {
+    final photos = [_photo('a', 'a.png'), _photo('b', 'b.png')];
+    await _openViewer(tester, photos);
+
+    await tester.tap(find.byKey(const ValueKey('fullscreen_media_strip_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fullscreen_media_strip')), findsNothing);
+    expect((await SharedPreferences.getInstance()).getBool('nullpeer.media_strip_visible'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('fullscreen_media_strip_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fullscreen_media_strip')), findsOneWidget);
+  });
+
+  testWidgets('shows videos in the strip and as a player page', (tester) async {
+    final video = Attachment(
+      blobId: 'v'.padRight(32, '0'),
+      key: base64Encode(List.filled(32, 1)),
+      digest: 'b' * 64,
+      name: 'clip.mp4',
+      mime: 'video/mp4',
+      size: 100,
+      kind: AttachmentKind.file,
+    );
+    await _openViewer(tester, [_photo('a', 'a.png'), video], initialIndex: 1);
+
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.byKey(ValueKey('fullscreen_media_video_${video.blobId}')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('fullscreen_media_thumb_1')), matching: find.byIcon(Icons.play_circle_fill_rounded)), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('fullscreen_media_thumb_0')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
+  });
+
+  testWidgets('keeps the current item centred in the strip, even the last one', (tester) async {
+    final photos = [for (var i = 0; i < 20; i++) _photo('p${i.toString().padLeft(2, 'x')}', 'p$i.png')];
+    await _openViewer(tester, photos, initialIndex: 19);
+
+    final strip = tester.getCenter(find.byKey(const ValueKey('fullscreen_media_strip')));
+    final last = tester.getCenter(find.byKey(const ValueKey('fullscreen_media_thumb_19')));
+    expect((last.dx - strip.dx).abs(), lessThan(1));
+  });
+
+  testWidgets('does not show the strip for a single photo', (tester) async {
+    await _openViewer(tester, [_photo('a', 'a.png')]);
+    expect(find.byKey(const ValueKey('fullscreen_media_strip')), findsNothing);
+    expect(find.byKey(const ValueKey('fullscreen_media_strip_toggle')), findsNothing);
+  });
+
   testWidgets('opens with a single photo and shows close button', (tester) async {
     final photos = [_photo('a', 'a.png')];
     await tester.pumpWidget(

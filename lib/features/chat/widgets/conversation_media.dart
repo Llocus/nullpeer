@@ -210,12 +210,20 @@ class SharedMediaStrip extends StatelessWidget {
 }
 
 void _open(BuildContext context, List<ChatMessage> media, ChatMessage message, List<String> holders, ValueChanged<String>? onOpenMessage) {
-  if (categoryOf(message) == MediaCategory.photo) {
-    final photos = [
+  final category = categoryOf(message);
+  if (category == MediaCategory.photo || category == MediaCategory.video) {
+    final shown = [
       for (final item in media.reversed)
-        if (categoryOf(item) == MediaCategory.photo) item,
+        if (categoryOf(item) == MediaCategory.photo || categoryOf(item) == MediaCategory.video) item,
     ];
-    FullScreenMediaViewer.open(context, photos: [for (final item in photos) item.attachment!], initialIndex: photos.indexOf(message));
+    FullScreenMediaViewer.open(
+      context,
+      photos: [for (final item in shown) item.attachment!],
+      holders: [
+        for (final item in shown) {item.senderId, ...holders}.toList(),
+      ],
+      initialIndex: shown.indexOf(message),
+    );
     return;
   }
   if (onOpenMessage == null) return;
