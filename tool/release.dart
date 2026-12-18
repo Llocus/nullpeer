@@ -95,7 +95,7 @@ Future<void> _plan(Map<String, String> options) async {
   var publishedPatch = 0;
   for (final (platform, arch) in _targets) {
     final release = await _latest(server, platform: platform, arch: arch, version: '0.0.0', build: 0);
-    if (release != null && (release['build'] as int) > publishedBuild) publishedBuild = release['build'] as int;
+    if (release != null && release['version'] == _pubspecVersion() && (release['build'] as int) > publishedBuild) publishedBuild = release['build'] as int;
     if (lastFull == null || !(platform == 'android' || platform == 'linux')) continue;
     final patch = await _latest(server, platform: platform, arch: arch, version: lastFull.version, build: lastFull.build);
     if (patch != null && patch['kind'] == 'patch' && patch['build'] == lastFull.build && (patch['patch'] as int) > publishedPatch) {

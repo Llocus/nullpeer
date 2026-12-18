@@ -95,4 +95,21 @@ void main() {
   test('a full release can be forced', () {
     expect(plan(['README.md'], force: true).mode, ReleaseMode.full);
   });
+
+  test('the build starts again at 1 for a new version and grows within the same version', () {
+    final next = plan(['android/app/build.gradle.kts'], version: '0.0.3', lastShipped: patch, build: 0);
+    expect((next.mode, next.build, next.nativeBuild), (ReleaseMode.full, 1, 1));
+    const shipped = ShippedRelease(version: '0.0.3', build: 1, flutter: '3.50.1', full: true);
+    final again = plan(['android/app/build.gradle.kts'], version: '0.0.3', lastFull: shipped, lastShipped: shipped, build: 1);
+    expect((again.mode, again.build), (ReleaseMode.full, 2));
+    expect(plan(['lib/main.dart'], lastShipped: patch, build: 9, published: 2).build, 10);
+  });
+
+  test('the Android version code keeps growing even when the build starts again', () {
+    expect(androidVersionCode('0.0.2', 18), lessThan(androidVersionCode('0.0.3', 1)));
+    expect(androidVersionCode('0.0.3', 1), lessThan(androidVersionCode('0.0.3', 2)));
+    expect(androidVersionCode('0.0.9', 999), lessThan(androidVersionCode('0.1.0', 1)));
+    expect(androidVersionCode('0.0.3', 1) % 1000, 1);
+    expect(plan(['android/app/build.gradle.kts'], version: '0.0.3', build: 0).outputs['android_build'], '${androidVersionCode('0.0.3', 1)}');
+  });
 }

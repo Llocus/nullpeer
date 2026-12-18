@@ -43,7 +43,21 @@ class ReleasePlan {
   final int patch;
   final String reason;
 
-  Map<String, String> get outputs => {'mode': mode.name, 'version': version, 'build': '$build', 'native_build': '$nativeBuild', 'patch': '$patch'};
+  int get androidBuild => nativeBuild == 0 ? 0 : androidVersionCode(version, nativeBuild);
+
+  Map<String, String> get outputs => {
+    'mode': mode.name,
+    'version': version,
+    'build': '$build',
+    'native_build': '$nativeBuild',
+    'android_build': '$androidBuild',
+    'patch': '$patch',
+  };
+}
+
+int androidVersionCode(String version, int build) {
+  final parts = [...version.split('.').map((part) => int.tryParse(part) ?? 0), 0, 0, 0].take(3).toList();
+  return ((parts[0] * 100 + parts[1]) * 100 + parts[2]) * 1000 + build;
 }
 
 const _ignoredPrefixes = ['test/', 'integration_test/', 'tool/', '.github/'];
@@ -66,7 +80,12 @@ ReleasePlan planRelease({
   required int publishedPatch,
   bool forceFull = false,
 }) {
-  final nextBuild = [publishedBuild, lastShipped?.build ?? 0, lastFull?.build ?? 0].reduce((a, b) => a > b ? a : b) + 1;
+  final sameVersion = [
+    publishedBuild,
+    for (final release in [lastShipped, lastFull])
+      if (release != null && release.version == version) release.build,
+  ];
+  final nextBuild = sameVersion.reduce((a, b) => a > b ? a : b) + 1;
   ReleasePlan full(String reason) => ReleasePlan(mode: ReleaseMode.full, version: version, build: nextBuild, nativeBuild: nextBuild, patch: 0, reason: reason);
   if (forceFull) return full('a full release was requested');
   if (lastFull == null) return full('there is no earlier full release');

@@ -50,6 +50,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       build: ${{ steps.plan.outputs.build }}
       native_build: ${{ steps.plan.outputs.native_build }}
+      android_build: ${{ steps.plan.outputs.android_build }}
       patch: ${{ steps.plan.outputs.patch }}
       tag: ${{ steps.plan.outputs.tag }}
       tag_message: ${{ steps.plan.outputs.tag_message }}
@@ -105,7 +106,7 @@ jobs:
       - run: flutter pub get
       - run: >
           flutter build apk --release --split-per-abi $(bash tool/ci_defines.sh)
-          --build-name ${{ needs.plan.outputs.version }} --build-number ${{ needs.plan.outputs.native_build }}
+          --build-name ${{ needs.plan.outputs.version }} --build-number ${{ needs.plan.outputs.android_build }}
       - name: package
         run: |
           mkdir -p dist
@@ -144,7 +145,7 @@ jobs:
           sudo apt-get update
           sudo apt-get remove -y libunwind-14-dev || true
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev \
-            libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libpulse-dev \
+            libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libpulse-dev libpipewire-0.3-dev libx11-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev patchelf
       - run: flutter pub get
       - run: >
@@ -324,6 +325,20 @@ jobs:
           gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r old; do
             if [ -n "$old" ] && [ "$old" != "$TAG" ]; then
               gh release delete "$old" --yes
+            fi
+          done
+      - name: drop older release tags
+        env:
+          MODE: ${{ needs.plan.outputs.mode }}
+        run: |
+          git fetch origin --tags --force
+          keep_full=""
+          if [ "$MODE" != "full" ]; then
+            keep_full=$(git for-each-ref --sort=-creatordate --format='%(refname:short)|%(contents:subject)' refs/tags/release/ | awk -F'|' '$2 !~ /^patch/ {print $1; exit}')
+          fi
+          git for-each-ref --format='%(refname:short)' refs/tags/release/ | while read -r old; do
+            if [ -n "$old" ] && [ "$old" != "$TAG" ] && [ "$old" != "$keep_full" ]; then
+              git push origin --delete "refs/tags/$old"
             fi
           done
       - name: remove secrets
