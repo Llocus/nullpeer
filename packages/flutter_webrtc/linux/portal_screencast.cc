@@ -17,7 +17,11 @@
 #pragma GCC diagnostic ignored "-Wgnu-statement-expression"
 #pragma GCC diagnostic ignored "-Wc99-extensions"
 #include <pipewire/pipewire.h>
+#if __has_include(<spa/param/buffers.h>)
 #include <spa/param/buffers.h>
+#else
+#include <spa/param/param.h>
+#endif
 #include <spa/param/video/format-utils.h>
 #include <spa/pod/builder.h>
 #pragma GCC diagnostic pop
