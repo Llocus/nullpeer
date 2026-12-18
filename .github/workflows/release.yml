@@ -328,6 +328,8 @@ jobs:
             fi
           done
       - name: drop older release tags
+        continue-on-error: true
+        timeout-minutes: 5
         env:
           MODE: ${{ needs.plan.outputs.mode }}
         run: |
@@ -338,7 +340,7 @@ jobs:
           fi
           git for-each-ref --format='%(refname:short)' refs/tags/release/ | while read -r old; do
             if [ -n "$old" ] && [ "$old" != "$TAG" ] && [ "$old" != "$keep_full" ]; then
-              git push origin --delete "refs/tags/$old"
+              git push origin --delete "refs/tags/$old" || echo "could not delete $old now, it goes next time"
             fi
           done
       - name: remove secrets

@@ -1,0 +1,90 @@
+name: publish macos
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Release run whose Mac build should be published
+        required: true
+      tag:
+        description: Release tag that run shipped, like release/0.0.3+1
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  FLUTTER_VERSION: 3.50.1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish-macos:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: read the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release="${TAG#release/}"
+          echo "version=${release%+*}" >> "$GITHUB_OUTPUT"
+          echo "build=${release#*+}" >> "$GITHUB_OUTPUT"
+          {
+            echo "notes<<NOTES_END"
+            gh release view "$TAG" --json body --jq .body
+            echo "NOTES_END"
+          } >> "$GITHUB_OUTPUT"
+      - name: open a tunnel to the update service
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy
+          ssh -i ~/.ssh/deploy -o ExitOnForwardFailure=yes -f -N -L 18080:127.0.0.1:8080 "deploy@$DEPLOY_HOST"
+          for attempt in $(seq 1 20); do curl -sf http://127.0.0.1:18080/health > /dev/null && break; sleep 1; done
+      - name: publish the Mac app
+        env:
+          NULLPEER_RELEASE_KEY_PEM: ${{ secrets.RELEASE_SIGNING_KEY }}
+          NULLPEER_UPDATE_ADMIN_TOKEN: ${{ secrets.UPDATE_ADMIN_TOKEN }}
+          NOTES: ${{ steps.release.outputs.notes }}
+        run: >
+          dart run tool/release.dart publish --server http://127.0.0.1:18080 --dist dist
+          --mode full --version ${{ steps.release.outputs.version }}
+          --build ${{ steps.release.outputs.build }} --native-build ${{ steps.release.outputs.build }}
+          --patch 0 --notes "$NOTES"
+      - name: add it to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS --dir sums
+          (cd dist && sha256sum nullpeer-macos.zip) >> sums/SHA256SUMS
+          gh release upload "$TAG" dist/nullpeer-macos.zip sums/SHA256SUMS --clobber
+      - name: remove secrets
+        if: always()
+        run: rm -f ~/.ssh/deploy
