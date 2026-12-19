@@ -32,7 +32,7 @@ class NativeJpeg {
   static bool _channelBroken = false;
   static bool? _turbo;
 
-  static bool get _viaChannel => Platform.isAndroid || Platform.isWindows;
+  static bool get _viaChannel => Platform.isAndroid || Platform.isWindows || Platform.isIOS || Platform.isMacOS;
 
   Future<Uint8List?> encode(Uint8List rgba, int width, int height, int quality) async {
     if (width <= 0 || height <= 0 || rgba.length < width * height * 4) return null;

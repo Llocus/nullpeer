@@ -1,13 +1,14 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/i18n/translations.dart';
+import '../../../core/preferences/preferences_provider.dart';
 import '../../../core/theme.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../providers/expression_providers.dart';
@@ -47,7 +48,7 @@ class KitchenPick extends StickerPick {
   final KitchenMix mix;
 }
 
-class ExpressivePanel extends StatefulWidget {
+class ExpressivePanel extends ConsumerStatefulWidget {
   const ExpressivePanel({super.key, required this.onEmoji, this.onBackspace, this.onGif, this.onSticker, this.height = 340});
 
   final ValueChanged<String> onEmoji;
@@ -57,11 +58,35 @@ class ExpressivePanel extends StatefulWidget {
   final double height;
 
   @override
-  State<ExpressivePanel> createState() => _ExpressivePanelState();
+  ConsumerState<ExpressivePanel> createState() => _ExpressivePanelState();
 }
 
-class _ExpressivePanelState extends State<ExpressivePanel> {
-  ExpressiveTab _tab = ExpressiveTab.emoji;
+bool get expressivePanelOnPhone => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
+class _ExpressivePanelState extends ConsumerState<ExpressivePanel> {
+  late ExpressiveTab _tab = _initialTab();
+
+  ExpressiveTab _initialTab() {
+    if (expressivePanelOnPhone) return ExpressiveTab.sticker;
+    try {
+      final saved = ref.read(appPreferencesProvider).expressiveTab(_userId);
+      return ExpressiveTab.values.firstWhere((tab) => tab.name == saved, orElse: () => ExpressiveTab.emoji);
+    } on Object {
+      return ExpressiveTab.emoji;
+    }
+  }
+
+  String get _userId => ref.read(authControllerProvider).session?.userId ?? '';
+
+  void _select(ExpressiveTab tab) {
+    setState(() => _tab = tab);
+    if (expressivePanelOnPhone) return;
+    try {
+      unawaited(ref.read(appPreferencesProvider).setExpressiveTab(_userId, tab.name));
+    } on Object {
+      return;
+    }
+  }
 
   static const _tabHeight = 44.0;
 
@@ -122,7 +147,7 @@ class _ExpressivePanelState extends State<ExpressivePanel> {
       button: true,
       child: InkWell(
         key: ValueKey('expressive_tab_${tab.name}'),
-        onTap: () => setState(() => _tab = tab),
+        onTap: () => _select(tab),
         borderRadius: BorderRadius.circular(20),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

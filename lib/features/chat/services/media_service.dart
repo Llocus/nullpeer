@@ -377,7 +377,7 @@ class MediaService {
     final nonce = Kdf.randomBytes(12);
     final sealed = Uint8List.fromList(await Aead.sealWithNonce(SecretKey(key), nonce, plainBytes, aad: _aad));
     final blobId = _newId();
-    final digest = sha256.convert(sealed).toString();
+    final digest = kIsWeb || sealed.length < Aead.offloadAt ? sha256.convert(sealed).toString() : await Isolate.run(() => sha256.convert(sealed).toString());
     await vault.store(blobId: blobId, plaintext: plainBytes, key: key, nonce: nonce, digest: digest, mime: file.mime);
     final attachment = Attachment(
       blobId: blobId,

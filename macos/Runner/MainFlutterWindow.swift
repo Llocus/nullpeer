@@ -36,6 +36,20 @@ final class NullPeerMedia {
         let info = path.isEmpty ? nil : NullPeerMedia.probe(path: path, side: side, limit: limit)
         DispatchQueue.main.async { result(info) }
       }
+    case "encodeJpeg":
+      guard let pixels = arguments["rgba"] as? FlutterStandardTypedData,
+        let width = arguments["width"] as? Int,
+        let height = arguments["height"] as? Int,
+        width > 0, height > 0, pixels.data.count >= width * height * 4
+      else {
+        result(nil)
+        return
+      }
+      let quality = Double(min(max(arguments["quality"] as? Int ?? 80, 1), 100)) / 100
+      DispatchQueue.global(qos: .userInitiated).async {
+        let encoded = NullPeerMedia.encode(rgba: pixels.data, width: width, height: height, quality: quality)
+        DispatchQueue.main.async { result(encoded.map { FlutterStandardTypedData(bytes: $0) }) }
+      }
     case "compress":
       compress(arguments, result: result)
     case "compressProgress":
@@ -102,6 +116,25 @@ final class NullPeerMedia {
       }
     }
     return info
+  }
+
+  private static func encode(rgba: Data, width: Int, height: Int, quality: Double) -> Data? {
+    guard let provider = CGDataProvider(data: rgba as CFData),
+      let image = CGImage(
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bitsPerPixel: 32,
+        bytesPerRow: width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+        provider: provider,
+        decode: nil,
+        shouldInterpolate: false,
+        intent: .defaultIntent
+      )
+    else { return nil }
+    return jpeg(image, quality: quality)
   }
 
   private static func jpeg(_ image: CGImage, quality: Double) -> Data? {

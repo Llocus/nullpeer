@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:cryptography/cryptography.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../crypto/aead.dart';
@@ -178,7 +180,14 @@ class MediaVault implements BlobSource, SegmentSource {
 
   Future<String> _name(List<int> data) async {
     await _ensure();
-    return _hmac(data);
+    if (kIsWeb || data.length < Aead.offloadAt) return _hmac(data);
+    final key = await _key.extractBytes();
+    return Isolate.run(() => _hexMac(key, data));
+  }
+
+  static Future<String> _hexMac(List<int> key, List<int> data) async {
+    final mac = await Hmac.sha256().calculateMac(data, secretKey: SecretKey(key));
+    return [for (final byte in mac.bytes.take(16)) byte.toRadixString(16).padLeft(2, '0')].join();
   }
 
   Future<String> _hmac(List<int> data) async {

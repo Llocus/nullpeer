@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:nullpeer/core/session/session_store.dart';
 import 'package:nullpeer/features/auth/providers/auth_providers.dart';
 import 'package:nullpeer/features/chat/models/attachment.dart';
 import 'package:nullpeer/features/chat/providers/chat_providers.dart';
 import 'package:nullpeer/features/chat/widgets/expressive_panel.dart';
+import 'package:nullpeer/core/preferences/app_preferences.dart';
+import 'package:nullpeer/core/preferences/preferences_provider.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -66,7 +69,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('expressive_tab_sticker')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -113,5 +116,60 @@ void main() {
     expect(find.byKey(const ValueKey('folder_sticker_one.webp')), findsOneWidget);
     expect(find.byKey(const ValueKey('folder_sticker_two.png')), findsOneWidget);
     expect(find.byKey(const ValueKey('folder_sticker_notes.txt')), findsNothing);
+  });
+
+  group('which tab the panel opens on', () {
+    Future<AppPreferences> preferences() async {
+      SharedPreferences.setMockInitialValues({});
+      return AppPreferences(await SharedPreferences.getInstance());
+    }
+
+    Widget panel(AppPreferences preferences) => ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        authControllerProvider.overrideWith(SignedIn.new),
+        appPreferencesProvider.overrideWithValue(preferences),
+        attachmentBytesProvider.overrideWith((ref, request) => Completer<Uint8List>().future),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: ExpressivePanel(onEmoji: (_) {}, onSticker: (_) {}, onGif: (_) {}),
+        ),
+      ),
+    );
+
+    testWidgets('phones open straight on stickers, since the keyboard already has emoji', (tester) async {
+      final saved = await preferences();
+      await saved.setExpressiveTab('', 'emoji');
+      await tester.pumpWidget(panel(saved));
+      await tester.pump();
+      expect(find.byType(EmojiPicker), findsNothing);
+      expect(find.byWidgetPredicate((widget) => widget.runtimeType.toString() == '_StickerPicker'), findsOneWidget);
+    });
+
+    testWidgets('computers reopen the tab used last', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final saved = await preferences();
+      await tester.pumpWidget(panel(saved));
+      await tester.pump();
+      expect(find.byType(EmojiPicker), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('expressive_tab_sticker')));
+      await tester.pump();
+      expect(find.byType(EmojiPicker), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(panel(saved));
+      await tester.pump();
+      expect(find.byType(EmojiPicker), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('expressive_tab_emoji')));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(panel(saved));
+      await tester.pump();
+      expect(find.byType(EmojiPicker), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 }
