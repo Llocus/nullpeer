@@ -377,7 +377,7 @@ class MediaService {
     final nonce = Kdf.randomBytes(12);
     final sealed = Uint8List.fromList(await Aead.sealWithNonce(SecretKey(key), nonce, plainBytes, aad: _aad));
     final blobId = _newId();
-    final digest = kIsWeb || sealed.length < Aead.offloadAt ? sha256.convert(sealed).toString() : await Isolate.run(() => sha256.convert(sealed).toString());
+    final digest = kIsWeb || sealed.length < Aead.offloadAt ? sha256.convert(sealed).toString() : await _digestApart(sealed);
     await vault.store(blobId: blobId, plaintext: plainBytes, key: key, nonce: nonce, digest: digest, mime: file.mime);
     final attachment = Attachment(
       blobId: blobId,
@@ -400,6 +400,10 @@ class MediaService {
 
   static const uploadBatch = 16;
   static const uploadCores = 4;
+
+  static Future<Uint8List> _sealApart((List<int>, int, int, List<Uint8List>) input) => Isolate.run(() => _sealHashes(input));
+
+  static Future<String> _digestApart(List<int> data) => Isolate.run(() => sha256.convert(data).toString());
 
   static Future<Uint8List> _sealHashes((List<int>, int, int, List<Uint8List>) input) async {
     final (key, first, segments, plains) = input;
@@ -426,7 +430,7 @@ class MediaService {
         final plains = [
           for (var index = first; index < last; index++) await file.readSegment(index * SegmentedMedia.segmentSize, SegmentedMedia.plainLength(size, index)),
         ];
-        final sealing = kIsWeb ? _sealHashes((key, first, segments, plains)) : Isolate.run(() => _sealHashes((key, first, segments, plains)));
+        final sealing = kIsWeb ? _sealHashes((key, first, segments, plains)) : _sealApart((key, first, segments, plains));
         pending.add(sealing.then((value) => hashes.setAll(first * SegmentedMedia.hashLength, value)));
         for (var index = first; index < last; index++) {
           await vault.putSegment(blobId, index, plains[index - first]);

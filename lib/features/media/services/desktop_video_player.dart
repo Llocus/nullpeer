@@ -10,7 +10,10 @@ class DesktopVideoPlayer extends VideoPlayerPlatform {
 
   static const _hardwareDecoding = ['avhwdevicecontext', 'hwdec', 'hardware decod', 'd3d11va', 'dxva2', 'vaapi', 'vdpau', 'nvdec', 'cuda'];
 
+  static bool active = false;
+
   static void register() {
+    active = true;
     VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
     VideoPlayerPlatform.instance = DesktopVideoPlayer(VideoPlayerPlatform.instance);
   }

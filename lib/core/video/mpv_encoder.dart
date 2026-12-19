@@ -123,7 +123,7 @@ class MpvEncoder {
     final send = port.sendPort;
     try {
       for (final encoder in _order) {
-        final done = await Isolate.run(() => _encode(input, output, shortSide, bitrate, audioBitrate, encoder, send, address));
+        final done = await _encodeApart(input, output, shortSide, bitrate, audioBitrate, encoder, send, address);
         if (done) {
           _working = encoder;
           return true;
@@ -143,9 +143,14 @@ class MpvEncoder {
     }
   }
 
+  static Future<bool> _encodeApart(String input, String output, int shortSide, int bitrate, int audioBitrate, String encoder, SendPort send, int address) =>
+      Isolate.run(() => _encode(input, output, shortSide, bitrate, audioBitrate, encoder, send, address));
+
+  static Future<MpvVideoInfo?> _probeApart(String path, int side, int limit, String scratch) => Isolate.run(() => _probe(path, side, limit, scratch));
+
   Future<MpvVideoInfo?> probe(String path, {required int side, required int limit, required String scratch}) async {
     if (!available) return null;
-    return Isolate.run(() => _probe(path, side, limit, scratch));
+    return _probeApart(path, side, limit, scratch);
   }
 }
 

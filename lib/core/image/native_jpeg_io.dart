@@ -32,6 +32,9 @@ class NativeJpeg {
   static bool _channelBroken = false;
   static bool? _turbo;
 
+  static Future<Uint8List?> _turboApart(Uint8List rgba, int width, int height, int quality) =>
+      Isolate.run(() => _TurboJpeg.open()?.encode(rgba, width, height, quality));
+
   static bool get _viaChannel => Platform.isAndroid || Platform.isWindows || Platform.isIOS || Platform.isMacOS;
 
   Future<Uint8List?> encode(Uint8List rgba, int width, int height, int quality) async {
@@ -49,7 +52,7 @@ class NativeJpeg {
     }
     if (Platform.isLinux && (_turbo ??= _TurboJpeg.open() != null)) {
       try {
-        return await Isolate.run(() => _TurboJpeg.open()?.encode(rgba, width, height, quality));
+        return await _turboApart(rgba, width, height, quality);
       } on Object {
         return null;
       }

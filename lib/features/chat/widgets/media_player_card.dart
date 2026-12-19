@@ -13,6 +13,7 @@ import '../../../core/theme.dart';
 import '../../calls/providers/media_settings_provider.dart';
 import '../../cast/services/cast_media_server.dart';
 import '../../cast/widgets/cast_dialog.dart';
+import '../../media/services/desktop_video_player.dart';
 import '../../media/services/local_media_http_server.dart';
 import '../../settings/providers/appearance_provider.dart';
 import '../models/attachment.dart';
@@ -300,8 +301,10 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
 
   double get _aspectRatio {
     final value = _video?.value;
+    final known = _attachment.width > 0 && _attachment.height > 0;
+    if (known && DesktopVideoPlayer.active) return _attachment.width / _attachment.height;
     if (value != null && value.isInitialized && value.aspectRatio > 0) return value.aspectRatio;
-    if (_attachment.width > 0 && _attachment.height > 0) return _attachment.width / _attachment.height;
+    if (known) return _attachment.width / _attachment.height;
     return 16 / 9;
   }
 
@@ -643,9 +646,14 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
                 key: ValueKey('media_video_surface_${_attachment.blobId}'),
                 behavior: HitTestBehavior.opaque,
                 onTap: _showControls,
-                child: Center(
-                  child: AspectRatio(aspectRatio: controller.value.aspectRatio > 0 ? controller.value.aspectRatio : 16 / 9, child: VideoPlayer(controller)),
-                ),
+                child: DesktopVideoPlayer.active
+                    ? VideoPlayer(controller)
+                    : Center(
+                        child: AspectRatio(
+                          aspectRatio: controller.value.aspectRatio > 0 ? controller.value.aspectRatio : 16 / 9,
+                          child: VideoPlayer(controller),
+                        ),
+                      ),
               )
             else
               _poster(),
@@ -1035,7 +1043,9 @@ class _FullScreenVideoState extends State<FullScreenVideo> {
                             style: const TextStyle(color: Colors.white70),
                           )
                         : value.isInitialized
-                        ? AspectRatio(aspectRatio: value.aspectRatio, child: VideoPlayer(_controller))
+                        ? DesktopVideoPlayer.active
+                              ? SizedBox.expand(child: VideoPlayer(_controller))
+                              : AspectRatio(aspectRatio: value.aspectRatio, child: VideoPlayer(_controller))
                         : CircularProgressIndicator(color: AppColors.neonCyan),
                   ),
                 ),

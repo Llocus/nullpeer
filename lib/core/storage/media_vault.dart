@@ -182,8 +182,10 @@ class MediaVault implements BlobSource, SegmentSource {
     await _ensure();
     if (kIsWeb || data.length < Aead.offloadAt) return _hmac(data);
     final key = await _key.extractBytes();
-    return Isolate.run(() => _hexMac(key, data));
+    return _hexMacApart(key, data);
   }
+
+  static Future<String> _hexMacApart(List<int> key, List<int> data) => Isolate.run(() => _hexMac(key, data));
 
   static Future<String> _hexMac(List<int> key, List<int> data) async {
     final mac = await Hmac.sha256().calculateMac(data, secretKey: SecretKey(key));
