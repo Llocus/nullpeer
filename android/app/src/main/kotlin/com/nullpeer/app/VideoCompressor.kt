@@ -1,6 +1,7 @@
 package com.nullpeer.app
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -20,7 +21,10 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.util.concurrent.Executors
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 class VideoCompressor(private val context: Context) {
@@ -28,10 +32,12 @@ class VideoCompressor(private val context: Context) {
     private val running = HashMap<String, Transformer>()
     private val answers = HashMap<String, (Boolean) -> Unit>()
     private val holder = ProgressHolder()
+    private val encoders = Executors.newFixedThreadPool(3)
 
     fun handle(call: MethodCall, result: MethodChannel.Result): Boolean {
         when (call.method) {
             "compress" -> compress(call, result)
+            "encodeJpeg" -> encodeJpeg(call, result)
             "compressProgress" -> {
                 val transformer = running[call.argument<String>("id") ?: ""]
                 if (transformer == null) {
@@ -50,6 +56,32 @@ class VideoCompressor(private val context: Context) {
             else -> return false
         }
         return true
+    }
+
+    private fun encodeJpeg(call: MethodCall, result: MethodChannel.Result) {
+        val rgba = call.argument<ByteArray>("rgba")
+        val width = call.argument<Int>("width") ?: 0
+        val height = call.argument<Int>("height") ?: 0
+        val quality = (call.argument<Int>("quality") ?: 80).coerceIn(1, 100)
+        if (rgba == null || width <= 0 || height <= 0 || rgba.size < width * height * 4) {
+            result.success(null)
+            return
+        }
+        encoders.execute {
+            val encoded = try {
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rgba, 0, width * height * 4))
+                    val stream = ByteArrayOutputStream(width * height / 4)
+                    if (bitmap.compress(Bitmap.CompressFormat.JPEG, quality, stream)) stream.toByteArray() else null
+                } finally {
+                    bitmap.recycle()
+                }
+            } catch (_: Throwable) {
+                null
+            }
+            main.post { result.success(encoded) }
+        }
     }
 
     private fun compress(call: MethodCall, result: MethodChannel.Result) {

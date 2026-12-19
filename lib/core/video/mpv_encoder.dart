@@ -91,7 +91,12 @@ class MpvEncoder {
 
   static bool get available => _available ??= _Mpv.open() != null;
 
-  static const encoders = ['libx264', 'libopenh264'];
+  static const encoders = ['h264_nvenc', 'h264_amf', 'h264_qsv', 'libx264', 'libopenh264'];
+
+  static final Set<String> _broken = {};
+  static String? _working;
+
+  static List<String> get _order => [?_working, ...encoders.where((encoder) => encoder != _working && !_broken.contains(encoder))];
 
   Future<bool> compress(
     String input,
@@ -117,12 +122,17 @@ class MpvEncoder {
     });
     final send = port.sendPort;
     try {
-      for (final encoder in encoders) {
+      for (final encoder in _order) {
         final done = await Isolate.run(() => _encode(input, output, shortSide, bitrate, audioBitrate, encoder, send, address));
-        if (done) return true;
+        if (done) {
+          _working = encoder;
+          return true;
+        }
         final file = File(output);
         if (await file.exists()) await file.delete();
         if (flag.value != 0) return false;
+        if (encoder == _working) _working = null;
+        _broken.add(encoder);
       }
       return false;
     } finally {
@@ -151,7 +161,11 @@ bool _encode(String input, String output, int side, int bitrate, int audioBitrat
       'o': output,
       'of': 'mp4',
       'ovc': encoder,
-      'ovcopts': encoder == 'libx264' ? 'b=$bitrate,preset=veryfast,maxrate=${bitrate * 5 ~/ 4},bufsize=${bitrate * 2}' : 'b=$bitrate',
+      'ovcopts': switch (encoder) {
+        'libx264' => 'b=$bitrate,preset=veryfast,maxrate=${bitrate * 5 ~/ 4},bufsize=${bitrate * 2}',
+        'libopenh264' => 'b=$bitrate',
+        _ => 'b=$bitrate,maxrate=${bitrate * 5 ~/ 4},bufsize=${bitrate * 2}',
+      },
       'oac': 'aac',
       'oacopts': 'b=$audioBitrate',
       'ofopts': 'movflags=+faststart',

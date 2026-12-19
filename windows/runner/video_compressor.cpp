@@ -233,6 +233,21 @@ bool EncodeJpeg(const BYTE* pixels, UINT width, UINT height, float quality, std:
 
 }
 
+bool EncodeJpegRgba(const std::vector<uint8_t>& rgba, int width, int height, int quality, std::vector<uint8_t>* jpeg) {
+  if (width <= 0 || height <= 0 || rgba.size() < static_cast<size_t>(width) * height * 4) return false;
+  const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+  std::vector<BYTE> bgra(static_cast<size_t>(width) * height * 4);
+  for (size_t index = 0; index < bgra.size(); index += 4) {
+    bgra[index] = rgba[index + 2];
+    bgra[index + 1] = rgba[index + 1];
+    bgra[index + 2] = rgba[index];
+    bgra[index + 3] = 255;
+  }
+  const bool done = EncodeJpeg(bgra.data(), width, height, std::clamp(quality, 1, 100) / 100.0f, jpeg);
+  if (com) CoUninitialize();
+  return done;
+}
+
 bool CompressVideo(const std::wstring& input, const std::wstring& output, int short_side, int bitrate,
                    const std::function<void(double)>& progress, const std::atomic<bool>& cancelled) {
   MediaFoundation media;

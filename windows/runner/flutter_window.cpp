@@ -301,6 +301,28 @@ void FlutterWindow::HandleMediaCall(const flutter::MethodCall<flutter::Encodable
         reply->Success(flutter::EncodableValue(done));
       });
     }).detach();
+  } else if (method == "encodeJpeg") {
+    const auto* value = Argument(call, "rgba");
+    const auto* pixels = value == nullptr ? nullptr : std::get_if<std::vector<uint8_t>>(value);
+    const int width = Number(call, "width", 0);
+    const int height = Number(call, "height", 0);
+    const int quality = Number(call, "quality", 80);
+    if (pixels == nullptr) {
+      reply->Success();
+      return;
+    }
+    auto rgba = std::make_shared<std::vector<uint8_t>>(*pixels);
+    std::thread([this, rgba, width, height, quality, reply]() {
+      auto jpeg = std::make_shared<std::vector<uint8_t>>();
+      const bool done = nullpeer::EncodeJpegRgba(*rgba, width, height, quality, jpeg.get());
+      RunLater([done, jpeg, reply]() {
+        if (done) {
+          reply->Success(flutter::EncodableValue(*jpeg));
+        } else {
+          reply->Success();
+        }
+      });
+    }).detach();
   } else if (method == "compressProgress") {
     const auto found = media_jobs_.find(Text(call, "id"));
     if (found == media_jobs_.end()) {

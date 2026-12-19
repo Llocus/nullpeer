@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -397,6 +398,19 @@ class MediaService {
     return attachment;
   }
 
+  static const uploadBatch = 16;
+  static const uploadCores = 4;
+
+  static Future<Uint8List> _sealHashes((List<int>, int, int, List<Uint8List>) input) async {
+    final (key, first, segments, plains) = input;
+    final hashes = BytesBuilder(copy: false);
+    for (final (offset, plain) in plains.indexed) {
+      final index = first + offset;
+      hashes.add(SegmentedMedia.hash(await SegmentedMedia.seal(key, index, index == segments - 1, plain)));
+    }
+    return hashes.takeBytes();
+  }
+
   Future<Attachment> _uploadStreamed(PreparedFile file) async {
     final size = file.length;
     if (size > Attachment.maxStreamSize) throw const MediaException('ERR_FILE_TOO_LARGE');
@@ -404,14 +418,28 @@ class MediaService {
     final blobId = _newId();
     final segments = SegmentedMedia.count(size);
     await vault.beginStream(blobId: blobId, key: key, size: size);
-    final manifest = BytesBuilder(copy: false);
-    for (var index = 0; index < segments; index++) {
-      final start = index * SegmentedMedia.segmentSize;
-      final plain = await file.readSegment(start, SegmentedMedia.plainLength(size, index));
-      manifest.add(SegmentedMedia.hash(await SegmentedMedia.seal(key, index, index == segments - 1, plain)));
-      await vault.putSegment(blobId, index, plain);
+    final hashes = Uint8List(segments * SegmentedMedia.hashLength);
+    final pending = <Future<void>>[];
+    try {
+      for (var first = 0; first < segments; first += uploadBatch) {
+        final last = first + uploadBatch > segments ? segments : first + uploadBatch;
+        final plains = [
+          for (var index = first; index < last; index++) await file.readSegment(index * SegmentedMedia.segmentSize, SegmentedMedia.plainLength(size, index)),
+        ];
+        final sealing = kIsWeb ? _sealHashes((key, first, segments, plains)) : Isolate.run(() => _sealHashes((key, first, segments, plains)));
+        pending.add(sealing.then((value) => hashes.setAll(first * SegmentedMedia.hashLength, value)));
+        for (var index = first; index < last; index++) {
+          await vault.putSegment(blobId, index, plains[index - first]);
+        }
+        if (pending.length >= uploadCores) await pending.removeAt(0);
+      }
+      await Future.wait(pending);
+    } on Object {
+      for (final future in pending) {
+        future.ignore();
+      }
+      rethrow;
     }
-    final hashes = manifest.takeBytes();
     if (!await vault.setManifest(blobId, hashes)) throw const MediaException('ERR_MEDIA_TAMPERED');
     return Attachment(
       blobId: blobId,

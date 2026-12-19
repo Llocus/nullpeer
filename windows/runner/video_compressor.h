@@ -21,6 +21,8 @@ bool CompressVideo(const std::wstring& input, const std::wstring& output, int sh
 
 bool ProbeVideo(const std::wstring& path, int side, int limit, VideoInfo* info);
 
+bool EncodeJpegRgba(const std::vector<uint8_t>& rgba, int width, int height, int quality, std::vector<uint8_t>* jpeg);
+
 }
 
 #endif

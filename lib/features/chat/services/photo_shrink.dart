@@ -5,6 +5,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../core/image/browser_photo.dart';
+import '../../../core/image/native_jpeg.dart';
+
 enum MediaQuality {
   compact,
   original;
@@ -32,6 +35,7 @@ class PhotoShrink {
   static const previewQuality = 70;
 
   static Future<ShrunkPhoto?> shrink(Uint8List bytes, {MediaQuality quality = MediaQuality.compact}) async {
+    if (kIsWeb) return _shrinkInBrowser(bytes, quality);
     final ui.ImageDescriptor descriptor;
     try {
       descriptor = await ui.ImageDescriptor.encoded(await ui.ImmutableBuffer.fromUint8List(bytes));
@@ -50,13 +54,37 @@ class PhotoShrink {
       final (targetWidth, targetHeight) = quality == MediaQuality.compact ? fit(width, height, compactSide) : (width, height);
       final pixels = await _decode(descriptor, targetWidth, targetHeight);
       if (pixels == null) return null;
-      final (encoded, mime) = await compute(_encode, (pixels.$1, pixels.$2, pixels.$3, quality == MediaQuality.compact ? compactQuality : originalQuality));
+      final level = quality == MediaQuality.compact ? compactQuality : originalQuality;
+      if (isJpeg(bytes) || !await compute(_transparent, pixels.$1)) {
+        final native = await const NativeJpeg().encode(pixels.$1, pixels.$2, pixels.$3, level);
+        if (native != null && isJpeg(native)) {
+          return ShrunkPhoto(bytes: native, mime: 'image/jpeg', width: pixels.$2, height: pixels.$3, preview: preview);
+        }
+      }
+      final (encoded, mime) = await compute(_encode, (pixels.$1, pixels.$2, pixels.$3, level));
       return ShrunkPhoto(bytes: encoded, mime: mime, width: pixels.$2, height: pixels.$3, preview: preview);
     } on Object {
       return null;
     } finally {
       descriptor.dispose();
     }
+  }
+
+  static Future<ShrunkPhoto?> _shrinkInBrowser(Uint8List bytes, MediaQuality quality) async {
+    final kept = quality == MediaQuality.original ? stripJpegMetadata(bytes) : null;
+    final result = await browserShrink(
+      bytes,
+      target: kept != null ? null : (width, height) => quality == MediaQuality.compact ? fit(width, height, compactSide) : (width, height),
+      previewTarget: (width, height) => fit(width, height, previewSide),
+      quality: quality == MediaQuality.compact ? compactQuality : originalQuality,
+      previewQuality: previewQuality,
+      opaque: isJpeg(bytes),
+    );
+    if (result == null) return null;
+    if (kept != null) return ShrunkPhoto(bytes: kept, mime: 'image/jpeg', width: result.width, height: result.height, preview: result.preview);
+    final encoded = result.bytes;
+    if (encoded == null) return null;
+    return ShrunkPhoto(bytes: encoded, mime: result.mime, width: result.encodedWidth, height: result.encodedHeight, preview: result.preview);
   }
 
   static (int, int) fit(int width, int height, int side) {
