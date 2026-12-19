@@ -1107,28 +1107,53 @@ final callMediaProvider = Provider<CallMedia>(
 );
 
 class MessageSound {
-  AudioPlayer? _player;
+  final Set<AudioPlayer> _players = {};
+  final Map<String, DateTime> _lastStart = {};
 
-  Future<void> play() => playAsset('sounds/new_message.mp3');
+  static const burst = Duration(milliseconds: 400);
+  static const _longest = Duration(seconds: 15);
+
+  Future<void> play() => playAsset(MessageAlerts.soundInApp ? 'sounds/new_message_wake.mp3' : 'sounds/new_message.mp3');
 
   Future<void> playAsset(String assetPath, {double volume = 0.6}) async {
-    try {
-      var player = _player;
-      if (player == null) {
-        player = _player = AudioPlayer();
-        await player.setReleaseMode(ReleaseMode.stop);
+    final now = DateTime.now();
+    final last = _lastStart[assetPath];
+    if (last != null && now.difference(last) < burst) return;
+    _lastStart[assetPath] = now;
+    final player = AudioPlayer();
+    _players.add(player);
+    var released = false;
+    Future<void> release() async {
+      if (released) return;
+      released = true;
+      _players.remove(player);
+      try {
+        await player.dispose();
+      } on Object {
+        return;
       }
-      if (player.state == PlayerState.playing) await player.stop();
+    }
+
+    player.onPlayerComplete.first.then((_) => release(), onError: (Object _) => release()).ignore();
+    Timer(_longest, () => unawaited(release()));
+    try {
+      await player.setReleaseMode(ReleaseMode.release);
       await player.play(AssetSource(assetPath), volume: volume);
     } on Object {
-      return;
+      await release();
     }
   }
 
   Future<void> dispose() async {
-    final player = _player;
-    _player = null;
-    await player?.dispose();
+    final players = [..._players];
+    _players.clear();
+    for (final player in players) {
+      try {
+        await player.dispose();
+      } on Object {
+        continue;
+      }
+    }
   }
 }
 
