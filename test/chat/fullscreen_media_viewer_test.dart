@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:nullpeer/features/chat/models/attachment.dart';
+import 'package:nullpeer/features/chat/models/chat_message.dart';
+import 'package:nullpeer/features/chat/widgets/attachments.dart';
+import 'package:nullpeer/features/chat/widgets/conversation_gallery.dart';
 import 'package:nullpeer/features/chat/providers/chat_providers.dart';
 import 'package:nullpeer/features/chat/widgets/fullscreen_media_viewer.dart';
 import 'package:flutter/material.dart';
@@ -44,6 +47,34 @@ Future<void> _openViewer(WidgetTester tester, List<Attachment> photos, {int init
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('a single photo in a chat opens the gallery with every photo of the conversation', (tester) async {
+    final photos = [_photo('a', 'a.png'), _photo('b', 'b.png'), _photo('c', 'c.png')];
+    final messages = [
+      for (final (index, photo) in photos.indexed)
+        ChatMessage(id: 'm$index', text: index == 1 ? 'caption' : '', sentAt: index, senderId: 'me', status: DeliveryStatus.sent, attachment: photo),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [for (final p in photos) attachmentBytesProvider(BlobRequest(p, const [])).overrideWith((ref) async => _png)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ConversationGallery(
+              messages: messages,
+              holdersOf: (_) => const [],
+              child: Builder(
+                builder: (context) => TextButton(onPressed: () => openPhoto(context, photos[1], _png), child: const Text('open')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fullscreen_media_strip')), findsOneWidget);
+    expect(find.text('2 / 3'), findsOneWidget);
+  });
 
   testWidgets('shows the media strip by default and jumps to a tapped thumbnail', (tester) async {
     final photos = [

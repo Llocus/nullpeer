@@ -20,7 +20,9 @@ import '../services/media_service.dart';
 import '../services/gallery_source.dart';
 import '../services/video_probe.dart';
 import '../../media/widgets/document_viewer_dialog.dart';
+import 'conversation_gallery.dart';
 import 'copy_image.dart';
+import 'fullscreen_media_viewer.dart';
 import 'camera_capture_dialog.dart';
 import 'media_gallery.dart';
 import 'media_player_card.dart';
@@ -480,7 +482,7 @@ class _ImageAttachment extends ConsumerWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(look.radius),
                 mouseCursor: SystemMouseCursors.click,
-                onTap: bytes.hasValue ? () => showImageViewer(context, attachment, bytes.value!) : null,
+                onTap: bytes.hasValue ? () => openPhoto(context, attachment, bytes.value!) : null,
               ),
             ),
           ),
@@ -666,6 +668,13 @@ class _DocumentCardState extends ConsumerState<_DocumentCard> {
       ),
     );
   }
+}
+
+Future<void> openPhoto(BuildContext context, Attachment attachment, Uint8List bytes) {
+  final gallery = ConversationGallery.maybeOf(context)?.photos();
+  final start = gallery?.photos.indexWhere((photo) => photo.blobId == attachment.blobId) ?? -1;
+  if (gallery == null || start < 0) return showImageViewer(context, attachment, bytes);
+  return FullScreenMediaViewer.open(context, photos: gallery.photos, holders: gallery.holders, initialIndex: start);
 }
 
 Future<void> showImageViewer(BuildContext context, Attachment attachment, Uint8List bytes, {bool allowSave = true}) => showDialog<void>(
