@@ -35,6 +35,7 @@ class AttachSheet extends StatefulWidget {
     bool allowViewOnce = true,
     bool allowActivity = false,
     bool camera = true,
+    bool? hd,
   }) => showModalBottomSheet<AttachPick>(
     context: context,
     isScrollControlled: true,
@@ -44,7 +45,7 @@ class AttachSheet extends StatefulWidget {
     builder: (_) => AttachSheet(
       source: source,
       camera: camera,
-      actions: attachmentActions(viewOnce: viewOnce, allowViewOnce: allowViewOnce, allowActivity: allowActivity, camera: false),
+      actions: attachmentActions(viewOnce: viewOnce, allowViewOnce: allowViewOnce, allowActivity: allowActivity, camera: false, hd: hd),
     ),
   );
 

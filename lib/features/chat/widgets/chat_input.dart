@@ -16,6 +16,7 @@ import '../services/emoji_shortcuts.dart';
 import '../services/gif_service.dart';
 import '../services/gallery_source.dart';
 import '../services/media_service.dart';
+import '../services/photo_shrink.dart';
 import '../services/voice_recorder.dart';
 import '../../../core/audio/media_effects.dart';
 import '../../../core/audio/voice_effects.dart';
@@ -34,6 +35,7 @@ class ChatInput extends ConsumerStatefulWidget {
     required this.peerId,
     required this.onSend,
     this.onSendFiles,
+    this.onSendPicked,
     this.replyTo,
     this.replyName = '',
     this.editing,
@@ -48,6 +50,8 @@ class ChatInput extends ConsumerStatefulWidget {
   final String peerId;
   final void Function(String text, bool viewOnce) onSend;
   final Future<void> Function(List<PreparedFile> files, String caption, bool viewOnce)? onSendFiles;
+  final void Function(List<XFile> files, {required bool document, required String caption, required bool viewOnce, required MediaQuality quality})?
+  onSendPicked;
   final ChatMessage? replyTo;
   final String replyName;
   final ChatMessage? editing;
@@ -78,6 +82,17 @@ class _ChatInputState extends ConsumerState<ChatInput> {
   bool get _recording => _recorder?.recording ?? false;
 
   bool _viewOnce = false;
+
+  bool? _hdChoice;
+
+  bool get _hd {
+    final choice = _hdChoice;
+    if (choice != null) return choice;
+    final userId = ref.read(authControllerProvider).session?.userId ?? '';
+    return MediaQuality.fromString(ref.read(appPreferencesProvider).mediaSendQuality(userId)) == MediaQuality.original;
+  }
+
+  bool? get _hdOffer => widget.onSendPicked == null ? null : _hd;
 
   bool _takeViewOnce() {
     final value = _viewOnce;
@@ -211,6 +226,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
         viewOnce: _viewOnce,
         allowViewOnce: widget.allowViewOnce,
         allowActivity: widget.allowActivity,
+        hd: _hdOffer,
       );
       if (pick == null || !mounted) return;
       if (pick.files.isNotEmpty) {
@@ -219,7 +235,14 @@ class _ChatInputState extends ConsumerState<ChatInput> {
       }
       source = pick.source;
     } else {
-      source = await showAttachmentMenu(context, _attachButton, viewOnce: _viewOnce, allowViewOnce: widget.allowViewOnce, allowActivity: widget.allowActivity);
+      source = await showAttachmentMenu(
+        context,
+        _attachButton,
+        viewOnce: _viewOnce,
+        allowViewOnce: widget.allowViewOnce,
+        allowActivity: widget.allowActivity,
+        hd: _hdOffer,
+      );
     }
     if (source == null || !mounted) return;
     if (source == AttachmentSource.viewOnce) {
@@ -227,8 +250,19 @@ class _ChatInputState extends ConsumerState<ChatInput> {
       _focus.requestFocus();
       return;
     }
+    if (source == AttachmentSource.quality) {
+      setState(() => _hdChoice = !_hd);
+      _focus.requestFocus();
+      return;
+    }
     if (source == AttachmentSource.contact || source == AttachmentSource.location || source == AttachmentSource.poll || source == AttachmentSource.activity) {
       widget.onSendContent?.call(source);
+      return;
+    }
+    if (widget.onSendPicked != null) {
+      final picked = await pickAttachmentFiles(context, source);
+      if (picked.isEmpty || !mounted) return;
+      _dispatch(picked, document: source == AttachmentSource.document);
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
@@ -245,7 +279,22 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     await _upload(files, caption);
   }
 
+  void _dispatch(List<XFile> picked, {required bool document}) {
+    final send = widget.onSendPicked;
+    if (send == null) return;
+    final caption = _controller.text.trim();
+    _controller.clear();
+    final quality = _hd ? MediaQuality.original : MediaQuality.compact;
+    final viewOnce = _takeViewOnce();
+    setState(() => _hdChoice = null);
+    send(picked, document: document, caption: caption, viewOnce: viewOnce, quality: quality);
+  }
+
   Future<void> _sendPicked(List<XFile> picked) async {
+    if (widget.onSendPicked != null) {
+      _dispatch(picked, document: false);
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     final List<PreparedFile> files;
     try {
@@ -587,7 +636,13 @@ class _ChatInputState extends ConsumerState<ChatInput> {
                       key: _attachButton,
                       tooltip: tx(en: 'Attach...', pt: 'Anexar...', es: 'Adjuntar...'),
                       onPressed: _uploading ? null : _attach,
-                      icon: Icon(Icons.add_circle, color: AppColors.textMuted),
+                      icon: Badge(
+                        key: const ValueKey('attach_hd_badge'),
+                        isLabelVisible: widget.onSendPicked != null && _hd,
+                        backgroundColor: const Color(0xFF00BFA5),
+                        label: const Text('HD', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
+                        child: Icon(Icons.add_circle, color: AppColors.textMuted),
+                      ),
                     )
                   else
                     const SizedBox(width: 8),

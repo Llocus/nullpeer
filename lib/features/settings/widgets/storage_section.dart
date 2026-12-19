@@ -11,6 +11,7 @@ import '../../../core/storage/media_vault.dart';
 import '../../../core/theme.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../chat/providers/chat_providers.dart';
+import '../../chat/services/photo_shrink.dart';
 import '../../chat/widgets/attachments.dart';
 import '../../media/services/download_policy.dart';
 import '../../media/services/transfer_profile.dart';
@@ -210,6 +211,67 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
       ],
     ),
   );
+
+  Widget _qualitySection(String userId, AppPreferences preferences) {
+    final quality = MediaQuality.fromString(preferences.mediaSendQuality(userId));
+    String label(MediaQuality value) => switch (value) {
+      MediaQuality.compact => tx(en: 'Fast', pt: 'Rápida', es: 'Rápida'),
+      MediaQuality.original => tx(en: 'Original (HD)', pt: 'Original (HD)', es: 'Original (HD)'),
+    };
+    final detail = switch (quality) {
+      MediaQuality.compact => tx(
+        en: 'Photos and videos are made smaller before sending, so they arrive almost instantly. They look the same on a phone screen.',
+        pt: 'Fotos e vídeos ficam menores antes de enviar, então chegam quase na hora. Na tela do celular ficam iguais.',
+        es: 'Las fotos y los videos se reducen antes de enviar, así llegan casi al instante. En la pantalla del móvil se ven iguales.',
+      ),
+      MediaQuality.original => tx(
+        en: 'Photos and videos go exactly as they are, with no loss. They take longer to arrive.',
+        pt: 'Fotos e vídeos vão exatamente como estão, sem perda nenhuma. Demoram mais para chegar.',
+        es: 'Las fotos y los videos van exactamente como están, sin pérdida. Tardan más en llegar.',
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tx(en: 'Photo and video quality', pt: 'Qualidade das fotos e vídeos', es: 'Calidad de fotos y videos'),
+          style: TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          tx(
+            en: 'You can still pick HD for a single send in the attach menu.',
+            pt: 'Você ainda pode escolher HD em um envio só, no menu de anexar.',
+            es: 'Aún puedes elegir HD para un solo envío en el menú de adjuntar.',
+          ),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final value in MediaQuality.values)
+              ChoiceChip(
+                key: ValueKey('media_quality_${value.name}'),
+                label: Text(label(value)),
+                selected: quality == value,
+                onSelected: (_) async {
+                  await preferences.setMediaSendQuality(userId, value.name);
+                  if (mounted) setState(() {});
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          detail,
+          key: const ValueKey('media_quality_detail'),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+      ],
+    );
+  }
 
   Widget _transferSection(String userId, AppPreferences preferences) {
     final level = TransferLevel.fromString(preferences.mediaTransferLevel(userId));
@@ -518,6 +580,8 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
           (value) => _confirmMessages(userId, value),
           'storage_message_age',
         ),
+        divider,
+        _qualitySection(userId, preferences),
         divider,
         _transferSection(userId, preferences),
         divider,

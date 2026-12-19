@@ -115,6 +115,10 @@ class AppPreferences {
 
   Future<void> setMediaTransferLevel(String userId, String value) => _preferences.setString(_userKey(userId, 'media_transfer_level'), value);
 
+  String mediaSendQuality(String userId) => _preferences.getString(_userKey(userId, 'media_send_quality')) ?? 'compact';
+
+  Future<void> setMediaSendQuality(String userId, String value) => _preferences.setString(_userKey(userId, 'media_send_quality'), value);
+
   int downloadsSimultaneous(String userId) => _preferences.getInt(_userKey(userId, 'downloads_simultaneous')) ?? 1;
 
   Future<void> setDownloadsSimultaneous(String userId, int value) => _preferences.setInt(_userKey(userId, 'downloads_simultaneous'), value);

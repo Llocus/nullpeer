@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -19,6 +20,9 @@ import '../models/contact.dart';
 import '../models/message_content.dart';
 import '../models/photo_grouping.dart';
 import '../providers/live_location.dart';
+import '../providers/outgoing_media.dart';
+import '../services/photo_shrink.dart';
+import 'outgoing_media_bubble.dart';
 import '../providers/chat_providers.dart';
 import '../providers/expression_providers.dart';
 import '../../settings/providers/appearance_provider.dart';
@@ -239,6 +243,14 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     } else if (text.isNotEmpty) {
       await _send(text, false);
     }
+  }
+
+  void _sendPicked(List<XFile> files, {required bool document, required String caption, required bool viewOnce, required MediaQuality quality}) {
+    final reply = _takeReply();
+    if (mounted) setState(() {});
+    ref
+        .read(outgoingMediaProvider.notifier)
+        .send(widget.peerId, files, document: document, caption: caption, replyTo: reply, viewOnce: viewOnce, quality: quality);
   }
 
   Future<void> _sendFiles(List<PreparedFile> files, String caption, bool viewOnce) async {
@@ -529,6 +541,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     final messages = _notes
         ? ref.watch(savedNotesProvider.select((state) => state.notes))
         : ref.watch(chatControllerProvider.select((chat) => chat.messagesFor(widget.peerId)));
+    final outgoing = _notes ? const <OutgoingMedia>[] : ref.watch(outgoingMediaProvider.select((state) => state[widget.peerId] ?? const <OutgoingMedia>[]));
     final warning = !_notes && ref.watch(chatControllerProvider.select((chat) => chat.identityWarnings.contains(widget.peerId)));
     final userId = ref.watch(authControllerProvider.select((auth) => auth.session?.userId)) ?? '';
     final group = _group ? ref.watch(chatControllerProvider.select((chat) => chat.groups[widget.peerId])) : null;
@@ -560,11 +573,11 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
-              child: messages.isEmpty
+              child: messages.isEmpty && outgoing.isEmpty
                   ? _EmptyConversation(notes: _notes)
                   : ActivityConversation(
                       conversation: widget.peerId,
-                      child: ConversationGallery(messages: messages, holdersOf: _holders, child: _messageList(messages, contact)),
+                      child: ConversationGallery(messages: messages, holdersOf: _holders, child: _messageList(messages, contact, outgoing)),
                     ),
             ),
           ),
@@ -581,6 +594,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
               peerId: widget.peerId,
               onSend: _send,
               onSendFiles: _editing != null ? null : _sendFiles,
+              onSendPicked: _editing != null || _notes ? null : _sendPicked,
               replyTo: _replyTo,
               replyName: _replyTo == null ? '' : _nameOf(_replyTo!.senderId),
               editing: _editing,
@@ -596,6 +610,10 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     ];
     return DesktopDropZone(
       onSend: (files, caption) => _sendFiles(files, caption, false),
+      onSendPicked: _notes || _editing != null
+          ? null
+          : (files, caption, quality) => _sendPicked(files, document: false, caption: caption, viewOnce: false, quality: quality),
+      hd: () => MediaQuality.fromString(ref.read(appPreferencesProvider).mediaSendQuality(userId)) == MediaQuality.original,
       child: Container(
         color: AppColors.mainBackground,
         child: Column(
@@ -688,7 +706,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     messenger.showSnackBar(SnackBar(content: Text(endedMessage(CallEndReason.unavailable)), backgroundColor: AppColors.neonRed));
   }
 
-  Widget _messageList(List<ChatMessage> messages, Contact? contact) {
+  Widget _messageList(List<ChatMessage> messages, Contact? contact, List<OutgoingMedia> outgoing) {
     final userId = ref.watch(authControllerProvider.select((auth) => auth.session?.userId)) ?? '';
     final own = ref.watch(ownIdentityProvider);
     final current = _hits.isEmpty ? null : _hits[_hit];
@@ -709,8 +727,16 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
       itemPositionsListener: _positions,
       reverse: true,
       padding: const EdgeInsets.symmetric(vertical: 12),
-      itemCount: messages.length,
-      itemBuilder: (context, reversed) {
+      itemCount: messages.length + outgoing.length,
+      itemBuilder: (context, position) {
+        if (position < outgoing.length) {
+          final item = outgoing[outgoing.length - 1 - position];
+          return KeyedSubtree(
+            key: ValueKey(item.id),
+            child: OutgoingMediaBubble(item: item),
+          );
+        }
+        final reversed = position - outgoing.length;
         final index = messages.length - 1 - reversed;
         final message = messages[index];
         final group = groups[index];

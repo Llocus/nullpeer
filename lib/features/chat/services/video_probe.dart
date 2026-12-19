@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+
+import '../../../core/video/video_shrink.dart';
 
 class VideoDetails {
   const VideoDetails({required this.durationMs, required this.width, required this.height, required this.preview});
@@ -29,21 +30,16 @@ class VideoDetails {
 }
 
 class VideoProbe {
-  const VideoProbe();
+  const VideoProbe([this.shrink = const VideoShrink()]);
 
-  static const _channel = MethodChannel('nullpeer/media');
+  final VideoShrink shrink;
+
   static const thumbnailSide = 320;
 
-  bool get supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get supported => !kIsWeb;
 
   Future<VideoDetails?> probe(String path) async {
     if (!supported || path.isEmpty) return null;
-    try {
-      return VideoDetails.fromMap(await _channel.invokeMethod<Object?>('probe', {'path': path, 'side': thumbnailSide, 'limit': VideoDetails.maxPreviewBytes}));
-    } on PlatformException {
-      return null;
-    } on MissingPluginException {
-      return null;
-    }
+    return VideoDetails.fromMap(await shrink.probe(path, side: thumbnailSide, limit: VideoDetails.maxPreviewBytes));
   }
 }

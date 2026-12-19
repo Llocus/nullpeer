@@ -11,14 +11,17 @@ import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
 import '../models/attachment.dart';
 import '../services/media_service.dart';
+import '../services/photo_shrink.dart';
 import '../services/video_probe.dart';
 import 'attachments.dart';
 
 class DesktopDropZone extends StatefulWidget {
   final Widget child;
   final Future<void> Function(List<PreparedFile> files, String caption) onSend;
+  final void Function(List<XFile> files, String caption, MediaQuality quality)? onSendPicked;
+  final bool Function()? hd;
 
-  const DesktopDropZone({super.key, required this.child, required this.onSend});
+  const DesktopDropZone({super.key, required this.child, required this.onSend, this.onSendPicked, this.hd});
 
   @override
   State<DesktopDropZone> createState() => _DesktopDropZoneState();
@@ -68,6 +71,26 @@ class _DesktopDropZoneState extends State<DesktopDropZone> {
   }
 
   Future<void> _review(List<XFile> files) async {
+    final picked = widget.onSendPicked;
+    if (picked != null) {
+      final sources = <PreparedFile, XFile>{};
+      for (final file in files) {
+        final mime = PreparedFile.mimeOf(file.name);
+        final image = mime.startsWith('image/');
+        final placeholder = PreparedFile(
+          bytes: image ? await file.readAsBytes() : Uint8List(0),
+          name: file.name,
+          mime: mime,
+          kind: image ? AttachmentKind.image : AttachmentKind.file,
+          fileLength: await file.length(),
+        );
+        sources[placeholder] = file;
+      }
+      final result = await _ask(sources.keys.toList(), hd: widget.hd?.call() ?? false);
+      if (result == null) return;
+      picked([for (final file in result.$1) sources[file]!], result.$2, result.$3 ? MediaQuality.original : MediaQuality.compact);
+      return;
+    }
     final prepared = <PreparedFile>[];
     for (final file in files) {
       final candidate = file.path.isNotEmpty && supportsDiskStreaming
@@ -79,18 +102,23 @@ class _DesktopDropZoneState extends State<DesktopDropZone> {
     await _offer(prepared);
   }
 
-  Future<void> _offer(List<PreparedFile> files) async {
-    if (files.isEmpty || _reviewing || !mounted) return;
+  Future<(List<PreparedFile>, String, bool)?> _ask(List<PreparedFile> files, {bool? hd}) async {
+    if (files.isEmpty || _reviewing || !mounted) return null;
     _reviewing = true;
     try {
-      final result = await showDialog<(List<PreparedFile>, String)>(
+      final result = await showDialog<(List<PreparedFile>, String, bool)>(
         context: context,
-        builder: (_) => _SendPreview(files: files),
+        builder: (_) => _SendPreview(files: files, hd: hd),
       );
-      if (result != null && result.$1.isNotEmpty) await widget.onSend(result.$1, result.$2);
+      return result == null || result.$1.isEmpty ? null : result;
     } finally {
       _reviewing = false;
     }
+  }
+
+  Future<void> _offer(List<PreparedFile> files) async {
+    final result = await _ask(files);
+    if (result != null) await widget.onSend(result.$1, result.$2);
   }
 }
 
@@ -109,9 +137,10 @@ class _PasteAction extends ContextAction<PasteTextIntent> {
 }
 
 class _SendPreview extends StatefulWidget {
-  const _SendPreview({required this.files});
+  const _SendPreview({required this.files, this.hd});
 
   final List<PreparedFile> files;
+  final bool? hd;
 
   @override
   State<_SendPreview> createState() => _SendPreviewState();
@@ -119,6 +148,7 @@ class _SendPreview extends StatefulWidget {
 
 class _SendPreviewState extends State<_SendPreview> {
   late final List<PreparedFile> _files = [...widget.files];
+  late bool _hd = widget.hd ?? false;
   final _caption = TextEditingController();
 
   @override
@@ -127,7 +157,7 @@ class _SendPreviewState extends State<_SendPreview> {
     super.dispose();
   }
 
-  void _send() => Navigator.pop(context, (_files, _caption.text.trim()));
+  void _send() => Navigator.pop(context, (_files, _caption.text.trim(), _hd));
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +201,25 @@ class _SendPreviewState extends State<_SendPreview> {
                 ),
               ),
             ),
+            if (widget.hd != null && _files.any((file) => file.mime.startsWith('image/') || file.isVideo))
+              SwitchListTile(
+                key: const ValueKey('send_preview_hd'),
+                contentPadding: EdgeInsets.zero,
+                value: _hd,
+                onChanged: (value) => setState(() => _hd = value),
+                title: Text(
+                  tx(en: 'Send in HD (no quality loss)', pt: 'Enviar em HD (sem perda)', es: 'Enviar en HD (sin pérdida)'),
+                  style: TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                ),
+                subtitle: Text(
+                  tx(
+                    en: 'Off: smaller files that arrive almost instantly.',
+                    pt: 'Desligado: arquivos menores, que chegam quase na hora.',
+                    es: 'Desactivado: archivos más pequeños que llegan casi al instante.',
+                  ),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+              ),
             const SizedBox(height: 16),
             TextField(
               key: const ValueKey('send_preview_caption'),

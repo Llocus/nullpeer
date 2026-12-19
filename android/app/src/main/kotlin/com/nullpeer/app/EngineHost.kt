@@ -132,7 +132,7 @@ object EngineHost {
         }
         MethodChannel(messenger, "nullpeer/updater").setMethodCallHandler(UpdaterChannel(application))
         MethodChannel(messenger, "nullpeer/network").setMethodCallHandler(NetworkChannel(application))
-        MethodChannel(messenger, "nullpeer/media").setMethodCallHandler(VideoProbe())
+        MethodChannel(messenger, "nullpeer/media").setMethodCallHandler(VideoProbe(application))
         FolderAccess.attach(application) { current?.get() }
         MethodChannel(messenger, "nullpeer/folders").setMethodCallHandler(FolderAccess)
         ShareReceiver.attach(MethodChannel(messenger, "nullpeer/share"))

@@ -22,6 +22,7 @@ import 'video_probe.dart';
 import '../models/attachment.dart';
 import 'blob_exchange.dart';
 import 'image_depth.dart';
+import 'photo_shrink.dart';
 
 class PreparedFile {
   const PreparedFile({
@@ -107,6 +108,8 @@ class PreparedFile {
     'gif': 'image/gif',
     'webp': 'image/webp',
     'bmp': 'image/bmp',
+    'heic': 'image/heic',
+    'heif': 'image/heif',
     'pdf': 'application/pdf',
     'txt': 'text/plain',
     'md': 'text/markdown',
@@ -136,11 +139,11 @@ class PreparedFile {
     return dot < 0 ? 'application/octet-stream' : _mimeTypes[name.substring(dot + 1).toLowerCase()] ?? 'application/octet-stream';
   }
 
-  static const _reencoded = {'image/jpeg', 'image/png', 'image/webp', 'image/bmp'};
+  static const _reencoded = {'image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/heic', 'image/heif'};
   static const maxImageSide = 2560;
-  static const previewSide = 48;
+  static const previewSide = PhotoShrink.previewSide;
 
-  static Future<PreparedFile> prepare(Uint8List bytes, String name, {bool asImage = false}) async {
+  static Future<PreparedFile> prepare(Uint8List bytes, String name, {bool asImage = false, MediaQuality quality = MediaQuality.compact}) async {
     final safe = Attachment.safeName(name);
     final mime = mimeOf(safe);
     if (isGif(bytes)) {
@@ -156,6 +159,18 @@ class PreparedFile {
       );
     }
     if ((asImage || mime.startsWith('image/')) && (_reencoded.contains(mime) || mime == 'image/gif')) {
+      final shrunk = await PhotoShrink.shrink(bytes, quality: quality);
+      if (shrunk != null) {
+        return PreparedFile(
+          bytes: shrunk.bytes,
+          name: _withExtension('photo', shrunk.mime),
+          mime: shrunk.mime,
+          kind: AttachmentKind.image,
+          width: shrunk.width,
+          height: shrunk.height,
+          preview: shrunk.preview,
+        );
+      }
       final image = await compute(_processImage, (bytes, mime));
       if (image != null) {
         return PreparedFile(
@@ -182,13 +197,13 @@ class PreparedFile {
     return dot > 0 ? 'video${name.substring(dot)}' : 'video';
   }
 
-  static Future<PreparedFile> preparePath(String path, String name, {bool asImage = false}) async {
+  static Future<PreparedFile> preparePath(String path, String name, {bool asImage = false, MediaQuality quality = MediaQuality.compact}) async {
     final safe = Attachment.safeName(name);
     final mime = mimeOf(safe);
     if ((asImage || mime.startsWith('image/')) && (_reencoded.contains(mime) || mime == 'image/gif')) {
       final length = await getDiskFileLength(path);
       final bytes = await readDiskFileSegment(path, 0, length);
-      return prepare(bytes, name, asImage: asImage);
+      return prepare(bytes, name, asImage: asImage, quality: quality);
     }
     final length = await getDiskFileLength(path);
     final patches = VideoMetadata.handles(mime)

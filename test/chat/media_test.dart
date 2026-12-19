@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:nullpeer/features/chat/models/attachment.dart';
+import 'package:nullpeer/features/chat/services/photo_shrink.dart';
 import 'package:nullpeer/features/chat/services/media_service.dart';
 import 'package:nullpeer/features/chat/services/voice_recorder.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,11 +73,39 @@ void main() {
     source.exif.imageIfd['Make'] = 'Spy camera';
     final prepared = await PreparedFile.prepare(img.encodeJpg(source), 'holiday.jpeg', asImage: true);
     expect(prepared.kind, AttachmentKind.image);
-    expect(prepared.width, PreparedFile.maxImageSide);
-    expect(prepared.height, 1280);
+    expect(prepared.width, PhotoShrink.compactSide);
+    expect(prepared.height, 800);
     expect(prepared.name, 'photo.jpg');
     expect(latin1.decode(prepared.bytes, allowInvalid: true), isNot(contains('Spy camera')));
     expect(prepared.preview, isNotEmpty);
+  });
+
+  test('HD photos keep every pixel and still lose their metadata', () async {
+    final source = img.Image(width: 3000, height: 1500);
+    img.fill(source, color: img.ColorRgb8(30, 200, 30));
+    source.exif.imageIfd['Make'] = 'Spy camera';
+    final original = img.encodeJpg(source);
+    final prepared = await PreparedFile.prepare(original, 'holiday.jpeg', asImage: true, quality: MediaQuality.original);
+    expect((prepared.width, prepared.height), (3000, 1500));
+    expect(prepared.mime, 'image/jpeg');
+    expect(latin1.decode(prepared.bytes, allowInvalid: true), isNot(contains('Spy camera')));
+    expect(prepared.bytes.length, lessThan(original.length));
+    expect(img.decodeJpg(prepared.bytes)!.getPixel(10, 10), img.decodeJpg(original)!.getPixel(10, 10));
+    expect(prepared.preview, isNotEmpty);
+  });
+
+  test('stripping metadata keeps the photo upright', () {
+    final source = img.encodeJpg(img.Image(width: 40, height: 20));
+    final exif = img.ExifData()..imageIfd['Orientation'] = 6;
+    exif.imageIfd['Make'] = 'Spy camera';
+    final tagged = img.injectJpgExif(source, exif)!;
+    final clean = PhotoShrink.stripJpegMetadata(tagged)!;
+    expect(latin1.decode(clean, allowInvalid: true), isNot(contains('Spy camera')));
+    expect(img.decodeJpgExif(clean)!.imageIfd.orientation, 6);
+    expect(PhotoShrink.stripJpegMetadata(Uint8List.fromList([1, 2, 3])), isNull);
+    expect(PhotoShrink.fit(4000, 3000, 1600), (1600, 1200));
+    expect(PhotoShrink.fit(3000, 4000, 1600), (1200, 1600));
+    expect(PhotoShrink.fit(800, 600, 1600), (800, 600));
   });
 
   test('attachment json is validated', () {

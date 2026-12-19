@@ -27,7 +27,7 @@ import 'media_player_card.dart';
 import 'voice_note.dart';
 import 'tap_away_image.dart';
 
-enum AttachmentSource { document, gallery, camera, soundEffect, contact, location, poll, activity, viewOnce }
+enum AttachmentSource { document, gallery, camera, soundEffect, contact, location, poll, activity, viewOnce, quality }
 
 String formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
@@ -72,7 +72,7 @@ bool get cameraAvailable => !kIsWeb && (defaultTargetPlatform == TargetPlatform.
 
 typedef AttachmentAction = ({AttachmentSource source, IconData icon, Color color, String label});
 
-List<AttachmentAction> attachmentActions({bool viewOnce = false, bool allowViewOnce = true, bool allowActivity = false, bool camera = true}) => [
+List<AttachmentAction> attachmentActions({bool viewOnce = false, bool allowViewOnce = true, bool allowActivity = false, bool camera = true, bool? hd}) => [
   if (!viewOnce)
     (
       source: AttachmentSource.document,
@@ -112,6 +112,15 @@ List<AttachmentAction> attachmentActions({bool viewOnce = false, bool allowViewO
         label: tx(en: 'Activity', pt: 'Atividade', es: 'Actividad'),
       ),
   ],
+  if (hd != null)
+    (
+      source: AttachmentSource.quality,
+      icon: hd ? Icons.hd_rounded : Icons.hd_outlined,
+      color: const Color(0xFF00BFA5),
+      label: hd
+          ? tx(en: 'HD on: no quality loss', pt: 'HD ligado: sem perda de qualidade', es: 'HD activado: sin pérdida de calidad')
+          : tx(en: 'Send in HD (no quality loss)', pt: 'Enviar em HD (sem perda)', es: 'Enviar en HD (sin pérdida)'),
+    ),
   if (allowViewOnce)
     (
       source: AttachmentSource.viewOnce,
@@ -129,6 +138,7 @@ Future<AttachmentSource?> showAttachmentMenu(
   bool viewOnce = false,
   bool allowViewOnce = true,
   bool allowActivity = false,
+  bool? hd,
 }) {
   final box = anchor.currentContext?.findRenderObject() as RenderBox?;
   final origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
@@ -181,7 +191,7 @@ Future<AttachmentSource?> showAttachmentMenu(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (final action in attachmentActions(viewOnce: viewOnce, allowViewOnce: allowViewOnce, allowActivity: allowActivity))
+                    for (final action in attachmentActions(viewOnce: viewOnce, allowViewOnce: allowViewOnce, allowActivity: allowActivity, hd: hd))
                       item(action.source, action.icon, action.color, action.label),
                   ],
                 ),
@@ -195,7 +205,7 @@ Future<AttachmentSource?> showAttachmentMenu(
 }
 
 Future<List<PreparedFile>> pickAttachments(BuildContext context, AttachmentSource source) async =>
-    prepareAttachments(await _pickFiles(context, source), source: source);
+    prepareAttachments(await pickAttachmentFiles(context, source), source: source);
 
 Future<List<PreparedFile>> prepareAttachments(List<XFile> files, {AttachmentSource source = AttachmentSource.gallery}) async {
   final prepared = <PreparedFile>[];
@@ -210,8 +220,9 @@ Future<List<PreparedFile>> prepareAttachments(List<XFile> files, {AttachmentSour
   return prepared;
 }
 
-Future<List<XFile>> _pickFiles(BuildContext context, AttachmentSource source) => switch (source) {
+Future<List<XFile>> pickAttachmentFiles(BuildContext context, AttachmentSource source) => switch (source) {
   AttachmentSource.viewOnce ||
+  AttachmentSource.quality ||
   AttachmentSource.contact ||
   AttachmentSource.location ||
   AttachmentSource.poll ||

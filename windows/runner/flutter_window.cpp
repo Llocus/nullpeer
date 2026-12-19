@@ -5,13 +5,45 @@
 #include <cwchar>
 #include <optional>
 #include <string>
+#include <thread>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "resource.h"
+#include "video_compressor.h"
 
 namespace {
 
 constexpr UINT kTrayMessage = WM_APP + 1;
+constexpr UINT kLaterMessage = WM_APP + 2;
+
+std::wstring Wide(const std::string& text) {
+  if (text.empty()) return std::wstring();
+  const int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+  std::wstring wide(length, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), length);
+  return wide;
+}
+
+const flutter::EncodableValue* Argument(const flutter::MethodCall<flutter::EncodableValue>& call, const char* name) {
+  const auto* map = std::get_if<flutter::EncodableMap>(call.arguments());
+  if (map == nullptr) return nullptr;
+  const auto found = map->find(flutter::EncodableValue(name));
+  return found == map->end() ? nullptr : &found->second;
+}
+
+std::string Text(const flutter::MethodCall<flutter::EncodableValue>& call, const char* name) {
+  const auto* value = Argument(call, name);
+  const auto* text = value == nullptr ? nullptr : std::get_if<std::string>(value);
+  return text == nullptr ? std::string() : *text;
+}
+
+int Number(const flutter::MethodCall<flutter::EncodableValue>& call, const char* name, int fallback) {
+  const auto* value = Argument(call, name);
+  if (value == nullptr) return fallback;
+  if (const auto* narrow = std::get_if<int32_t>(value)) return *narrow;
+  if (const auto* wide = std::get_if<int64_t>(value)) return static_cast<int>(*wide);
+  return fallback;
+}
 constexpr UINT kTrayId = 1;
 constexpr UINT kMenuOpen = 1001;
 constexpr UINT kMenuQuit = 1002;
@@ -60,6 +92,12 @@ bool FlutterWindow::OnCreate() {
   window_channel_->SetMethodCallHandler(
       [this](const auto& call, auto result) { HandleWindowCall(call, std::move(result)); });
 
+  media_channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "nullpeer/media",
+      &flutter::StandardMethodCodec::GetInstance());
+  media_channel_->SetMethodCallHandler(
+      [this](const auto& call, auto result) { HandleMediaCall(call, std::move(result)); });
+
   tray_ok_ = AddTrayIcon();
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -78,6 +116,8 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   RemoveTrayIcon();
   window_channel_ = nullptr;
+  media_channel_ = nullptr;
+  for (auto& job : media_jobs_) job.second->cancelled = true;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -203,10 +243,93 @@ void FlutterWindow::HandleWindowCall(const flutter::MethodCall<flutter::Encodabl
   }
 }
 
+void FlutterWindow::RunLater(std::function<void()> task) {
+  {
+    std::lock_guard<std::mutex> lock(later_mutex_);
+    later_.push_back(std::move(task));
+  }
+  PostMessage(GetHandle(), kLaterMessage, 0, 0);
+}
+
+void FlutterWindow::HandleMediaCall(const flutter::MethodCall<flutter::EncodableValue>& call,
+                                    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  const std::string& method = call.method_name();
+  std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> reply(std::move(result));
+  if (method == "probe") {
+    const std::wstring path = Wide(Text(call, "path"));
+    const int side = Number(call, "side", 320);
+    const int limit = Number(call, "limit", 24000);
+    if (path.empty()) {
+      reply->Success();
+      return;
+    }
+    std::thread([this, path, side, limit, reply]() {
+      auto info = std::make_shared<nullpeer::VideoInfo>();
+      const bool found = nullpeer::ProbeVideo(path, side, limit, info.get());
+      RunLater([found, info, reply]() {
+        if (!found) {
+          reply->Success();
+          return;
+        }
+        flutter::EncodableMap map{
+            {flutter::EncodableValue("durationMs"), flutter::EncodableValue(info->duration_ms)},
+            {flutter::EncodableValue("width"), flutter::EncodableValue(info->width)},
+            {flutter::EncodableValue("height"), flutter::EncodableValue(info->height)},
+        };
+        if (!info->jpeg.empty()) map[flutter::EncodableValue("jpeg")] = flutter::EncodableValue(info->jpeg);
+        reply->Success(flutter::EncodableValue(map));
+      });
+    }).detach();
+  } else if (method == "compress") {
+    const std::string id = Text(call, "id");
+    const std::wstring input = Wide(Text(call, "input"));
+    const std::wstring output = Wide(Text(call, "output"));
+    const int side = Number(call, "side", 720);
+    const int bitrate = Number(call, "bitrate", 1600000);
+    if (id.empty() || input.empty() || output.empty() || media_jobs_.count(id) > 0) {
+      reply->Success(flutter::EncodableValue(false));
+      return;
+    }
+    auto job = std::make_shared<MediaJob>();
+    media_jobs_[id] = job;
+    std::thread([this, id, input, output, side, bitrate, job, reply]() {
+      const bool done = nullpeer::CompressVideo(
+          input, output, side, bitrate, [job](double value) { job->progress = value; }, job->cancelled);
+      if (!done) DeleteFileW(output.c_str());
+      RunLater([this, id, done, reply]() {
+        media_jobs_.erase(id);
+        reply->Success(flutter::EncodableValue(done));
+      });
+    }).detach();
+  } else if (method == "compressProgress") {
+    const auto found = media_jobs_.find(Text(call, "id"));
+    if (found == media_jobs_.end()) {
+      reply->Success();
+    } else {
+      reply->Success(flutter::EncodableValue(found->second->progress.load()));
+    }
+  } else if (method == "compressCancel") {
+    const auto found = media_jobs_.find(Text(call, "id"));
+    if (found != media_jobs_.end()) found->second->cancelled = true;
+    reply->Success();
+  } else {
+    reply->NotImplemented();
+  }
+}
+
 LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == kLaterMessage) {
+    std::vector<std::function<void()>> tasks;
+    {
+      std::lock_guard<std::mutex> lock(later_mutex_);
+      tasks.swap(later_);
+    }
+    for (auto& task : tasks) task();
+    return 0;
+  }
   if (message == kTrayMessage) {
     switch (LOWORD(lparam)) {
       case WM_LBUTTONUP:

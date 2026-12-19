@@ -10,11 +10,13 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
-class VideoProbe : MethodChannel.MethodCallHandler {
+class VideoProbe(context: android.content.Context) : MethodChannel.MethodCallHandler {
+    private val compressor = VideoCompressor(context)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (compressor.handle(call, result)) return
         if (call.method == "frames") {
             frames(call, result)
             return
