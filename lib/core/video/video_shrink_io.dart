@@ -19,15 +19,23 @@ class VideoShrink {
 
   static bool get _native => !Platform.isLinux;
 
-  Future<String?> compress(String input, {void Function(double progress)? onProgress}) async {
+  Future<String?> compress(String input, {void Function(double progress)? onProgress, Future<void>? cancel}) async {
     final source = File(input);
     if (input.isEmpty || !await source.exists()) return null;
     final size = await source.length();
     if (size < minimumBytes) return null;
     final output = await temporaryPath('compact-${DateTime.now().microsecondsSinceEpoch}.mp4');
     final done = _native
-        ? await _compressNative(input, output, onProgress)
-        : await const MpvEncoder().compress(input, output, shortSide: shortSide, bitrate: bitrate, audioBitrate: audioBitrate, onProgress: onProgress);
+        ? await _compressNative(input, output, onProgress, cancel)
+        : await const MpvEncoder().compress(
+            input,
+            output,
+            shortSide: shortSide,
+            bitrate: bitrate,
+            audioBitrate: audioBitrate,
+            onProgress: onProgress,
+            cancel: cancel,
+          );
     final file = File(output);
     if (!done || !await file.exists() || await file.length() == 0 || await file.length() >= size * keepRatio) {
       await deleteTemporary(output);
@@ -37,9 +45,14 @@ class VideoShrink {
     return output;
   }
 
-  Future<bool> _compressNative(String input, String output, void Function(double progress)? onProgress) async {
+  Future<bool> _compressNative(String input, String output, void Function(double progress)? onProgress, Future<void>? cancel) async {
     final id = '${DateTime.now().microsecondsSinceEpoch}';
     var finished = false;
+    unawaited(
+      cancel?.then((_) {
+        if (!finished) _channel.invokeMethod<void>('compressCancel', {'id': id}).ignore();
+      }),
+    );
     final timer = onProgress == null
         ? null
         : Timer.periodic(_poll, (_) async {

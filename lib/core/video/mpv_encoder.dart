@@ -100,8 +100,17 @@ class MpvEncoder {
     required int bitrate,
     required int audioBitrate,
     void Function(double progress)? onProgress,
+    Future<void>? cancel,
   }) async {
     if (!available) return false;
+    final flag = calloc<Uint8>();
+    final address = flag.address;
+    var released = false;
+    unawaited(
+      cancel?.then((_) {
+        if (!released) flag.value = 1;
+      }),
+    );
     final port = ReceivePort();
     final listener = port.listen((message) {
       if (message is double) onProgress?.call(message);
@@ -109,13 +118,16 @@ class MpvEncoder {
     final send = port.sendPort;
     try {
       for (final encoder in encoders) {
-        final done = await Isolate.run(() => _encode(input, output, shortSide, bitrate, audioBitrate, encoder, send));
+        final done = await Isolate.run(() => _encode(input, output, shortSide, bitrate, audioBitrate, encoder, send, address));
         if (done) return true;
         final file = File(output);
         if (await file.exists()) await file.delete();
+        if (flag.value != 0) return false;
       }
       return false;
     } finally {
+      released = true;
+      calloc.free(flag);
       await listener.cancel();
       port.close();
     }
@@ -129,7 +141,7 @@ class MpvEncoder {
 
 String _scale(int side) => "lavfi=[scale='if(gt(iw,ih),-2,min($side,iw))':'if(gt(iw,ih),min($side,ih),-2)',format=yuv420p]";
 
-bool _encode(String input, String output, int side, int bitrate, int audioBitrate, String encoder, SendPort progress) {
+bool _encode(String input, String output, int side, int bitrate, int audioBitrate, String encoder, SendPort progress, int cancel) {
   final mpv = _Mpv.open();
   if (mpv == null) return false;
   return _run(
@@ -151,6 +163,7 @@ bool _encode(String input, String output, int side, int bitrate, int audioBitrat
       final value = _double(mpv, handle, 'percent-pos');
       if (value != null) progress.send((value / 100).clamp(0.0, 1.0));
     },
+    stop: () => Pointer<Uint8>.fromAddress(cancel).value != 0,
   );
 }
 
@@ -206,7 +219,14 @@ MpvVideoInfo? _probe(String path, int side, int limit, String scratch) {
   return MpvVideoInfo(durationMs: (duration * 1000).round(), width: width, height: height, jpeg: jpeg);
 }
 
-bool _run(_Mpv mpv, String input, Map<String, String> options, void Function(Pointer<Void> handle) tick, {void Function(Pointer<Void> handle)? loaded}) {
+bool _run(
+  _Mpv mpv,
+  String input,
+  Map<String, String> options,
+  void Function(Pointer<Void> handle) tick, {
+  void Function(Pointer<Void> handle)? loaded,
+  bool Function()? stop,
+}) {
   final handle = mpv.create();
   if (handle == nullptr) return false;
   var ok = false;
@@ -227,7 +247,7 @@ bool _run(_Mpv mpv, String input, Map<String, String> options, void Function(Poi
     }
     if (mpv.initialize(handle) < 0) return false;
     if (!_command(mpv, handle, ['loadfile', input])) return false;
-    while (true) {
+    while (stop == null || !stop()) {
       final event = mpv.wait(handle, 0.25);
       final id = event.ref.id;
       if (id == 0) {

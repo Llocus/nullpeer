@@ -21,9 +21,10 @@ class AttachPick {
 }
 
 class AttachSheet extends StatefulWidget {
-  const AttachSheet({super.key, required this.source, required this.actions, this.camera = true, this.maxSelected = 10});
+  const AttachSheet({super.key, required this.source, required this.actions, this.camera = true, this.maxSelected = 10, this.onSelected});
 
   final GallerySource source;
+  final ValueChanged<File>? onSelected;
   final List<AttachmentAction> actions;
   final bool camera;
   final int maxSelected;
@@ -36,6 +37,7 @@ class AttachSheet extends StatefulWidget {
     bool allowActivity = false,
     bool camera = true,
     bool? hd,
+    ValueChanged<File>? onSelected,
   }) => showModalBottomSheet<AttachPick>(
     context: context,
     isScrollControlled: true,
@@ -45,6 +47,7 @@ class AttachSheet extends StatefulWidget {
     builder: (_) => AttachSheet(
       source: source,
       camera: camera,
+      onSelected: onSelected,
       actions: attachmentActions(viewOnce: viewOnce, allowViewOnce: allowViewOnce, allowActivity: allowActivity, camera: false, hd: hd),
     ),
   );
@@ -58,6 +61,7 @@ class _AttachSheetState extends State<AttachSheet> {
 
   final List<GalleryItem> _items = [];
   final List<String> _selected = [];
+  final Map<String, Future<File?>> _files = {};
   final ScrollController _scroll = ScrollController();
   GalleryAccess? _access;
   bool _loading = false;
@@ -113,6 +117,16 @@ class _AttachSheetState extends State<AttachSheet> {
     setState(() {
       if (!_selected.remove(item.id) && _selected.length < widget.maxSelected) _selected.add(item.id);
     });
+    if (!_selected.contains(item.id)) return;
+    final file = _files[item.id] ??= item.file().catchError((Object _) => null);
+    final selected = widget.onSelected;
+    if (selected != null) {
+      unawaited(
+        file.then((value) {
+          if (value != null && _selected.contains(item.id)) selected(value);
+        }),
+      );
+    }
   }
 
   Future<void> _send() async {
@@ -121,7 +135,7 @@ class _AttachSheetState extends State<AttachSheet> {
     final byId = {for (final item in _items) item.id: item};
     final files = <File>[];
     for (final id in _selected) {
-      final file = await byId[id]?.file();
+      final file = await (_files[id] ?? byId[id]?.file());
       if (file != null) files.add(file);
     }
     if (!mounted) return;

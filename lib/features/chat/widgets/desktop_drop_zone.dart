@@ -20,8 +20,10 @@ class DesktopDropZone extends StatefulWidget {
   final Future<void> Function(List<PreparedFile> files, String caption) onSend;
   final void Function(List<XFile> files, String caption, MediaQuality quality)? onSendPicked;
   final bool Function()? hd;
+  final void Function(XFile file, MediaQuality quality)? onWarm;
+  final void Function(Iterable<String> paths, MediaQuality quality)? onKeepWarm;
 
-  const DesktopDropZone({super.key, required this.child, required this.onSend, this.onSendPicked, this.hd});
+  const DesktopDropZone({super.key, required this.child, required this.onSend, this.onSendPicked, this.hd, this.onWarm, this.onKeepWarm});
 
   @override
   State<DesktopDropZone> createState() => _DesktopDropZoneState();
@@ -73,6 +75,10 @@ class _DesktopDropZoneState extends State<DesktopDropZone> {
   Future<void> _review(List<XFile> files) async {
     final picked = widget.onSendPicked;
     if (picked != null) {
+      final hd = widget.hd?.call() ?? false;
+      for (final file in files) {
+        widget.onWarm?.call(file, hd ? MediaQuality.original : MediaQuality.compact);
+      }
       final sources = <PreparedFile, XFile>{};
       for (final file in files) {
         final mime = PreparedFile.mimeOf(file.name);
@@ -86,9 +92,12 @@ class _DesktopDropZoneState extends State<DesktopDropZone> {
         );
         sources[placeholder] = file;
       }
-      final result = await _ask(sources.keys.toList(), hd: widget.hd?.call() ?? false);
+      final result = await _ask(sources.keys.toList(), hd: hd);
+      final quality = result != null && result.$3 ? MediaQuality.original : MediaQuality.compact;
+      final chosen = result == null ? <XFile>[] : [for (final file in result.$1) sources[file]!];
+      widget.onKeepWarm?.call([for (final file in chosen) file.path], quality);
       if (result == null) return;
-      picked([for (final file in result.$1) sources[file]!], result.$2, result.$3 ? MediaQuality.original : MediaQuality.compact);
+      picked(chosen, result.$2, quality);
       return;
     }
     final prepared = <PreparedFile>[];

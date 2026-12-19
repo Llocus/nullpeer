@@ -36,6 +36,8 @@ class ChatInput extends ConsumerStatefulWidget {
     required this.onSend,
     this.onSendFiles,
     this.onSendPicked,
+    this.onWarm,
+    this.onKeepWarm,
     this.replyTo,
     this.replyName = '',
     this.editing,
@@ -52,6 +54,8 @@ class ChatInput extends ConsumerStatefulWidget {
   final Future<void> Function(List<PreparedFile> files, String caption, bool viewOnce)? onSendFiles;
   final void Function(List<XFile> files, {required bool document, required String caption, required bool viewOnce, required MediaQuality quality})?
   onSendPicked;
+  final void Function(XFile file, MediaQuality quality)? onWarm;
+  final void Function(Iterable<String> paths, MediaQuality quality)? onKeepWarm;
   final ChatMessage? replyTo;
   final String replyName;
   final ChatMessage? editing;
@@ -91,6 +95,8 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     final userId = ref.read(authControllerProvider).session?.userId ?? '';
     return MediaQuality.fromString(ref.read(appPreferencesProvider).mediaSendQuality(userId)) == MediaQuality.original;
   }
+
+  MediaQuality get _quality => _hd ? MediaQuality.original : MediaQuality.compact;
 
   bool? get _hdOffer => widget.onSendPicked == null ? null : _hd;
 
@@ -227,7 +233,9 @@ class _ChatInputState extends ConsumerState<ChatInput> {
         allowViewOnce: widget.allowViewOnce,
         allowActivity: widget.allowActivity,
         hd: _hdOffer,
+        onSelected: widget.onSendPicked == null || widget.onWarm == null ? null : (file) => widget.onWarm!(XFile(file.path), _quality),
       );
+      widget.onKeepWarm?.call([...?pick?.files.map((file) => file.path)], _quality);
       if (pick == null || !mounted) return;
       if (pick.files.isNotEmpty) {
         await _sendPicked([for (final file in pick.files) XFile(file.path)]);
@@ -284,7 +292,7 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     if (send == null) return;
     final caption = _controller.text.trim();
     _controller.clear();
-    final quality = _hd ? MediaQuality.original : MediaQuality.compact;
+    final quality = _quality;
     final viewOnce = _takeViewOnce();
     setState(() => _hdChoice = null);
     send(picked, document: document, caption: caption, viewOnce: viewOnce, quality: quality);

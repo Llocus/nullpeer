@@ -76,12 +76,32 @@ class _Job {
   final MediaQuality quality;
 }
 
+class _Warm {
+  Future<String?>? video;
+  Future<(Uint8List, PreparedFile)>? photo;
+  final Completer<void> cancel = Completer<void>();
+  double progress = 0;
+  void Function(double progress)? listener;
+
+  void drop() {
+    if (!cancel.isCompleted) cancel.complete();
+    video?.then((path) {
+      if (path != null) unawaited(deleteTemporary(path));
+    }, onError: (Object _) {}).ignore();
+  }
+}
+
 typedef OutgoingSender = Future<void> Function(String peerId, PreparedFile file, {String caption, ReplyReference? replyTo, bool viewOnce});
 
 class OutgoingMediaController extends Notifier<Map<String, List<OutgoingMedia>>> {
   final Map<String, _Job> _jobs = {};
-  Future<void> _prepared = Future.value();
   Future<void> _sent = Future.value();
+  Future<void> _videoLane = Future.value();
+  final Map<String, _Warm> _warm = {};
+  final List<Completer<void>> _photoWaiters = [];
+  int _photoSlots = photoParallelism;
+
+  static const photoParallelism = 3;
   int _counter = 0;
 
   @override
@@ -135,10 +155,78 @@ class OutgoingMediaController extends Notifier<Map<String, List<OutgoingMedia>>>
     _remove(id);
   }
 
+  void warm(XFile file, {MediaQuality quality = MediaQuality.compact}) {
+    final path = kIsWeb ? '' : file.path;
+    if (path.isEmpty) return;
+    final key = _warmKey(path, quality);
+    if (_warm.containsKey(key)) return;
+    final mime = PreparedFile.mimeOf(file.name);
+    final entry = _Warm();
+    if (mime.startsWith('video/')) {
+      if (quality != MediaQuality.compact || !supportsDiskStreaming) return;
+      entry.video = _compress(
+        path,
+        cancel: entry.cancel.future,
+        onProgress: (value) {
+          entry.progress = value;
+          entry.listener?.call(value);
+        },
+      );
+      entry.video!.ignore();
+    } else if (mime.startsWith('image/')) {
+      entry.photo = _photo(file, quality);
+      entry.photo!.ignore();
+    } else {
+      return;
+    }
+    _warm[key] = entry;
+  }
+
+  void keepWarm(Iterable<String> paths, {MediaQuality quality = MediaQuality.compact}) {
+    final keep = {for (final path in paths) _warmKey(path, quality)};
+    _warm.removeWhere((key, entry) {
+      if (keep.contains(key)) return false;
+      entry.drop();
+      return true;
+    });
+  }
+
+  static String _warmKey(String path, MediaQuality quality) => '${quality.name}|$path';
+
+  _Warm? _takeWarm(String path, MediaQuality quality) => path.isEmpty ? null : _warm.remove(_warmKey(path, quality));
+
+  Future<String?> _compress(String path, {Future<void>? cancel, void Function(double progress)? onProgress}) {
+    var cancelled = false;
+    unawaited(cancel?.then((_) => cancelled = true));
+    final work = _videoLane.then((_) => cancelled ? null : videoShrink.compress(path, onProgress: onProgress, cancel: cancel));
+    _videoLane = work.then((_) {}, onError: (Object _) {});
+    return work;
+  }
+
+  Future<(Uint8List, PreparedFile)> _photo(XFile file, MediaQuality quality) async {
+    if (_photoSlots > 0) {
+      _photoSlots--;
+    } else {
+      final waiter = Completer<void>();
+      _photoWaiters.add(waiter);
+      await waiter.future;
+    }
+    try {
+      final bytes = await file.readAsBytes();
+      return (bytes, await PreparedFile.prepare(bytes, file.name, asImage: true, quality: quality));
+    } finally {
+      if (_photoWaiters.isEmpty) {
+        _photoSlots++;
+      } else {
+        _photoWaiters.removeAt(0).complete();
+      }
+    }
+  }
+
   void _enqueue(_Job job) {
     String? temporary;
-    final ready = _prepared.then((_) => _prepare(job, (path) => temporary = path));
-    _prepared = ready.then((_) {}, onError: (Object _) {});
+    final ready = _prepare(job, (path) => temporary = path);
+    ready.ignore();
     _sent = _sent.then((_) => _deliver(job, ready, () => temporary));
   }
 
@@ -198,10 +286,19 @@ class OutgoingMediaController extends Notifier<Map<String, List<OutgoingMedia>>>
     if (mime.startsWith('video/') && onDisk && !job.document) {
       var source = path;
       if (job.quality == MediaQuality.compact) {
+        final warmed = _takeWarm(path, job.quality);
         final original = await VideoProbe(videoShrink).probe(path);
         if (original != null && original.preview.isNotEmpty) _update(job.id, (item) => item.copyWith(thumbnail: base64Decode(original.preview)));
         _update(job.id, (item) => item.copyWith(stage: OutgoingStage.compressing, progress: 0));
-        final compact = await videoShrink.compress(path, onProgress: (value) => _update(job.id, (item) => item.copyWith(progress: value)));
+        void progress(double value) => _update(job.id, (item) => item.copyWith(progress: value));
+        final String? compact;
+        if (warmed?.video case final pending?) {
+          progress(warmed!.progress);
+          warmed.listener = progress;
+          compact = await pending;
+        } else {
+          compact = await _compress(path, onProgress: progress);
+        }
         if (compact != null) {
           temporary(compact);
           source = compact;
@@ -216,9 +313,15 @@ class OutgoingMediaController extends Notifier<Map<String, List<OutgoingMedia>>>
     }
     if (mime.startsWith('image/')) {
       _check(await file.length(), mime);
+      if (!job.document) {
+        final warmed = await _takeWarm(path, job.quality)?.photo?.then<(Uint8List, PreparedFile)?>((value) => value, onError: (Object _) => null);
+        final (bytes, prepared) = warmed ?? await _photo(file, job.quality);
+        _update(job.id, (item) => item.copyWith(thumbnail: bytes));
+        return prepared;
+      }
       final bytes = await file.readAsBytes();
       _update(job.id, (item) => item.copyWith(thumbnail: bytes));
-      return PreparedFile.prepare(bytes, file.name, asImage: !job.document, quality: job.document ? MediaQuality.original : job.quality);
+      return PreparedFile.prepare(bytes, file.name, asImage: false, quality: MediaQuality.original);
     }
     if (onDisk) {
       _check(await getDiskFileLength(path), mime);

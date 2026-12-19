@@ -16,11 +16,15 @@ class FakeShrink extends VideoShrink {
 
   final String? output;
   final inputs = <String>[];
+  final cancelled = <String>[];
+  Completer<void>? hold;
 
   @override
-  Future<String?> compress(String input, {void Function(double progress)? onProgress}) async {
+  Future<String?> compress(String input, {void Function(double progress)? onProgress, Future<void>? cancel}) async {
     inputs.add(input);
+    unawaited(cancel?.then((_) => cancelled.add(input)));
     onProgress?.call(0.5);
+    await hold?.future;
     return output;
   }
 
@@ -139,5 +143,61 @@ void main() {
     controller.send('bob', [XFile(original.path, name: 'long.mp4')]);
     await settle();
     expect(container.read(outgoingMediaProvider)['bob']!.single.stage, OutgoingStage.failed);
+  });
+
+  test('a video picked ahead of sending is compressed once and that copy is sent', () async {
+    final original = File('${folder.path}/early.mp4')..writeAsBytesSync(List.filled(4 << 20, 7));
+    final compact = File('${folder.path}/early-compact.mp4')..writeAsBytesSync(List.filled(1 << 20, 9));
+    final shrink = FakeShrink(compact.path)..hold = Completer<void>();
+    controller.videoShrink = shrink;
+    final file = XFile(original.path, name: 'early.mp4');
+    controller.warm(file);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(shrink.inputs, [original.path]);
+    controller.keepWarm([original.path]);
+    controller.send('bob', [file]);
+    shrink.hold!.complete();
+    await settle();
+    expect(shrink.inputs, hasLength(1));
+    expect(sent.single.$2.length, 1 << 20);
+    expect(compact.existsSync(), isFalse);
+  });
+
+  test('a video unpicked before sending is cancelled and its copy removed', () async {
+    final original = File('${folder.path}/dropped.mp4')..writeAsBytesSync(List.filled(4 << 20, 7));
+    final compact = File('${folder.path}/dropped-compact.mp4')..writeAsBytesSync(List.filled(1 << 20, 9));
+    final shrink = FakeShrink(compact.path)..hold = Completer<void>();
+    controller.videoShrink = shrink;
+    controller.warm(XFile(original.path, name: 'dropped.mp4'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    controller.keepWarm(const []);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(shrink.cancelled, [original.path]);
+    shrink.hold!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(compact.existsSync(), isFalse);
+    expect(original.existsSync(), isTrue);
+  });
+
+  test('photos picked ahead are reused, and HD after a compact warm-up still sends full size', () async {
+    final first = photo('early.jpg');
+    controller.warm(first);
+    controller.keepWarm([first.path]);
+    controller.send('bob', [first]);
+    await settle();
+    expect(sent.single.$2.width, PhotoShrink.compactSide);
+
+    final second = photo('switch.jpg');
+    controller.warm(second);
+    controller.keepWarm([second.path], quality: MediaQuality.original);
+    controller.send('bob', [second], quality: MediaQuality.original);
+    await settle();
+    expect((sent.last.$2.width, sent.last.$2.height), (3200, 2400));
+  });
+
+  test('many photos are prepared side by side and still arrive in the order picked', () async {
+    controller.send('bob', [for (var index = 0; index < 7; index++) photo('p$index.jpg', width: 2000, height: 1000 + index * 100)]);
+    await settle();
+    expect(sent.map((entry) => entry.$2.height), [for (var index = 0; index < 7; index++) (1000 + index * 100) * 4 ~/ 5]);
   });
 }

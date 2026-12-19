@@ -245,6 +245,10 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     }
   }
 
+  void _warm(XFile file, MediaQuality quality) => ref.read(outgoingMediaProvider.notifier).warm(file, quality: quality);
+
+  void _keepWarm(Iterable<String> paths, MediaQuality quality) => ref.read(outgoingMediaProvider.notifier).keepWarm(paths, quality: quality);
+
   void _sendPicked(List<XFile> files, {required bool document, required String caption, required bool viewOnce, required MediaQuality quality}) {
     final reply = _takeReply();
     if (mounted) setState(() {});
@@ -595,6 +599,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
               onSend: _send,
               onSendFiles: _editing != null ? null : _sendFiles,
               onSendPicked: _editing != null || _notes ? null : _sendPicked,
+              onWarm: _warm,
+              onKeepWarm: _keepWarm,
               replyTo: _replyTo,
               replyName: _replyTo == null ? '' : _nameOf(_replyTo!.senderId),
               editing: _editing,
@@ -613,6 +619,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
       onSendPicked: _notes || _editing != null
           ? null
           : (files, caption, quality) => _sendPicked(files, document: false, caption: caption, viewOnce: false, quality: quality),
+      onWarm: _warm,
+      onKeepWarm: _keepWarm,
       hd: () => MediaQuality.fromString(ref.read(appPreferencesProvider).mediaSendQuality(userId)) == MediaQuality.original,
       child: Container(
         color: AppColors.mainBackground,
