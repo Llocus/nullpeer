@@ -26,6 +26,7 @@
   <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white">
   <img alt="WebRTC" src="https://img.shields.io/badge/WebRTC-333333?logo=webrtc&logoColor=white">
   <img alt="Platforms" src="https://img.shields.io/badge/Android%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Web-0f1523">
+  <img alt="CI" src="https://github.com/Llocus/nullpeer/actions/workflows/release.yml/badge.svg">
   <a href="LICENSE.md"><img alt="License: PolyForm Shield 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-00e5ff"></a>
 </p>
 
