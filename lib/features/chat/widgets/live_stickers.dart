@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'sticker_beat.dart';
+
 enum LiveEyes { dot, happy, sleepy, hearts, cross, wide, money, side, shades, angry, wink, sparkle }
 
 enum LiveMouth { smile, grin, laugh, frown, open, flat, smirk, wobbly, tongue }
@@ -53,33 +55,19 @@ class LiveStickerArt extends StatefulWidget {
   State<LiveStickerArt> createState() => _LiveStickerArtState();
 }
 
-class _LiveStickerArtState extends State<LiveStickerArt> with SingleTickerProviderStateMixin {
-  late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+class _LiveStickerArtState extends State<LiveStickerArt> with StickerMotion {
+  @override
+  Duration get cycle => const Duration(milliseconds: 2400);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
-      _clock
-        ..stop()
-        ..value = 0.3;
-    } else if (!_clock.isAnimating) {
-      _clock.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _clock.dispose();
-    super.dispose();
-  }
+  double get still => 0.3;
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: SizedBox.square(
       dimension: widget.size,
       child: CustomPaint(
-        painter: _LivePainter(look: widget.look, caption: widget.caption, clock: _clock, font: DefaultTextStyle.of(context).style),
+        painter: _LivePainter(look: widget.look, caption: widget.caption, clock: phase, font: DefaultTextStyle.of(context).style),
       ),
     ),
   );
@@ -95,42 +83,24 @@ class IllustratedSticker extends StatefulWidget {
   State<IllustratedSticker> createState() => _IllustratedStickerState();
 }
 
-class _IllustratedStickerState extends State<IllustratedSticker> with SingleTickerProviderStateMixin {
-  late final AnimationController _clock = AnimationController(
-    vsync: this,
-    duration: Duration(milliseconds: 2200 + widget.asset.hashCode % 600),
-  );
-
+class _IllustratedStickerState extends State<IllustratedSticker> with StickerMotion {
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
-      _clock.stop();
-    } else if (!_clock.isAnimating) {
-      _clock.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _clock.dispose();
-    super.dispose();
-  }
+  late final Duration cycle = Duration(milliseconds: 2200 + widget.asset.hashCode % 600);
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: SizedBox.square(
       dimension: widget.size,
       child: AnimatedBuilder(
-        animation: _clock,
+        animation: phase,
         builder: (context, child) {
-          final phase = _clock.value * 2 * math.pi;
-          final hop = math.sin(phase).abs();
+          final angle = phase.value * 2 * math.pi;
+          final hop = math.sin(angle).abs();
           return Transform(
             alignment: Alignment.bottomCenter,
             transform: Matrix4.identity()
               ..translateByDouble(0, -hop * widget.size * 0.035, 0, 1)
-              ..rotateZ(math.sin(phase * 0.5) * 0.035)
+              ..rotateZ(math.sin(angle * 0.5) * 0.035)
               ..scaleByDouble(1 + (1 - hop) * 0.015, 1 - (1 - hop) * 0.02, 1, 1),
             child: child,
           );
@@ -157,7 +127,7 @@ class _LivePainter extends CustomPainter {
 
   final LiveLook look;
   final String caption;
-  final Animation<double> clock;
+  final ValueNotifier<double> clock;
 
   static const _outline = Color(0xFF0B0F17);
   static const _confetti = [Color(0xFFFF2A6D), Color(0xFF00E5FF), Color(0xFFFFE600), Color(0xFF05FFA1), Color(0xFFBD00FF), Color(0xFFFF8A00)];

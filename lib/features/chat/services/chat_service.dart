@@ -113,7 +113,23 @@ class ChatService {
   Stream<String> get readElsewhere => _readElsewhere.stream;
   Stream<(String, ChatMessage)> get incoming => _incoming.stream;
   bool get connected => _transport.isConnected;
-  Map<String, List<ChatMessage>> get conversations => {for (final entry in _conversations.entries) entry.key: List.unmodifiable(entry.value)};
+  Map<String, List<ChatMessage>> get conversations => {for (final entry in _conversations.entries) entry.key: _published(entry.key, entry.value)};
+  final Map<String, List<ChatMessage>> _lastPublished = {};
+
+  List<ChatMessage> _published(String peerId, List<ChatMessage> messages) {
+    final last = _lastPublished[peerId];
+    if (last != null && _sameMessages(last, messages)) return last;
+    return _lastPublished[peerId] = List.unmodifiable(messages);
+  }
+
+  static bool _sameMessages(List<ChatMessage> a, List<ChatMessage> b) {
+    if (a.length != b.length) return false;
+    for (var i = a.length - 1; i >= 0; i--) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
   Map<String, PresenceStatus> get presence => Map.unmodifiable(_presence);
   Map<String, int> get unread => Map.unmodifiable(_unread);
   Map<String, Profile> get profiles => Map.unmodifiable(_profiles);
