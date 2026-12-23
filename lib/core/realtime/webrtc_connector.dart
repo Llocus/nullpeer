@@ -121,6 +121,7 @@ class _WebRtcSession implements PeerSession {
     await gathered.future.timeout(_gatherTimeout, onTimeout: () {});
     quiet?.cancel();
     _settle = null;
+    if (_closed) throw const PeerSessionException('closed');
     final sdp = await localSdp(_connection);
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
     return CandidateFilter.sdp(sdp);
@@ -139,6 +140,7 @@ class _WebRtcSession implements PeerSession {
 
   Future<String> _describe(RTCSessionDescription description) async {
     await _connection.setLocalDescription(description);
+    if (_closed) throw const PeerSessionException('closed');
     if (!_trickle) return _localDescription();
     final sdp = await localSdp(_connection);
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
