@@ -24,6 +24,7 @@ abstract interface class PeerChannel {
   bool get isOpen;
   int get bufferedAmount;
   Future<int> queued();
+  Future<bool?> relayed();
   void sendText(String text);
   void sendBinary(Uint8List bytes);
   Future<void> close();

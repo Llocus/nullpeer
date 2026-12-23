@@ -174,6 +174,10 @@ class LoopbackChannel implements PeerChannel {
   bool get isOpen => !_closed.isCompleted && _peer != null;
 
   int buffered = 0;
+  bool relay = false;
+
+  @override
+  Future<bool?> relayed() async => relay;
 
   @override
   int get bufferedAmount => buffered;
