@@ -91,6 +91,8 @@ void main() {
     TestUser user, {
     bool metered = false,
     Duration? connectTimeout,
+    Duration? responsiveConnectTimeout,
+    Duration? fallbackAfter,
     Duration? quietBase,
     Duration? replyTimeout,
     Duration? probeTimeout,
@@ -116,6 +118,8 @@ void main() {
       probeTimeout: probeTimeout ?? const Duration(milliseconds: 300),
       watchEvery: watchEvery ?? const Duration(milliseconds: 100),
       connectTimeout: connectTimeout ?? const Duration(seconds: 30),
+      responsiveConnectTimeout: responsiveConnectTimeout ?? const Duration(seconds: 12),
+      fallbackAfter: fallbackAfter ?? const Duration(seconds: 4),
       quietBase: quietBase ?? const Duration(seconds: 20),
       quietMax: quietMax ?? const Duration(minutes: 10),
       quietMaxIdle: quietMaxIdle ?? const Duration(hours: 1),
@@ -245,6 +249,65 @@ void main() {
     expect(jsonEncode([for (final event in frames) event.payload]), isNot(contains('through the server')));
     expect(a.transport.openDevices('bob'), isEmpty);
     expect(a.transport.diagnostics().singleWhere((link) => link.userId == 'bob').route, LinkRoute.server);
+  });
+
+  ChatService retrying(Peer owner) => ChatService(
+    userId: owner.user.id,
+    transport: owner.transport,
+    keys: KeyDirectory(directory.client(), ownerId: owner.user.id),
+    cipher: MessageCipher(userId: owner.user.id, identity: owner.user.identity),
+    history: MemoryChatHistory(),
+    linkOpen: owner.transport.canDeliver,
+    wake: owner.transport.wake,
+    retryEvery: const Duration(milliseconds: 300),
+  );
+
+  for (final sender in ['alice', 'bob']) {
+    test('attempts that keep starting over never leave a message from $sender waiting', () async {
+      network.blocked = true;
+      Peer patient(TestUser user) => peer(user, responsiveConnectTimeout: const Duration(milliseconds: 200), fallbackAfter: const Duration(milliseconds: 600));
+      final chats = {'alice': retrying(patient(alice)), 'bob': retrying(patient(bob))};
+      for (final chat in chats.values) {
+        await chat.start();
+      }
+      final other = sender == 'alice' ? 'bob' : 'alice';
+      await chats[sender]!.send(other, 'still here');
+      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      while (DateTime.now().isBefore(deadline) && chats[sender]!.conversations[other]!.single.status != DeliveryStatus.delivered) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(chats[other]!.conversations[sender]?.map((message) => message.text), ['still here']);
+      expect(chats[sender]!.conversations[other]!.single.status, DeliveryStatus.delivered);
+    });
+  }
+
+  test('a message written while an open link has gone quiet arrives through the server, once', () async {
+    final a = peer(
+      alice,
+      fallbackAfter: const Duration(milliseconds: 500),
+      replyTimeout: const Duration(seconds: 20),
+      restartAfter: const Duration(seconds: 20),
+    );
+    final b = peer(bob, fallbackAfter: const Duration(milliseconds: 500), replyTimeout: const Duration(seconds: 20), restartAfter: const Duration(seconds: 20));
+    final aliceChat = retrying(a);
+    final bobChat = retrying(b);
+    await aliceChat.start();
+    await bobChat.start();
+    await aliceChat.send('bob', 'first');
+    for (var round = 0; round < 40 && aliceChat.conversations['bob']!.single.status != DeliveryStatus.delivered; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    network
+      ..restartsFail = true
+      ..blocked = true
+      ..losePaths();
+    await aliceChat.send('bob', 'second');
+    for (var round = 0; round < 60 && (bobChat.conversations['alice']?.length ?? 0) < 2; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(bobChat.conversations['alice']!.map((message) => message.text), ['first', 'second']);
+    expect(aliceChat.conversations['bob']!.last.status, DeliveryStatus.delivered);
   });
 
   test('a link going through the relay is shown as such and tries to become direct', () async {

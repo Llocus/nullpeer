@@ -16,6 +16,9 @@ Future<String> writeTemporary(String name, List<int> bytes, {String mime = ''}) 
 }
 
 Future<void> deleteTemporary(String path) async {
-  final file = File(path);
-  if (await file.exists()) await file.delete();
+  try {
+    await File(path).delete();
+  } on PathNotFoundException {
+    return;
+  }
 }

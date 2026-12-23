@@ -202,6 +202,9 @@ void main() {
     await settle();
     expect(shrink.inputs, hasLength(1));
     expect(sent.single.$2.length, 1 << 20);
+    for (var round = 0; round < 100 && compact.existsSync(); round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
     expect(compact.existsSync(), isFalse);
   });
 
