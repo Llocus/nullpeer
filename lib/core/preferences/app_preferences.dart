@@ -107,6 +107,10 @@ class AppPreferences {
 
   Future<void> setAutoDownloadOnMobileData(String userId, bool value) => _preferences.setBool(_userKey(userId, 'auto_download_mobile_data'), value);
 
+  bool saveToGallery(String userId) => _preferences.getBool(_userKey(userId, 'save_to_gallery')) ?? true;
+
+  Future<void> setSaveToGallery(String userId, bool value) => _preferences.setBool(_userKey(userId, 'save_to_gallery'), value);
+
   int autoDownloadLimitMb(String userId) => _preferences.getInt(_userKey(userId, 'auto_download_limit_mb')) ?? 15;
 
   Future<void> setAutoDownloadLimitMb(String userId, int value) => _preferences.setInt(_userKey(userId, 'auto_download_limit_mb'), value);

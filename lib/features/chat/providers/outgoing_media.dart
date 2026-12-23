@@ -5,6 +5,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/files/phone_gallery.dart';
 import '../../../core/files/file_io_stream.dart';
 import '../../../core/files/temporary_file.dart';
 import '../../../core/video/video_shrink.dart';
@@ -270,12 +271,22 @@ class OutgoingMediaController extends Notifier<Map<String, List<OutgoingMedia>>>
       await send(job.peerId, prepared, caption: job.caption, replyTo: job.replyTo, viewOnce: job.viewOnce);
       _jobs.remove(job.id);
       _remove(job.id);
+      await _keepCaptured(job);
     } on Object catch (error) {
       _update(job.id, (item) => item.copyWith(stage: OutgoingStage.failed, error: error));
     } finally {
       final path = temporary();
       if (path != null) unawaited(deleteTemporary(path));
     }
+  }
+
+  Future<void> _keepCaptured(_Job job) async {
+    final path = kIsWeb ? '' : job.file.path;
+    if (!PhoneGallery.takeCaptured(path) || job.viewOnce || !ref.read(chatControllerProvider.notifier).galleryAllowed(job.peerId)) return;
+    final mime = PreparedFile.mimeOf(job.file.name);
+    if (!PhoneGallery.accepts(mime)) return;
+    final at = DateTime.now();
+    await const PhoneGallery().save(path, name: PhoneGallery.nameFor('${at.millisecondsSinceEpoch}', mime, at), mime: mime, at: at);
   }
 
   Future<PreparedFile> _prepare(_Job job, void Function(String path) temporary) async {
@@ -305,14 +316,14 @@ class OutgoingMediaController extends Notifier<Map<String, List<OutgoingMedia>>>
         }
         _update(job.id, (item) => item.copyWith(stage: OutgoingStage.preparing));
       }
-      _check(await getDiskFileLength(source), mime);
+      _check(await getDiskFileLength(source));
       final candidate = await PreparedFile.preparePath(source, file.name);
       final details = await VideoProbe(videoShrink).probe(source);
       if (details != null && details.preview.isNotEmpty) _update(job.id, (item) => item.copyWith(thumbnail: base64Decode(details.preview)));
       return details == null ? candidate : candidate.withVideo(details);
     }
     if (mime.startsWith('image/')) {
-      _check(await file.length(), mime);
+      _check(await file.length());
       if (!job.document) {
         final warmed = await _takeWarm(path, job.quality)?.photo?.then<(Uint8List, PreparedFile)?>((value) => value, onError: (Object _) => null);
         final (bytes, prepared) = warmed ?? await _photo(file, job.quality);
@@ -324,15 +335,15 @@ class OutgoingMediaController extends Notifier<Map<String, List<OutgoingMedia>>>
       return PreparedFile.prepare(bytes, file.name, asImage: false, quality: MediaQuality.original);
     }
     if (onDisk) {
-      _check(await getDiskFileLength(path), mime);
+      _check(await getDiskFileLength(path));
       return PreparedFile.preparePath(path, file.name);
     }
-    _check(await file.length(), mime);
+    _check(await file.length());
     return PreparedFile.prepare(await file.readAsBytes(), file.name);
   }
 
-  static void _check(int length, String mime) {
-    if (length > Attachment.limitFor(mime)) throw const MediaException('ERR_FILE_TOO_LARGE');
+  static void _check(int length) {
+    if (length > Attachment.limit) throw const MediaException('ERR_FILE_TOO_LARGE');
   }
 }
 

@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/api_client.dart';
 import '../../../core/files/file_export.dart';
 import '../../../core/files/file_io_stream.dart';
+import '../../../core/files/phone_gallery.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/audio/media_effects.dart';
 import '../../../core/audio/voice_effects.dart';
@@ -41,9 +42,9 @@ String formatBytes(int bytes) {
 String mediaError(Object error) => switch (error) {
   ApiException(errorCode: final code) => txError(code),
   MediaException(code: 'ERR_FILE_TOO_LARGE') => tx(
-    en: 'The file is too large: up to 512 MB for audio and video, 64 MB for other files.',
-    pt: 'O arquivo é grande demais: até 512 MB para áudio e vídeo, 64 MB para os demais.',
-    es: 'El archivo es demasiado grande: hasta 512 MB para audio y video, 64 MB para los demás.',
+    en: 'The file is too large to send this way: up to 64 MB for view once and stories, 512 MB in the browser.',
+    pt: 'O arquivo é grande demais para este envio: até 64 MB em visualização única e status, 512 MB no navegador.',
+    es: 'El archivo es demasiado grande para este envío: hasta 64 MB en ver una vez y estados, 512 MB en el navegador.',
   ),
   MediaException(code: 'ERR_MEDIA_UNAVAILABLE') => tx(
     en: 'Available when the sender is online.',
@@ -212,9 +213,9 @@ Future<List<PreparedFile>> pickAttachments(BuildContext context, AttachmentSourc
 Future<List<PreparedFile>> prepareAttachments(List<XFile> files, {AttachmentSource source = AttachmentSource.gallery}) async {
   final prepared = <PreparedFile>[];
   for (final file in files.take(10)) {
-    if (await file.length() > Attachment.limitFor(PreparedFile.mimeOf(file.name))) throw const MediaException('ERR_FILE_TOO_LARGE');
-    final candidate = source == AttachmentSource.document && file.path.isNotEmpty && supportsDiskStreaming
-        ? await PreparedFile.preparePath(file.path, file.name)
+    if (await file.length() > Attachment.limit) throw const MediaException('ERR_FILE_TOO_LARGE');
+    final candidate = file.path.isNotEmpty && supportsDiskStreaming
+        ? await PreparedFile.preparePath(file.path, file.name, asImage: source != AttachmentSource.document)
         : await PreparedFile.prepare(await file.readAsBytes(), file.name, asImage: source != AttachmentSource.document);
     final details = candidate.isVideo ? await const VideoProbe().probe(file.path) : null;
     prepared.add(details == null ? candidate : candidate.withVideo(details));
@@ -239,7 +240,10 @@ Future<List<XFile>> _capture(BuildContext context) async {
   final result = await CameraCaptureDialog.show(context);
   if (result == null) return const [];
   final file = result.file;
-  if (file != null) return [XFile(file.path, name: result.fileName)];
+  if (file != null) {
+    PhoneGallery.captured(file.path);
+    return [XFile(file.path, name: result.fileName)];
+  }
   final bytes = result.bytes;
   return bytes == null ? const [] : [XFile.fromData(bytes, name: result.fileName)];
 }
@@ -337,20 +341,18 @@ Future<List<XFile>> _pickGallery(BuildContext context) async {
   return result.files.map((f) => XFile(f.path)).toList();
 }
 
+Future<String> _writeAttachment(MediaService media, Attachment attachment, List<String> holders) async {
+  if (!supportsDiskStreaming || !attachment.streamed) return saveFile(attachment.name, await media.download(attachment, holders: holders));
+  final path = await prepareDownloadPath(attachment.name);
+  await media.saveToFile(attachment, path, holders: holders);
+  return path;
+}
+
 Future<void> saveAttachment(BuildContext context, WidgetRef ref, Attachment attachment, {List<String>? holders}) async {
   final messenger = ScaffoldMessenger.of(context);
   final sources = holders ?? BlobHolders.of(context);
   try {
-    final media = ref.read(mediaServiceProvider);
-    final String path;
-    if (supportsDiskStreaming && attachment.streamed) {
-      final destPath = await prepareDownloadPath(attachment.name);
-      await media.saveToFile(attachment, destPath, holders: sources);
-      path = destPath;
-    } else {
-      final bytes = await media.download(attachment, holders: sources);
-      path = await saveFile(attachment.name, bytes);
-    }
+    final path = await _writeAttachment(ref.read(mediaServiceProvider), attachment, sources);
     messenger.showSnackBar(
       SnackBar(
         content: Text(tx(en: 'Saved to $path', pt: 'Salvo em $path', es: 'Guardado en $path')),
@@ -607,8 +609,7 @@ class _DocumentCardState extends ConsumerState<_DocumentCard> {
     try {
       final media = ref.read(mediaServiceProvider);
       final sources = BlobHolders.of(context);
-      final bytes = await media.download(widget.attachment, holders: sources);
-      final path = await saveFile(widget.attachment.name, bytes);
+      final path = await _writeAttachment(media, widget.attachment, sources);
       if (mounted) {
         await openDocumentInApp(context, path: path, name: widget.attachment.name);
       }
@@ -654,8 +655,19 @@ class _DocumentCardState extends ConsumerState<_DocumentCard> {
             ),
             _busy
                 ? Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan)),
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: StreamBuilder<void>(
+                        stream: ref.read(mediaServiceProvider).downloadChanges,
+                        builder: (context, _) => CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: AppColors.neonCyan,
+                          value: ref.read(mediaServiceProvider).progressOf(widget.attachment),
+                        ),
+                      ),
+                    ),
                   )
                 : IconButton(
                     key: ValueKey('attachment_save_${widget.attachment.blobId}'),

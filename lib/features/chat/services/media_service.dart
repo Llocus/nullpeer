@@ -323,9 +323,17 @@ class MediaService {
 
   static const maxDownloadEntries = 200;
 
+  void Function(Attachment attachment)? onArrived;
+  final Set<String> _arrived = {};
+
   Stream<void> get downloadChanges => _downloadChanges.stream;
 
   List<DownloadEntry> get downloads => _downloads.values.toList().reversed.toList();
+
+  double? progressOf(Attachment attachment) {
+    final entry = _downloads[attachment.blobId];
+    return entry == null || entry.state != DownloadState.downloading || entry.received <= 0 ? null : entry.progress;
+  }
 
   void _downloadsChanged() {
     if (!_downloadChanges.isClosed) _downloadChanges.add(null);
@@ -432,9 +440,7 @@ class MediaService {
         ];
         final sealing = kIsWeb ? _sealHashes((key, first, segments, plains)) : _sealApart((key, first, segments, plains));
         pending.add(sealing.then((value) => hashes.setAll(first * SegmentedMedia.hashLength, value)));
-        for (var index = first; index < last; index++) {
-          await vault.putSegment(blobId, index, plains[index - first]);
-        }
+        await Future.wait([for (var index = first; index < last; index++) vault.putSegment(blobId, index, plains[index - first])]);
         if (pending.length >= uploadCores) await pending.removeAt(0);
       }
       await Future.wait(pending);
@@ -460,10 +466,7 @@ class MediaService {
 
   Future<void> saveToFile(Attachment attachment, String destinationPath, {Iterable<String> holders = const []}) async {
     if (attachment.streamed) {
-      final total = SegmentedMedia.count(attachment.size);
-      for (var from = 0; from < total; from += BlobExchange.maxSegmentsPerRequest * 2) {
-        await ensureSegments(attachment, holders, from, from + BlobExchange.maxSegmentsPerRequest * 2);
-      }
+      await fetchAll(attachment, holders);
     } else {
       await download(attachment, holders: holders);
     }
@@ -560,6 +563,7 @@ class MediaService {
         entry.received = (state.available * SegmentedMedia.segmentSize).clamp(0, attachment.size);
         _downloadsChanged();
       }
+      if (state != null && state.complete && _arrived.add(attachment.blobId)) onArrived?.call(attachment);
       return true;
     } on Exception {
       return false;
@@ -577,7 +581,31 @@ class MediaService {
     return StreamedMedia._(this, attachment, holders.toList());
   }
 
-  Future<Uint8List> _loadStreamed(Attachment attachment, Iterable<String> holders, DownloadEntry entry) async {
+  final Map<String, Future<void>> _fetches = {};
+
+  Future<void> fetchAll(Attachment attachment, Iterable<String> holders) => _fetches[attachment.blobId] ??=
+      () async {
+        if (await vault.contains(attachment.blobId)) return;
+        final entry = _track(attachment, holders);
+        await _fetchStreamed(attachment, holders, entry);
+        entry
+          ..state = DownloadState.done
+          ..received = attachment.size;
+        _downloadsChanged();
+      }().whenComplete(() {
+        _fetches.remove(attachment.blobId);
+      });
+
+  Future<Uint8List> _loadStreamed(Attachment attachment, Iterable<String> holders) async {
+    if (attachment.size > Attachment.maxInMemory) throw const MediaException('ERR_FILE_TOO_LARGE');
+    await fetchAll(attachment, holders);
+    final plain = await vault.plaintext(attachment.blobId);
+    if (plain == null || plain.length != attachment.size) throw const MediaException('ERR_MEDIA_UNAVAILABLE');
+    _remember(attachment.blobId, plain);
+    return plain;
+  }
+
+  Future<void> _fetchStreamed(Attachment attachment, Iterable<String> holders, DownloadEntry entry) async {
     _exchange?.resume(attachment.blobId);
     final total = SegmentedMedia.count(attachment.size);
     final window = (await _exchange?.profile())?.window ?? BlobExchange.maxSegmentsPerRequest * 2;
@@ -589,14 +617,6 @@ class MediaService {
         ahead = from + window < total ? ensureSegments(attachment, holders, from + window, from + window * 2) : null;
         await current;
       }
-      final plain = await vault.plaintext(attachment.blobId);
-      if (plain == null || plain.length != attachment.size) throw const MediaException('ERR_MEDIA_UNAVAILABLE');
-      entry
-        ..state = DownloadState.done
-        ..received = attachment.size;
-      _downloadsChanged();
-      _remember(attachment.blobId, plain);
-      return plain;
     } on MediaException catch (error) {
       ahead?.ignore();
       if (entry.state == DownloadState.cancelled) throw const MediaException('ERR_MEDIA_CANCELLED');
@@ -665,7 +685,7 @@ class MediaService {
     };
     final profile = await _exchange?.profile();
     if (profile != null && profile.prefetches(category, attachment.size)) {
-      await download(attachment, holders: holders).then<void>((_) {}, onError: (Object _) {});
+      await (attachment.streamed ? fetchAll(attachment, holders) : download(attachment, holders: holders)).then<void>((_) {}, onError: (Object _) {});
       return;
     }
     if (!shouldAutoDownload(
@@ -678,7 +698,7 @@ class MediaService {
       return;
     }
     if (!_autoDownloadOnMobileData && await NetworkCost.metered()) return;
-    await download(attachment, holders: holders).then<void>((_) {}, onError: (Object _) {});
+    await (attachment.streamed ? fetchAll(attachment, holders) : download(attachment, holders: holders)).then<void>((_) {}, onError: (Object _) {});
   }
 
   String _autoDownloadMode = 'never';
@@ -731,7 +751,7 @@ class MediaService {
       _remember(attachment.blobId, stored);
       return stored;
     }
-    if (attachment.streamed) return _loadStreamed(attachment, holders, _track(attachment, holders));
+    if (attachment.streamed) return _loadStreamed(attachment, holders);
     final old = await legacy?.get(attachment.blobId);
     if (old != null && _matches(attachment, old)) {
       final plain = await _open(attachment, old);
@@ -771,7 +791,10 @@ class MediaService {
       ..state = DownloadState.done
       ..received = attachment.size;
     _downloadsChanged();
-    if (persist) await _keep(attachment, sealed, plain);
+    if (persist) {
+      await _keep(attachment, sealed, plain);
+      onArrived?.call(attachment);
+    }
     _remember(attachment.blobId, plain);
     return plain;
   }

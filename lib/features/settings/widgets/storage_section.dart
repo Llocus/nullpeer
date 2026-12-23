@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/files/file_export.dart';
+import '../../../core/files/phone_gallery.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/preferences/app_preferences.dart';
 import '../../../core/preferences/preferences_provider.dart';
@@ -426,6 +427,29 @@ class _StorageSectionState extends ConsumerState<StorageSection> {
             ],
           ),
         ],
+        if (PhoneGallery.available)
+          SwitchListTile(
+            key: const ValueKey('save_to_gallery'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: preferences.saveToGallery(userId),
+            onChanged: (value) async {
+              await preferences.setSaveToGallery(userId, value);
+              if (mounted) setState(() {});
+            },
+            title: Text(
+              tx(en: 'Show photos and videos in the gallery', pt: 'Mostrar fotos e vídeos na galeria', es: 'Mostrar fotos y videos en la galería'),
+              style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
+            ),
+            subtitle: Text(
+              tx(
+                en: 'View once and disappearing chats are never saved.',
+                pt: 'Visualização única e conversas temporárias nunca são salvas.',
+                es: 'Ver una vez y los chats temporales nunca se guardan.',
+              ),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+            ),
+          ),
         if (mode != DownloadMode.never && !kIsWeb && defaultTargetPlatform == TargetPlatform.android)
           SwitchListTile(
             key: const ValueKey('auto_download_mobile_data'),

@@ -288,9 +288,7 @@ abstract final class HistoryArchive {
       conversations[peerId] = [
         for (final item in messages)
           if (item is Map<String, dynamic>)
-            if (ChatMessage.fromJson(item) case final message?
-                when message.text.length <= 8000 && (message.attachment == null || message.attachment!.size <= Attachment.maxSize))
-              message,
+            if (ChatMessage.fromJson(item) case final message? when message.text.length <= 8000) message,
       ];
     }
     final nicknames = json['nicknames'];

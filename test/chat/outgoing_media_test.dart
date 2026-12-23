@@ -127,7 +127,7 @@ void main() {
     expect(original.existsSync(), isTrue);
   });
 
-  test('a video too large to send is accepted when compression brings it under the limit', () async {
+  test('a video of any size is sent, compressed when possible and whole when not', () async {
     final original = File('${folder.path}/long.mp4');
     original.openSync(mode: FileMode.write)
       ..setPositionSync(600 << 20)
@@ -142,7 +142,8 @@ void main() {
     controller.videoShrink = FakeShrink(null);
     controller.send('bob', [XFile(original.path, name: 'long.mp4')]);
     await settle();
-    expect(container.read(outgoingMediaProvider)['bob']!.single.stage, OutgoingStage.failed);
+    expect(sent.last.$2.length, (600 << 20) + 1);
+    expect(sent.last.$2.bytes, isEmpty);
   });
 
   test('a video picked ahead of sending is compressed once and that copy is sent', () async {

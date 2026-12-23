@@ -23,10 +23,10 @@ class _FileBlobStore implements BlobStore {
   }
 
   @override
-  Future<void> put(String id, Uint8List bytes) async {
+  Future<void> put(String id, Uint8List bytes, {bool durable = true}) async {
     final file = await _file(id);
     final temporary = File('${file.path}.tmp');
-    await temporary.writeAsBytes(bytes, flush: true);
+    await temporary.writeAsBytes(bytes, flush: durable);
     await temporary.rename(file.path);
   }
 

@@ -229,7 +229,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
           text = item.text ?? '';
           continue;
         }
-        if (await getDiskFileLength(path) > Attachment.limitFor(PreparedFile.mimeOf(item.name))) throw const MediaException('ERR_FILE_TOO_LARGE');
+        if (await getDiskFileLength(path) > Attachment.limit) throw const MediaException('ERR_FILE_TOO_LARGE');
         final file = await PreparedFile.preparePath(path, item.name);
         final details = file.isVideo ? await const VideoProbe().probe(path) : null;
         files.add(details == null ? file : file.withVideo(details));
