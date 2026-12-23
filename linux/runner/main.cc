@@ -1,6 +1,7 @@
 #include <dlfcn.h>
 #include <gio/gio.h>
 
+#include "memory_return.h"
 #include "my_application.h"
 
 static void load_mpv() {
@@ -24,6 +25,7 @@ static void prefer_system_file_dialog() {
 }
 
 int main(int argc, char** argv) {
+  keep_memory_small();
   load_mpv();
   prefer_system_file_dialog();
   g_autoptr(MyApplication) app = my_application_new();
