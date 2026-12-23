@@ -38,7 +38,7 @@ class _IndexedBlobStore implements BlobStore {
   JSString _key(String id) => '$_userId/$id'.toJS;
 
   @override
-  Future<void> put(String id, Uint8List bytes) async {
+  Future<void> put(String id, Uint8List bytes, {bool durable = true}) async {
     await _complete<JSAny?>((await _store('readwrite')).put(bytes.toJS, _key(id)));
   }
 

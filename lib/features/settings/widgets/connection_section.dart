@@ -16,6 +16,7 @@ class ConnectionSection extends ConsumerStatefulWidget {
 
   static String routeLabel(LinkRoute route) => switch (route) {
     LinkRoute.direct => tx(en: 'Direct', pt: 'Direto', es: 'Directo'),
+    LinkRoute.relayed => tx(en: 'Relayed (slower)', pt: 'Intermediado (mais lento)', es: 'Retransmitido (más lento)'),
     LinkRoute.connecting => tx(en: 'Connecting', pt: 'Conectando', es: 'Conectando'),
     LinkRoute.server => tx(en: 'Through the server', pt: 'Pelo servidor', es: 'Por el servidor'),
     LinkRoute.failing => tx(en: 'Unreachable', pt: 'Sem conexão', es: 'Sin conexión'),
@@ -24,7 +25,7 @@ class ConnectionSection extends ConsumerStatefulWidget {
 
   static Color routeColor(LinkRoute route) => switch (route) {
     LinkRoute.direct => AppColors.neonGreen,
-    LinkRoute.server => AppColors.statusAway,
+    LinkRoute.relayed || LinkRoute.server => AppColors.statusAway,
     LinkRoute.failing => AppColors.neonRed,
     LinkRoute.connecting || LinkRoute.idle => AppColors.textMuted,
   };

@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/files/temporary_file.dart';
+import '../../../core/files/phone_gallery.dart';
 import '../../../core/platform/desktop_window.dart';
 import '../../../core/api_client.dart';
 import '../../../core/app_navigator.dart';
@@ -51,6 +53,7 @@ import '../models/contact_settings.dart';
 import '../models/message_content.dart';
 import '../models/presence.dart';
 import '../../media/services/transfer_profile.dart';
+import 'outgoing_media.dart';
 import '../services/blob_exchange.dart';
 import '../services/chat_history.dart';
 import '../services/chat_service.dart';
@@ -291,6 +294,7 @@ class ChatController extends Notifier<ChatState> {
     final exchange = BlobExchange(transport, ref.read(mediaVaultProvider));
     media.transferLevel = TransferLevel.fromString(ref.read(appPreferencesProvider).mediaTransferLevel(_userId));
     media.attach(exchange);
+    if (PhoneGallery.available) media.onArrived = (attachment) => unawaited(_addToGallery(attachment));
     final service = ChatService(
       userId: session.userId,
       transport: transport,
@@ -429,6 +433,7 @@ class ChatController extends Notifier<ChatState> {
         }),
       );
     await service.start();
+    unawaited(ref.read(outgoingMediaProvider.notifier).resume(session.userId, EncryptedJsonStore('outgoing', session.userId)));
     await stories.start();
     _stories = stories;
     if (!_storyServices.isClosed) _storyServices.add(stories);
@@ -773,7 +778,8 @@ class ChatController extends Notifier<ChatState> {
 
   Future<void> sendFile(String peerId, PreparedFile file, {String caption = '', ReplyReference? replyTo, bool viewOnce = false}) async {
     final attachment = await ref.read(mediaServiceProvider).upload(file, allowStreaming: !viewOnce);
-    await send(peerId, caption, attachment: attachment, replyTo: replyTo, viewOnce: viewOnce);
+    final sent = await _service?.send(peerId, caption, attachment: attachment, replyTo: replyTo, viewOnce: viewOnce);
+    if (sent == null) throw const MediaException('ERR_SEND_FAILED');
   }
 
   Future<void> retry(String peerId, String messageId) async => _service?.retry(peerId, messageId);
@@ -792,6 +798,29 @@ class ChatController extends Notifier<ChatState> {
   }
 
   String? get activeConversation => _service?.activeConversation;
+
+  static bool belongsInGallery(ChatMessage message, {required bool disappearing}) {
+    final attachment = message.attachment;
+    if (attachment == null || disappearing || message.deleted || message.viewOnce || message.content != null) return false;
+    return (attachment.isImage || attachment.mime.startsWith('video/')) && PhoneGallery.accepts(attachment.mime);
+  }
+
+  bool galleryAllowed(String peerId) => ref.read(appPreferencesProvider).saveToGallery(_userId) && (_service?.ephemeralTimers[peerId] ?? 0) == 0;
+
+  Future<void> _addToGallery(Attachment attachment) async {
+    final found = _service?.holding(attachment.blobId);
+    if (found == null || !galleryAllowed(found.$1) || !belongsInGallery(found.$2, disappearing: false)) return;
+    final path = await temporaryPath('gallery-${attachment.blobId}');
+    try {
+      if (!await ref.read(mediaVaultProvider).assembleToFile(attachment.blobId, path)) return;
+      final at = found.$2.date;
+      await const PhoneGallery().save(path, name: PhoneGallery.nameFor(attachment.blobId, attachment.mime, at), mime: attachment.mime, at: at);
+    } on Exception {
+      return;
+    } finally {
+      await deleteTemporary(path);
+    }
+  }
 
   void _alert(String peerId, ChatMessage message) {
     final service = _service;

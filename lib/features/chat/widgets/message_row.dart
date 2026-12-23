@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -8,9 +10,11 @@ import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/app_avatar.dart';
 import '../models/chat_message.dart';
+import '../models/photo_grouping.dart';
 import '../models/message_content.dart';
 import '../utils/chat_time.dart';
 import 'attachments.dart';
+import 'copy_image.dart';
 import 'confirm_link.dart';
 import 'expressive_messages.dart';
 import 'chat_backdrop.dart';
@@ -97,6 +101,29 @@ Future<void> showFullEmojiPicker(BuildContext context, ValueChanged<String> onPi
   );
 }
 
+class DateHeader extends StatelessWidget {
+  const DateHeader({super.key, required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 8),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.dialogBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(
+        ChatTime.dateHeader(date),
+        style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
+}
+
 class MessageRow extends StatefulWidget {
   const MessageRow({
     super.key,
@@ -116,6 +143,7 @@ class MessageRow extends StatefulWidget {
     this.spacing = 12.0,
     this.avatar = true,
     this.compact = false,
+    this.stickerSize = StickerMessage.defaultSize,
   });
 
   final ChatMessage message;
@@ -133,6 +161,7 @@ class MessageRow extends StatefulWidget {
   final List<ChatMessage>? photos;
   final bool avatar;
   final bool compact;
+  final double stickerSize;
   final double spacing;
 
   static const _nameColors = [
@@ -153,6 +182,7 @@ class MessageRow extends StatefulWidget {
 }
 
 class _MessageRowState extends State<MessageRow> {
+  final _pressedImage = PressedImage();
   bool _hovering = false;
   bool _reactionPill = false;
   final _pillLink = LayerLink();
@@ -186,9 +216,18 @@ class _MessageRowState extends State<MessageRow> {
     ),
   );
 
-  List<(String, IconData, String, VoidCallback?, bool)> get _entries => [
+  List<(String, IconData, String, VoidCallback?, bool)> _entries([ImageLoader? image]) => [
     if (_actions.onReply != null) ('reply', Icons.reply_rounded, tx(en: 'Reply', pt: 'Responder', es: 'Responder'), _actions.onReply!, false),
-    if (_actions.onCopy != null) ('copy', Icons.content_copy_rounded, tx(en: 'Copy', pt: 'Copiar', es: 'Copiar'), _actions.onCopy!, false),
+    if (image != null)
+      ('copy_image', Icons.content_copy_rounded, tx(en: 'Copy', pt: 'Copiar', es: 'Copiar'), () => unawaited(copyImage(context, image)), false),
+    if (_actions.onCopy != null)
+      (
+        'copy',
+        image == null ? Icons.content_copy_rounded : Icons.text_fields_rounded,
+        image == null ? tx(en: 'Copy', pt: 'Copiar', es: 'Copiar') : tx(en: 'Copy text', pt: 'Copiar texto', es: 'Copiar texto'),
+        _actions.onCopy!,
+        false,
+      ),
     if (_actions.onSaveSticker != null)
       (
         'save_sticker',
@@ -216,7 +255,7 @@ class _MessageRowState extends State<MessageRow> {
 
   Future<void> _contextMenu(Offset position) async {
     final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final entries = _entries;
+    final entries = _entries(_pressedImage.current);
     final selected = await showMenu<String>(
       context: context,
       position: RelativeRect.fromRect(position & const Size(1, 1), Offset.zero & overlay.size),
@@ -235,7 +274,7 @@ class _MessageRowState extends State<MessageRow> {
   Future<void> _mobileSheet() async {
     await HapticFeedback.mediumImpact();
     if (!mounted) return;
-    final entries = _entries;
+    final entries = _entries();
     final react = _actions.onReact;
     final chosen = await showModalBottomSheet<VoidCallback>(
       context: context,
@@ -565,23 +604,7 @@ class _MessageRowState extends State<MessageRow> {
   Widget build(BuildContext context) {
     final message = widget.message;
     final mine = widget.mine;
-    final dateHeader = widget.showDate
-        ? Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.dialogBackground,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Text(
-                ChatTime.dateHeader(message.date),
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-            ),
-          )
-        : null;
+    final dateHeader = widget.showDate ? DateHeader(date: message.date) : null;
     if (message.deleted) return dateHeader ?? const SizedBox.shrink();
     final maxWidth = (MediaQuery.sizeOf(context).width * 0.45).clamp(280.0, 520.0);
     final content = Column(
@@ -619,7 +642,7 @@ class _MessageRowState extends State<MessageRow> {
         else if (message.content case final StickerContent sticker)
           BlobHolders(
             ids: widget.holders,
-            child: StickerMessage(content: sticker, attachment: message.attachment, onSave: _actions.onSaveSticker),
+            child: StickerMessage(content: sticker, attachment: message.attachment, onSave: _actions.onSaveSticker, size: widget.stickerSize),
           )
         else if (message.content case final GifContent gif)
           BlobHolders(
@@ -655,7 +678,7 @@ class _MessageRowState extends State<MessageRow> {
               const SizedBox(width: 6),
             ],
             Text(ChatTime.clock(message.sentAt), style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-            if (widget.showStatus) ...[const SizedBox(width: 4), _StatusIcon(status: message.status)],
+            if (widget.showStatus) ...[const SizedBox(width: 4), _StatusIcon(status: widget.photos == null ? message.status : groupStatus(widget.photos!))],
           ],
         ),
       ],
@@ -667,32 +690,53 @@ class _MessageRowState extends State<MessageRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!mine && widget.avatar) ...[AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16), const SizedBox(width: 8)],
-        if (mine) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
-        Flexible(child: content),
-        if (!mine) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
+        if (mine && !widget.compact) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
+        Flexible(
+          child: widget.compact
+              ? Stack(
+                  children: [
+                    content,
+                    if (!_touch)
+                      Positioned(
+                        top: 0,
+                        left: mine ? 0 : null,
+                        right: mine ? null : 0,
+                        child: Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
+                      ),
+                  ],
+                )
+              : content,
+        ),
+        if (!mine && !widget.compact) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
         if (mine && widget.avatar) ...[
           const SizedBox(width: 8),
           AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16, backgroundColor: AppColors.neonCyan),
         ],
       ],
     );
-    final body = MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: GestureDetector(
-        onSecondaryTapDown: (details) => _contextMenu(details.globalPosition),
-        onLongPress: _touch ? _mobileSheet : null,
-        child: SwipeToReply(
-          onReply: _actions.onReply,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: EdgeInsets.symmetric(horizontal: 10, vertical: widget.spacing / 2),
-            decoration: BoxDecoration(
-              color: widget.highlighted ? AppColors.neonCyan.withValues(alpha: 0.10) : Colors.transparent,
-              borderRadius: BorderRadius.circular(8),
-              border: widget.highlighted ? Border.all(color: AppColors.neonCyan.withValues(alpha: 0.6)) : null,
+    final body = Listener(
+      onPointerDown: (event) => _pressedImage.settle(event.pointer),
+      child: CopyImageHost(
+        pressed: _pressedImage,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovering = true),
+          onExit: (_) => setState(() => _hovering = false),
+          child: GestureDetector(
+            onSecondaryTapDown: (details) => _contextMenu(details.globalPosition),
+            onLongPress: _touch ? _mobileSheet : null,
+            child: SwipeToReply(
+              onReply: _actions.onReply,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: widget.spacing / 2),
+                decoration: BoxDecoration(
+                  color: widget.highlighted ? AppColors.neonCyan.withValues(alpha: 0.10) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  border: widget.highlighted ? Border.all(color: AppColors.neonCyan.withValues(alpha: 0.6)) : null,
+                ),
+                child: row,
+              ),
             ),
-            child: row,
           ),
         ),
       ),

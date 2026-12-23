@@ -20,7 +20,7 @@ class PeerFrame {
   final Uint8List? binary;
 }
 
-enum LinkRoute { direct, connecting, server, failing, idle }
+enum LinkRoute { direct, relayed, connecting, server, failing, idle }
 
 class LinkReport {
   const LinkReport({required this.userId, required this.deviceId, required this.route, this.rtt, this.failures = 0, this.retryAt});
@@ -55,6 +55,8 @@ class _Link {
   final List<String> outgoing = [];
   Timer? flush;
   Timer? restartTimer;
+  Timer? routeTimer;
+  bool relayed = false;
   bool described = false;
   bool restarting = false;
   DateTime? restartedAt;
@@ -88,6 +90,7 @@ class PeerTransport implements RealtimeTransport {
     this.backgroundCache = const Duration(minutes: 3),
     this.foregroundIdle = const Duration(minutes: 15),
     this.keepAlive = const Duration(seconds: 25),
+    this.routeChecks = const [Duration(seconds: 6), Duration(seconds: 30), Duration(minutes: 2)],
     this.refreshRelay,
   }) {
     _subscriptions
@@ -247,6 +250,7 @@ class PeerTransport implements RealtimeTransport {
   final Duration backgroundCache;
   final Duration foregroundIdle;
   final Duration keepAlive;
+  final List<Duration> routeChecks;
   final void Function()? refreshRelay;
   DateTime? _refreshedAt;
   final Set<String> _trickles = {};
@@ -581,7 +585,7 @@ class PeerTransport implements RealtimeTransport {
       final link = _links[key];
       final quiet = _quiet[key];
       final route = switch (link) {
-        final open? when open.isOpen => LinkRoute.direct,
+        final open? when open.isOpen => open.relayed ? LinkRoute.relayed : LinkRoute.direct,
         _ when _fallbackReady(user, device) => LinkRoute.server,
         _? => LinkRoute.connecting,
         null when quiet != null => LinkRoute.failing,
@@ -850,8 +854,30 @@ class PeerTransport implements RealtimeTransport {
     link.stalls = channel.stalls.listen((_) => _stalled(link));
     link.recoveries = channel.recoveries.listen((_) => _recovered(link));
     _probe(link);
+    _watchRoute(link, 0);
     unawaited(channel.closed.then((_) => _drop(link)));
     if (!_events.isClosed) _events.add(RealtimeEvent(type: readyType, senderId: link.userId, senderDeviceId: link.deviceId));
+  }
+
+  static const routeEvery = Duration(minutes: 5);
+  static const routeSettle = Duration(seconds: 3);
+
+  void _watchRoute(_Link link, int attempt) {
+    link.routeTimer?.cancel();
+    link.routeTimer = Timer(attempt < routeChecks.length ? routeChecks[attempt] : routeEvery, () => unawaited(_checkRoute(link, attempt)));
+  }
+
+  Future<void> _checkRoute(_Link link, int attempt) async {
+    final relayed = await link.channel?.relayed();
+    if (_disposed || !link.isOpen || _links[_key(link.userId, link.deviceId)] != link) return;
+    link.relayed = relayed ?? link.relayed;
+    if (link.relayed && attempt < routeChecks.length && !_background && _canRestart(link)) {
+      if (!_offers(link.userId, link.deviceId)) await Future<void>.delayed(routeSettle);
+      if (_disposed || !link.isOpen) return;
+      final restarted = link.restartedAt;
+      if (restarted == null || DateTime.now().difference(restarted) >= routeSettle * 2) await _restart(link);
+    }
+    if (!_disposed && link.isOpen) _watchRoute(link, attempt + 1);
   }
 
   void _stalled(_Link link) {
@@ -880,6 +906,7 @@ class PeerTransport implements RealtimeTransport {
     if (_links[key] == link) _links.remove(key);
     link.flush?.cancel();
     link.restartTimer?.cancel();
+    link.routeTimer?.cancel();
     await link.subscription?.cancel();
     await link.stalls?.cancel();
     await link.recoveries?.cancel();

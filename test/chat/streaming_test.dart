@@ -66,10 +66,11 @@ void main() {
       expect(SegmentedMedia.plainLength(SegmentedMedia.segmentSize * 2 + 1, 2), 1);
     });
 
-    test('only large audio and video are streamed', () {
+    test('large files of any kind are streamed', () {
       expect(Attachment.shouldStream('video/mp4', Attachment.streamThreshold + 1), isTrue);
       expect(Attachment.shouldStream('video/mp4', Attachment.streamThreshold), isFalse);
-      expect(Attachment.shouldStream('application/zip', Attachment.streamThreshold * 4), isFalse);
+      expect(Attachment.shouldStream('application/zip', Attachment.maxSize), isFalse);
+      expect(Attachment.shouldStream('application/zip', Attachment.maxSize + 1), isTrue);
       final json = {
         'blob': 'a' * 32,
         'key': 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=',
@@ -82,7 +83,7 @@ void main() {
       };
       expect(Attachment.fromJson(json)?.streamed, isTrue);
       expect(Attachment.fromJson({...json, 'streamed': false}), isNull);
-      expect(Attachment.fromJson({...json, 'mime': 'application/zip'}), isNull);
+      expect(Attachment.fromJson({...json, 'mime': 'application/zip', 'size': 20 * 1024 * 1024 * 1024})?.size, 20 * 1024 * 1024 * 1024);
       expect(Attachment.fromJson({...json, 'size': Attachment.maxStreamSize + 1}), isNull);
     });
   });

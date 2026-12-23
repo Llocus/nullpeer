@@ -165,6 +165,19 @@ static void emit_launcher_count(const gchar* uri, gint64 count) {
   g_object_unref(bus);
 }
 
+static gboolean copy_image(FlValue* args) {
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_UINT8_LIST) return FALSE;
+  g_autoptr(GdkPixbufLoader) loader = gdk_pixbuf_loader_new();
+  gboolean written = gdk_pixbuf_loader_write(loader, fl_value_get_uint8_list(args), fl_value_get_length(args), nullptr);
+  gboolean closed = gdk_pixbuf_loader_close(loader, nullptr);
+  GdkPixbuf* image = written && closed ? gdk_pixbuf_loader_get_pixbuf(loader) : nullptr;
+  if (image == nullptr) return FALSE;
+  GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  gtk_clipboard_set_image(clipboard, image);
+  gtk_clipboard_store(clipboard);
+  return TRUE;
+}
+
 static void set_badge(MyApplication* self, FlValue* args) {
   gint64 count = 0;
   if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
@@ -172,7 +185,6 @@ static void set_badge(MyApplication* self, FlValue* args) {
     if (value != nullptr && fl_value_get_type(value) == FL_VALUE_TYPE_INT) count = fl_value_get_int(value);
   }
   emit_launcher_count("application://nullpeer.desktop", count);
-  emit_launcher_count("application://" APPLICATION_ID ".desktop", count);
   if (self->window != nullptr && count > 0 && !self->focused) gtk_window_set_urgency_hint(self->window, TRUE);
   if (count == 0 && self->window != nullptr) gtk_window_set_urgency_hint(self->window, FALSE);
   if (self->indicator == nullptr) return;
@@ -237,6 +249,8 @@ static void window_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   } else if (g_strcmp0(method, "setBadge") == 0) {
     set_badge(self, fl_method_call_get_args(call));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "copyImage") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(fl_value_new_bool(copy_image(fl_method_call_get_args(call)))));
   } else if (g_strcmp0(method, "isFocused") == 0) {
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(fl_value_new_bool(self->focused)));
   } else if (g_strcmp0(method, "quit") == 0) {

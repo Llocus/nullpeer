@@ -100,6 +100,7 @@ void main() {
     bool trickle = true,
     Duration? restartAfter,
     Duration? keepAlive,
+    List<Duration>? routeChecks,
     void Function()? refreshRelay,
   }) {
     final relay = hub.join(user.id, user.identity.deviceId);
@@ -121,6 +122,7 @@ void main() {
       trickle: trickle,
       restartAfter: restartAfter ?? const Duration(milliseconds: 100),
       keepAlive: keepAlive ?? const Duration(seconds: 25),
+      routeChecks: routeChecks ?? const [Duration(seconds: 6)],
       refreshRelay: refreshRelay,
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
@@ -243,6 +245,30 @@ void main() {
     expect(jsonEncode([for (final event in frames) event.payload]), isNot(contains('through the server')));
     expect(a.transport.openDevices('bob'), isEmpty);
     expect(a.transport.diagnostics().singleWhere((link) => link.userId == 'bob').route, LinkRoute.server);
+  });
+
+  test('a link going through the relay is shown as such and tries to become direct', () async {
+    const checks = [Duration(milliseconds: 50), Duration(milliseconds: 50)];
+    final a = peer(alice, routeChecks: checks);
+    final b = peer(bob, routeChecks: checks);
+    a.transport.reach('bob');
+    await settle();
+    for (var round = 0; round < 40 && a.transport.openDevices('bob').isEmpty; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(a.transport.openDevices('bob'), isNotEmpty);
+    expect(a.transport.diagnostics().singleWhere((link) => link.userId == 'bob').route, LinkRoute.direct);
+    for (final channel in network.channels) {
+      channel.relay = true;
+    }
+    for (var round = 0; round < 80 && network.restarts.isEmpty; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(network.restarts, isNotEmpty);
+    expect([
+      for (final side in [a, b]) ...side.transport.diagnostics().map((link) => link.route),
+    ], contains(LinkRoute.relayed));
+    expect(a.transport.openDevices('bob'), isNotEmpty);
   });
 
   test('in the background idle links close, and a new message opens them again', () async {

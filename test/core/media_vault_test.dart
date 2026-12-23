@@ -23,7 +23,7 @@ class VisibleStore implements BlobStore {
   final blobs = <String, Uint8List>{};
 
   @override
-  Future<void> put(String id, Uint8List bytes) async => blobs[id] = bytes;
+  Future<void> put(String id, Uint8List bytes, {bool durable = true}) async => blobs[id] = bytes;
 
   @override
   Future<Uint8List?> get(String id) async => blobs[id];

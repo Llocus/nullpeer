@@ -8,6 +8,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'peer_link.dart';
 import 'candidate_filter.dart';
 import 'peer_connection_release.dart';
+import 'relayed_route.dart';
 
 class WebRtcConnector implements PeerConnector {
   const WebRtcConnector();
@@ -82,7 +83,7 @@ class _WebRtcSession implements PeerSession {
 
   void _adopt(RTCDataChannel raw) {
     if (raw.label != _label || _open != null) return;
-    final channel = _WebRtcChannel(raw);
+    final channel = _WebRtcChannel(raw, _relayed);
     _open = channel;
     void ready() {
       if (!_channel.isCompleted) _channel.complete(channel);
@@ -93,6 +94,15 @@ class _WebRtcSession implements PeerSession {
       if (state == RTCDataChannelState.RTCDataChannelOpen) ready();
       if (state == RTCDataChannelState.RTCDataChannelClosed) _fail(StateError('data channel closed'));
     };
+  }
+
+  Future<bool?> _relayed() async {
+    if (_closed) return null;
+    try {
+      return relayedRoute([for (final report in await _connection.getStats()) (id: report.id, type: report.type, values: report.values)]);
+    } on Object {
+      return null;
+    }
   }
 
   Future<String> _localDescription() async {
@@ -111,6 +121,7 @@ class _WebRtcSession implements PeerSession {
     await gathered.future.timeout(_gatherTimeout, onTimeout: () {});
     quiet?.cancel();
     _settle = null;
+    if (_closed) throw const PeerSessionException('closed');
     final sdp = await localSdp(_connection);
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
     return CandidateFilter.sdp(sdp);
@@ -129,6 +140,7 @@ class _WebRtcSession implements PeerSession {
 
   Future<String> _describe(RTCSessionDescription description) async {
     await _connection.setLocalDescription(description);
+    if (_closed) throw const PeerSessionException('closed');
     if (!_trickle) return _localDescription();
     final sdp = await localSdp(_connection);
     if (sdp == null || _closed) throw const PeerSessionException('missing local description');
@@ -213,7 +225,7 @@ class _WebRtcSession implements PeerSession {
 }
 
 class _WebRtcChannel implements PeerChannel {
-  _WebRtcChannel(this._raw) {
+  _WebRtcChannel(this._raw, this._route) {
     _raw.onMessage = (message) {
       if (_frames.isClosed) return;
       _frames.add(message.isBinary ? message.binary : message.text);
@@ -221,6 +233,7 @@ class _WebRtcChannel implements PeerChannel {
   }
 
   final RTCDataChannel _raw;
+  final Future<bool?> Function() _route;
   final _frames = StreamController<Object>.broadcast();
   final _stalls = StreamController<void>.broadcast();
   final _recoveries = StreamController<void>.broadcast();
@@ -274,6 +287,9 @@ class _WebRtcChannel implements PeerChannel {
       return bufferedAmount;
     }
   }
+
+  @override
+  Future<bool?> relayed() => _route();
 
   @override
   void sendText(String text) => _raw.send(RTCDataChannelMessage(text));

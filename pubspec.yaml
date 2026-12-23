@@ -114,3 +114,5 @@ flutter:
 dependency_overrides:
   flutter_webrtc:
     path: packages/flutter_webrtc
+  media_kit_video:
+    path: packages/media_kit_video

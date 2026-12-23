@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../models/attachment.dart';
 import '../providers/chat_providers.dart';
 import 'attachments.dart';
+import 'copy_image.dart';
 import 'media_player_card.dart';
 import 'tap_away_image.dart';
 
@@ -42,6 +43,8 @@ class FullScreenMediaViewer extends ConsumerStatefulWidget {
   final List<List<String>>? holders;
   final int initialIndex;
 
+  static const barHeight = 56.0;
+
   static Future<void> open(BuildContext context, {required List<Attachment> photos, List<List<String>>? holders, int initialIndex = 0}) {
     return showGeneralDialog<void>(
       context: context,
@@ -69,6 +72,9 @@ class FullScreenMediaViewer extends ConsumerStatefulWidget {
 class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
   static const thumbSide = 56.0;
   static const thumbGap = 8.0;
+  static const stripHeight = thumbSide + 20;
+  static const sideButtons = 64.0;
+  static const wideFrom = 700.0;
 
   late PageController _pageController;
   final ScrollController _strip = ScrollController();
@@ -130,7 +136,7 @@ class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
     const extent = thumbSide + thumbGap;
     return Container(
       key: const ValueKey('fullscreen_media_strip'),
-      height: thumbSide + 20,
+      height: stripHeight,
       color: Colors.black.withValues(alpha: 0.6),
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: LayoutBuilder(
@@ -167,6 +173,14 @@ class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
     final multiple = photos.length > 1;
     final stripVisible = ref.watch(mediaStripVisibleProvider);
     final showStrip = multiple && stripVisible;
+    final media = MediaQuery.of(context);
+    final side = multiple && media.size.width >= wideFrom ? sideButtons : 0.0;
+    final clear = EdgeInsets.fromLTRB(
+      media.padding.left + side,
+      media.padding.top + FullScreenMediaViewer.barHeight,
+      media.padding.right + side,
+      media.padding.bottom + FullScreenMediaViewer.barHeight + (showStrip ? stripHeight : 0),
+    );
     return Scaffold(
       key: const ValueKey('fullscreen_media_scaffold'),
       backgroundColor: Colors.transparent,
@@ -182,7 +196,7 @@ class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
               },
               itemBuilder: (context, i) => BlobHolders(
                 ids: _holdersAt(i),
-                child: photos[i].isImage ? _PhotoPage(attachment: photos[i]) : _VideoPage(attachment: photos[i]),
+                child: photos[i].isImage ? _PhotoPage(attachment: photos[i], clear: clear) : _VideoPage(attachment: photos[i], clear: clear),
               ),
             ),
           ),
@@ -222,6 +236,7 @@ class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
             right: 0,
             child: SafeArea(
               child: Container(
+                height: FullScreenMediaViewer.barHeight,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 color: Colors.black45,
                 child: Row(
@@ -255,6 +270,7 @@ class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
                 children: [
                   if (showStrip) _thumbnails(photos),
                   Container(
+                    height: FullScreenMediaViewer.barHeight,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     color: Colors.black45,
                     child: Row(
@@ -378,15 +394,19 @@ class _ChevronButton extends StatelessWidget {
 }
 
 class _PhotoPage extends ConsumerWidget {
-  const _PhotoPage({required this.attachment});
+  const _PhotoPage({required this.attachment, required this.clear});
 
   final Attachment attachment;
+  final EdgeInsets clear;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = ref.watch(attachmentBytesProvider(BlobRequest(attachment, BlobHolders.of(context))));
     return bytes.when(
-      data: (b) => TapAwayImage(bytes: b, onDismiss: () => Navigator.of(context).pop()),
+      data: (b) => CopyImage(
+        bytes: () async => b,
+        child: TapAwayImage(bytes: b, padding: clear, onDismiss: () => Navigator.of(context).pop()),
+      ),
       loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
       error: (e, _) => const Center(child: Icon(Icons.broken_image_rounded, color: Colors.white70, size: 64)),
     );
@@ -394,14 +414,15 @@ class _PhotoPage extends ConsumerWidget {
 }
 
 class _VideoPage extends StatelessWidget {
-  const _VideoPage({required this.attachment});
+  const _VideoPage({required this.attachment, required this.clear});
 
   final Attachment attachment;
+  final EdgeInsets clear;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(64, 72, 64, 150),
+      padding: EdgeInsets.fromLTRB(64, clear.top + 12, 64, clear.bottom + 12),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),

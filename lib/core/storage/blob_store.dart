@@ -7,7 +7,7 @@ abstract interface class BlobSource {
 }
 
 abstract interface class BlobStore implements BlobSource {
-  Future<void> put(String id, Uint8List bytes);
+  Future<void> put(String id, Uint8List bytes, {bool durable = true});
   @override
   Future<Uint8List?> get(String id);
   Future<void> delete(String id);
@@ -19,7 +19,7 @@ class MemoryBlobStore implements BlobStore {
   final Map<String, Uint8List> _blobs = {};
 
   @override
-  Future<void> put(String id, Uint8List bytes) async => _blobs[id] = bytes;
+  Future<void> put(String id, Uint8List bytes, {bool durable = true}) async => _blobs[id] = bytes;
 
   @override
   Future<Uint8List?> get(String id) async => _blobs[id];

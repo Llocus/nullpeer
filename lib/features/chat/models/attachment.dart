@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 enum AttachmentKind { image, file, audio }
 
 class Attachment {
@@ -39,14 +41,15 @@ class Attachment {
   static const maxTranscriptLength = 6000;
 
   static const maxSize = 64 << 20;
-  static const maxStreamSize = 512 << 20;
+  static const maxStreamSize = 512 * 1024 * 1024 * 1024;
+  static const maxInMemory = 512 << 20;
   static const streamThreshold = 8 << 20;
 
   static bool streamable(String mime) => mime.startsWith('video/') || mime.startsWith('audio/');
 
-  static bool shouldStream(String mime, int size) => streamable(mime) && size > streamThreshold;
+  static bool shouldStream(String mime, int size) => size > (streamable(mime) ? streamThreshold : maxSize);
 
-  static int limitFor(String mime) => streamable(mime) ? maxStreamSize : maxSize;
+  static const int limit = kIsWeb ? maxInMemory : maxStreamSize;
   static const maxPreviewLength = 32 << 10;
   static final _blobPattern = RegExp(r'^[0-9a-f]{32}$');
   static final _digestPattern = RegExp(r'^[0-9a-f]{64}$');
@@ -128,7 +131,7 @@ class Attachment {
     if (width is! int || height is! int || preview is! String || preview.length > maxPreviewLength) return null;
     final streamed = json['streamed'] == true;
     if (size < 0 || mime.length > 100) return null;
-    if (streamed ? size > maxStreamSize || size <= 0 || !streamable(mime) : size > maxSize) return null;
+    if (streamed ? size > maxStreamSize || size <= 0 : size > maxSize) return null;
     if (durationMs is! int || durationMs < 0 || waveform is! String || waveform.length > maxWaveformLength) return null;
     try {
       if (base64Decode(key).length != 32) return null;

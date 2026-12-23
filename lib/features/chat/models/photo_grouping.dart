@@ -23,7 +23,7 @@ bool isGroupableVideo(ChatMessage message) {
 
 bool isGroupablePhoto(ChatMessage message) {
   final attachment = message.attachment;
-  if (attachment == null) return false;
+  if (attachment == null || message.content != null || message.deleted) return false;
   if (message.text.isNotEmpty || message.replyTo != null || message.forwarded || message.viewOnce) return false;
   if (isGroupableVideo(message)) {
     return true;
@@ -33,6 +33,12 @@ bool isGroupablePhoto(ChatMessage message) {
     return _photoExtensions.contains(_extension(attachment.name).toLowerCase());
   }
   return false;
+}
+
+DeliveryStatus groupStatus(Iterable<ChatMessage> messages) {
+  const order = [DeliveryStatus.failed, DeliveryStatus.pending, DeliveryStatus.sent, DeliveryStatus.delivered, DeliveryStatus.read];
+  final statuses = {for (final message in messages) message.status};
+  return order.firstWhere(statuses.contains, orElse: () => DeliveryStatus.pending);
 }
 
 class PhotoGroup {

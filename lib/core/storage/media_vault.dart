@@ -447,7 +447,7 @@ class MediaVault implements BlobSource, SegmentSource {
     }
     final name = await _segmentName(record.content, index);
     final sealed = Uint8List.fromList(await Aead.seal(_key, plain, aad: _contentAad(name)));
-    await _backing.put(name, sealed);
+    await _backing.put(name, sealed, durable: false);
     final current = _records[blobId];
     if (current == null || current.content != record.content) return;
     final present = base64Decode(current.have);

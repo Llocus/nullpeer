@@ -324,6 +324,15 @@ class ChatService {
     });
   }
 
+  (String, ChatMessage)? holding(String blobId) {
+    for (final MapEntry(key: peerId, value: messages) in _conversations.entries) {
+      for (final message in messages.reversed) {
+        if (message.attachment?.blobId == blobId) return (peerId, message);
+      }
+    }
+    return null;
+  }
+
   bool references(String blobId) => _conversations.values.any((messages) => messages.any((message) => message.attachment?.blobId == blobId));
 
   ChatMessage? message(String peerId, String messageId) => _conversations[peerId]?.where((message) => message.id == messageId).firstOrNull;

@@ -5,6 +5,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:nullpeer/core/storage/json_store.dart';
 import 'package:nullpeer/core/video/video_shrink.dart';
 import 'package:nullpeer/features/chat/models/chat_message.dart';
 import 'package:nullpeer/features/chat/providers/outgoing_media.dart';
@@ -109,6 +110,46 @@ void main() {
     expect(container.read(outgoingMediaProvider)['bob'], isNull);
   });
 
+  test('picking more than ten files sends them all', () async {
+    controller.send('bob', [for (var index = 0; index < 14; index++) photo('many$index.jpg', width: 40, height: 40)]);
+    await settle();
+    expect(sent, hasLength(14));
+  });
+
+  test('media left behind when the app closes is sent on the next start, and only once by itself', () async {
+    final store = MemoryJsonStore();
+    await controller.resume('me', store);
+    gate = Completer<void>();
+    controller.send('bob', [photo('kept.jpg', width: 40, height: 40)], caption: 'look');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(store.stored['jobs'], hasLength(1));
+
+    final second = ProviderContainer();
+    addTearDown(second.dispose);
+    final arrived = <String>[];
+    final next = second.read(outgoingMediaProvider.notifier)
+      ..sender = (peerId, file, {String caption = '', ReplyReference? replyTo, bool viewOnce = false}) async => arrived.add('$peerId $caption');
+    final snapshot = MemoryJsonStore()..stored = store.stored;
+    await next.resume('me', snapshot);
+    await next.resume('me', snapshot);
+    for (var round = 0; round < 100 && arrived.isEmpty; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(arrived, ['bob look']);
+    expect(snapshot.stored['jobs'], isEmpty);
+
+    final third = ProviderContainer();
+    addTearDown(third.dispose);
+    final jobs = [
+      for (final job in store.stored['jobs'] as List) {...job as Map<String, dynamic>, 'resumed': 1},
+    ];
+    await third.read(outgoingMediaProvider.notifier).resume('me', MemoryJsonStore()..stored = {'jobs': jobs});
+    expect(third.read(outgoingMediaProvider)['bob']!.single.stage, OutgoingStage.failed);
+    gate!.complete();
+    await settle();
+  });
+
   test('videos are compressed unless HD is chosen, and the compressed copy is removed afterwards', () async {
     final original = File('${folder.path}/clip.mp4')..writeAsBytesSync(List.filled(4 << 20, 7));
     final compact = File('${folder.path}/compact.mp4')..writeAsBytesSync(List.filled(1 << 20, 9));
@@ -127,7 +168,7 @@ void main() {
     expect(original.existsSync(), isTrue);
   });
 
-  test('a video too large to send is accepted when compression brings it under the limit', () async {
+  test('a video of any size is sent, compressed when possible and whole when not', () async {
     final original = File('${folder.path}/long.mp4');
     original.openSync(mode: FileMode.write)
       ..setPositionSync(600 << 20)
@@ -142,7 +183,8 @@ void main() {
     controller.videoShrink = FakeShrink(null);
     controller.send('bob', [XFile(original.path, name: 'long.mp4')]);
     await settle();
-    expect(container.read(outgoingMediaProvider)['bob']!.single.stage, OutgoingStage.failed);
+    expect(sent.last.$2.length, (600 << 20) + 1);
+    expect(sent.last.$2.bytes, isEmpty);
   });
 
   test('a video picked ahead of sending is compressed once and that copy is sent', () async {

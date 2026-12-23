@@ -91,6 +91,24 @@ void main() {
     expect(find.text('d.png'), findsOneWidget);
   });
 
+  testWidgets('the photo stays clear of the bars and uses the room of a hidden strip', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _openViewer(tester, [_photo('a', 'a.png'), _photo('b', 'b.png')]);
+    Rect room() => tester.getRect(find.ancestor(of: find.byKey(const ValueKey('image_viewer_image')), matching: find.byType(Center)).first);
+    final strip = tester.getRect(find.byKey(const ValueKey('fullscreen_media_strip')));
+    final close = tester.getRect(find.byKey(const ValueKey('fullscreen_media_close')));
+    expect(room().bottom, lessThanOrEqualTo(strip.top));
+    expect(room().top, greaterThanOrEqualTo(close.bottom));
+    expect(room().right, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('fullscreen_media_next'))).left));
+
+    final before = room().height;
+    await tester.tap(find.byKey(const ValueKey('fullscreen_media_strip_toggle')));
+    await tester.pumpAndSettle();
+    expect(room().height, greaterThan(before));
+  });
+
   testWidgets('hides the media strip and remembers the choice', (tester) async {
     final photos = [_photo('a', 'a.png'), _photo('b', 'b.png')];
     await _openViewer(tester, photos);

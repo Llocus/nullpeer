@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/api_client.dart';
 import '../../../core/files/file_export.dart';
 import '../../../core/files/file_io_stream.dart';
+import '../../../core/files/phone_gallery.dart';
 import '../../../core/i18n/translations.dart';
 import '../../../core/audio/media_effects.dart';
 import '../../../core/audio/voice_effects.dart';
@@ -38,18 +39,26 @@ String formatBytes(int bytes) {
   return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
 
+const maxPickedMedia = 30;
+
 String mediaError(Object error) => switch (error) {
   ApiException(errorCode: final code) => txError(code),
   MediaException(code: 'ERR_FILE_TOO_LARGE') => tx(
-    en: 'The file is too large: up to 512 MB for audio and video, 64 MB for other files.',
-    pt: 'O arquivo é grande demais: até 512 MB para áudio e vídeo, 64 MB para os demais.',
-    es: 'El archivo es demasiado grande: hasta 512 MB para audio y video, 64 MB para los demás.',
+    en: 'The file is too large to send this way: up to 64 MB for view once and stories, 512 MB in the browser.',
+    pt: 'O arquivo é grande demais para este envio: até 64 MB em visualização única e status, 512 MB no navegador.',
+    es: 'El archivo es demasiado grande para este envío: hasta 64 MB en ver una vez y estados, 512 MB en el navegador.',
   ),
   MediaException(code: 'ERR_MEDIA_UNAVAILABLE') => tx(
     en: 'Available when the sender is online.',
     pt: 'Disponível quando quem enviou estiver online.',
     es: 'Disponible cuando quien lo envió esté en línea.',
   ),
+  MediaException(code: 'ERR_SEND_FAILED') => tx(
+    en: 'It could not be sent. Try again.',
+    pt: 'Não foi possível enviar. Tente de novo.',
+    es: 'No se pudo enviar. Inténtalo de nuevo.',
+  ),
+  MediaException(code: 'ERR_SEND_INTERRUPTED') => tx(en: 'Sending was interrupted.', pt: 'O envio foi interrompido.', es: 'El envío se interrumpió.'),
   MediaException(code: 'ERR_MEDIA_CANCELLED') => tx(en: 'Download cancelled.', pt: 'Download cancelado.', es: 'Descarga cancelada.'),
   MediaException() => tx(
     en: 'The file failed the integrity check and was discarded.',
@@ -211,10 +220,10 @@ Future<List<PreparedFile>> pickAttachments(BuildContext context, AttachmentSourc
 
 Future<List<PreparedFile>> prepareAttachments(List<XFile> files, {AttachmentSource source = AttachmentSource.gallery}) async {
   final prepared = <PreparedFile>[];
-  for (final file in files.take(10)) {
-    if (await file.length() > Attachment.limitFor(PreparedFile.mimeOf(file.name))) throw const MediaException('ERR_FILE_TOO_LARGE');
-    final candidate = source == AttachmentSource.document && file.path.isNotEmpty && supportsDiskStreaming
-        ? await PreparedFile.preparePath(file.path, file.name)
+  for (final file in files) {
+    if (await file.length() > Attachment.limit) throw const MediaException('ERR_FILE_TOO_LARGE');
+    final candidate = file.path.isNotEmpty && supportsDiskStreaming
+        ? await PreparedFile.preparePath(file.path, file.name, asImage: source != AttachmentSource.document)
         : await PreparedFile.prepare(await file.readAsBytes(), file.name, asImage: source != AttachmentSource.document);
     final details = candidate.isVideo ? await const VideoProbe().probe(file.path) : null;
     prepared.add(details == null ? candidate : candidate.withVideo(details));
@@ -239,7 +248,10 @@ Future<List<XFile>> _capture(BuildContext context) async {
   final result = await CameraCaptureDialog.show(context);
   if (result == null) return const [];
   final file = result.file;
-  if (file != null) return [XFile(file.path, name: result.fileName)];
+  if (file != null) {
+    PhoneGallery.captured(file.path);
+    return [XFile(file.path, name: result.fileName)];
+  }
   final bytes = result.bytes;
   return bytes == null ? const [] : [XFile.fromData(bytes, name: result.fileName)];
 }
@@ -330,27 +342,25 @@ XTypeGroup get _photosAndVideos => XTypeGroup(
 Future<List<XFile>> _pickGallery(BuildContext context) async {
   final source = SystemGallerySource();
   if (!source.available) return openFiles(acceptedTypeGroups: [_photosAndVideos]);
-  if (await source.requestAccess() == GalleryAccess.denied || !context.mounted) return ImagePicker().pickMultipleMedia(limit: 10);
-  final result = await MediaGallery.open(context, source: source);
+  if (await source.requestAccess() == GalleryAccess.denied || !context.mounted) return ImagePicker().pickMultipleMedia(limit: maxPickedMedia);
+  final result = await MediaGallery.open(context, source: source, maxSelected: maxPickedMedia);
   if (result == null) return const [];
-  if (result.openSystemPicker) return ImagePicker().pickMultipleMedia(limit: 10);
+  if (result.openSystemPicker) return ImagePicker().pickMultipleMedia(limit: maxPickedMedia);
   return result.files.map((f) => XFile(f.path)).toList();
+}
+
+Future<String> _writeAttachment(MediaService media, Attachment attachment, List<String> holders) async {
+  if (!supportsDiskStreaming || !attachment.streamed) return saveFile(attachment.name, await media.download(attachment, holders: holders));
+  final path = await prepareDownloadPath(attachment.name);
+  await media.saveToFile(attachment, path, holders: holders);
+  return path;
 }
 
 Future<void> saveAttachment(BuildContext context, WidgetRef ref, Attachment attachment, {List<String>? holders}) async {
   final messenger = ScaffoldMessenger.of(context);
   final sources = holders ?? BlobHolders.of(context);
   try {
-    final media = ref.read(mediaServiceProvider);
-    final String path;
-    if (supportsDiskStreaming && attachment.streamed) {
-      final destPath = await prepareDownloadPath(attachment.name);
-      await media.saveToFile(attachment, destPath, holders: sources);
-      path = destPath;
-    } else {
-      final bytes = await media.download(attachment, holders: sources);
-      path = await saveFile(attachment.name, bytes);
-    }
+    final path = await _writeAttachment(ref.read(mediaServiceProvider), attachment, sources);
     messenger.showSnackBar(
       SnackBar(
         content: Text(tx(en: 'Saved to $path', pt: 'Salvo em $path', es: 'Guardado en $path')),
@@ -465,17 +475,14 @@ class _ImageAttachment extends ConsumerWidget {
         ],
       ),
     };
-    return Container(
+    final card = Container(
       key: ValueKey('attachment_${attachment.blobId}'),
       width: width + look.padding.horizontal,
       decoration: look.frame,
       padding: look.padding,
       child: Stack(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(look.radius),
-            child: CopyImage(bytes: () async => bytes.hasValue ? bytes.value : null, child: image),
-          ),
+          ClipRRect(borderRadius: BorderRadius.circular(look.radius), child: image),
           Positioned.fill(
             child: Material(
               color: Colors.transparent,
@@ -502,6 +509,8 @@ class _ImageAttachment extends ConsumerWidget {
         ],
       ),
     );
+    if (!bytes.hasValue) return card;
+    return CopyImage(bytes: () async => bytes.value, child: card);
   }
 }
 
@@ -607,8 +616,7 @@ class _DocumentCardState extends ConsumerState<_DocumentCard> {
     try {
       final media = ref.read(mediaServiceProvider);
       final sources = BlobHolders.of(context);
-      final bytes = await media.download(widget.attachment, holders: sources);
-      final path = await saveFile(widget.attachment.name, bytes);
+      final path = await _writeAttachment(media, widget.attachment, sources);
       if (mounted) {
         await openDocumentInApp(context, path: path, name: widget.attachment.name);
       }
@@ -654,8 +662,19 @@ class _DocumentCardState extends ConsumerState<_DocumentCard> {
             ),
             _busy
                 ? Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.neonCyan)),
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: StreamBuilder<void>(
+                        stream: ref.read(mediaServiceProvider).downloadChanges,
+                        builder: (context, _) => CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: AppColors.neonCyan,
+                          value: ref.read(mediaServiceProvider).progressOf(widget.attachment),
+                        ),
+                      ),
+                    ),
                   )
                 : IconButton(
                     key: ValueKey('attachment_save_${widget.attachment.blobId}'),
@@ -686,7 +705,20 @@ Future<void> showImageViewer(BuildContext context, Attachment attachment, Uint8L
       child: Stack(
         children: [
           Positioned.fill(
-            child: TapAwayImage(bytes: bytes, onDismiss: () => Navigator.of(dialogContext).pop()),
+            child: allowSave
+                ? CopyImage(
+                    bytes: () async => bytes,
+                    child: TapAwayImage(
+                      bytes: bytes,
+                      padding: MediaQuery.paddingOf(context) + const EdgeInsets.only(top: FullScreenMediaViewer.barHeight),
+                      onDismiss: () => Navigator.of(dialogContext).pop(),
+                    ),
+                  )
+                : TapAwayImage(
+                    bytes: bytes,
+                    padding: MediaQuery.paddingOf(context) + const EdgeInsets.only(top: FullScreenMediaViewer.barHeight),
+                    onDismiss: () => Navigator.of(dialogContext).pop(),
+                  ),
           ),
           Positioned(
             top: 0,
