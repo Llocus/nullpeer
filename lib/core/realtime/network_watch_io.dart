@@ -14,14 +14,27 @@ Future<String> networkFingerprint() async {
   }
 }
 
-Stream<void> networkChanges({Duration every = const Duration(seconds: 3), Future<String> Function() fingerprint = networkFingerprint}) async* {
-  var last = await fingerprint();
-  while (true) {
-    await Future<void>.delayed(every);
+Stream<void> networkChanges({Duration every = const Duration(seconds: 3), Future<String> Function() fingerprint = networkFingerprint}) {
+  late final StreamController<void> controller;
+  Timer? timer;
+  var stopped = false;
+  String? last;
+
+  Future<void> check() async {
     final current = await fingerprint();
-    if (current != last) {
-      last = current;
-      yield null;
-    }
+    if (stopped) return;
+    final changed = last != null && current != last;
+    last = current;
+    if (changed) controller.add(null);
+    if (!stopped) timer = Timer(every, () => unawaited(check()));
   }
+
+  controller = StreamController<void>(
+    onListen: () => unawaited(check()),
+    onCancel: () {
+      stopped = true;
+      timer?.cancel();
+    },
+  );
+  return controller.stream;
 }

@@ -11,4 +11,22 @@ void main() {
     ).take(1).toList().timeout(const Duration(seconds: 2));
     expect(changes, hasLength(1));
   });
+
+  test('a cancelled watch stops checking the network', () async {
+    var checks = 0;
+    Future<String> fingerprint() async {
+      checks++;
+      return 'same';
+    }
+
+    for (var round = 0; round < 3; round++) {
+      final watch = networkChanges(every: const Duration(milliseconds: 5), fingerprint: fingerprint).listen((_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await watch.cancel();
+    }
+    expect(checks, greaterThan(3));
+    checks = 0;
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(checks, 0);
+  });
 }

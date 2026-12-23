@@ -102,6 +102,8 @@ class _MediaPlayerCardState extends ConsumerState<MediaPlayerCard> {
   Future<void> _updateStored() async {
     // The periodic timer may fire after dispose(); `ref` is invalid by then.
     if (!mounted) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle == AppLifecycleState.paused || lifecycle == AppLifecycleState.hidden) return;
     final state = await ref.read(mediaServiceProvider).streamState(_attachment);
     if (!mounted || state == null || state.segments == 0) return;
     setState(() => _stored = state.available / state.segments);
