@@ -65,8 +65,11 @@ class _ConnectionSectionState extends ConsumerState<ConnectionSection> {
   @override
   void initState() {
     super.initState();
+    final controller = ref.read(chatControllerProvider.notifier)..measureDelays();
     _refresh = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      controller.measureDelays();
+      setState(() {});
     });
   }
 

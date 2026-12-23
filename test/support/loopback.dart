@@ -175,6 +175,7 @@ class LoopbackChannel implements PeerChannel {
 
   int buffered = 0;
   bool relay = false;
+  Duration delay = Duration.zero;
 
   @override
   Future<bool?> relayed() async => relay;
@@ -188,9 +189,11 @@ class LoopbackChannel implements PeerChannel {
   void _deliver(Object frame) {
     final peer = _peer;
     if (peer == null || peer._frames.isClosed || silent || peer.silent || lost || peer.lost) return;
-    scheduleMicrotask(() {
+    void arrive() {
       if (!peer._frames.isClosed) peer._frames.add(frame);
-    });
+    }
+
+    delay == Duration.zero ? scheduleMicrotask(arrive) : Timer(delay, arrive);
   }
 
   @override

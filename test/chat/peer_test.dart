@@ -103,6 +103,7 @@ void main() {
     Duration? restartAfter,
     Duration? keepAlive,
     List<Duration>? routeChecks,
+    Duration? routeEvery,
     void Function()? refreshRelay,
   }) {
     final relay = hub.join(user.id, user.identity.deviceId);
@@ -127,6 +128,7 @@ void main() {
       restartAfter: restartAfter ?? const Duration(milliseconds: 100),
       keepAlive: keepAlive ?? const Duration(seconds: 25),
       routeChecks: routeChecks ?? const [Duration(seconds: 6)],
+      routeEvery: routeEvery ?? const Duration(minutes: 5),
       refreshRelay: refreshRelay,
     );
     final store = MediaVault(MemoryBlobStore(), () async => SecretKey(List.filled(32, user.id.length)));
@@ -332,6 +334,53 @@ void main() {
       for (final side in [a, b]) ...side.transport.diagnostics().map((link) => link.route),
     ], contains(LinkRoute.relayed));
     expect(a.transport.openDevices('bob'), isNotEmpty);
+  });
+
+  test('a link that stays on the relay keeps trying to become direct after the first checks', () async {
+    final a = peer(alice, routeChecks: const [], routeEvery: const Duration(milliseconds: 100));
+    peer(bob, routeChecks: const []);
+    a.transport.reach('bob');
+    await settle();
+    expect(a.transport.openDevices('bob'), isNotEmpty);
+    for (final channel in network.channels) {
+      channel.relay = true;
+    }
+    for (var round = 0; round < 60 && network.restarts.isEmpty; round++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(network.restarts, isNotEmpty);
+    expect(a.transport.openDevices('bob'), isNotEmpty);
+  });
+
+  test('one slow answer or an unrelated frame does not become the delay shown', () async {
+    final a = peer(alice, probeTimeout: const Duration(seconds: 4), replyTimeout: const Duration(seconds: 4));
+    final b = peer(bob, probeTimeout: const Duration(seconds: 4), replyTimeout: const Duration(seconds: 4));
+    a.transport.reach('bob');
+    await settle();
+    Duration shown() => a.transport.diagnostics().singleWhere((link) => link.userId == 'bob').rtt!;
+    void slow(Duration delay) {
+      for (final channel in network.channels) {
+        channel.delay = delay;
+      }
+    }
+
+    slow(const Duration(milliseconds: 300));
+    a.transport.measureDelays();
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    slow(Duration.zero);
+    for (var round = 0; round < 3; round++) {
+      a.transport.measureDelays();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(shown(), lessThan(const Duration(milliseconds: 200)));
+
+    slow(const Duration(milliseconds: 150));
+    for (var round = 0; round < 5; round++) {
+      a.transport.measureDelays();
+      b.transport.send('typing', targetId: 'alice', targetDeviceId: alice.identity.deviceId, payload: const {});
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
+    expect(shown(), greaterThanOrEqualTo(const Duration(milliseconds: 290)));
   });
 
   test('in the background idle links close, and a new message opens them again', () async {

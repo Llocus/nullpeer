@@ -153,6 +153,21 @@ void main() {
     expect((last.dx - strip.dx).abs(), lessThan(1));
   });
 
+  testWidgets('leaving or reaching either end keeps the strip where the current item is', (tester) async {
+    await _openViewer(tester, [for (var i = 0; i < 60; i++) _photo('p${i + 100}', '$i.png')], initialIndex: 59);
+    Future<void> tapThumb(int index) async {
+      await tester.tap(find.byKey(ValueKey('fullscreen_media_thumb_$index')));
+      await tester.pumpAndSettle();
+      final strip = tester.getCenter(find.byKey(const ValueKey('fullscreen_media_strip')));
+      final thumb = tester.getCenter(find.byKey(ValueKey('fullscreen_media_thumb_$index')));
+      expect((thumb.dx - strip.dx).abs(), lessThan(1), reason: 'item $index');
+    }
+
+    for (final index in [58, 59, 56, 59]) {
+      await tapThumb(index);
+    }
+  });
+
   testWidgets('does not show the strip for a single photo', (tester) async {
     await _openViewer(tester, [_photo('a', 'a.png')]);
     expect(find.byKey(const ValueKey('fullscreen_media_strip')), findsNothing);

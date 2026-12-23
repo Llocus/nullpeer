@@ -228,6 +228,8 @@ class ChatController extends Notifier<ChatState> {
 
   List<LinkReport> connectionReport() => _transport?.diagnostics() ?? const [];
 
+  void measureDelays() => _transport?.measureDelays();
+
   bool get relayConnected => _transport?.relayConnected ?? false;
   BlobExchange? _exchange;
   MediaService? _mediaService;

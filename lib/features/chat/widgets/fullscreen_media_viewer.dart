@@ -261,6 +261,7 @@ class _FullScreenMediaViewerState extends ConsumerState<FullScreenMediaViewer> {
             ),
           ),
           Positioned(
+            key: const ValueKey('fullscreen_media_controls'),
             bottom: 0,
             left: 0,
             right: 0,
