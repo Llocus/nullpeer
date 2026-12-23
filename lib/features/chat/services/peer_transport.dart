@@ -65,6 +65,7 @@ class _Link {
   bool answered = false;
   CandidateFilter filter = CandidateFilter();
   bool responsive = false;
+  bool fellBack = false;
 
   bool get isOpen => channel?.isOpen ?? false;
 }
@@ -81,6 +82,8 @@ class PeerTransport implements RealtimeTransport {
     this.probeTimeout = const Duration(seconds: 4),
     this.watchEvery = const Duration(milliseconds: 500),
     this.connectTimeout = const Duration(seconds: 30),
+    this.responsiveConnectTimeout = const Duration(seconds: 12),
+    this.fallbackAfter = const Duration(seconds: 4),
     this.quietBase = const Duration(seconds: 20),
     this.quietMax = const Duration(minutes: 10),
     this.quietMaxIdle = const Duration(hours: 1),
@@ -106,7 +109,6 @@ class PeerTransport implements RealtimeTransport {
   static const signalType = 'p2p_signal';
   static const relayFrameType = 'p2p_frame';
   static const fallbackType = 'peer_fallback';
-  static const fallbackAfter = Duration(seconds: 10);
   static const fallbackFor = Duration(minutes: 10);
   static const relayedPerSecond = 20;
   static const relayableTypes = {
@@ -150,7 +152,6 @@ class PeerTransport implements RealtimeTransport {
   static const restartEvery = Duration(seconds: 4);
   static const silentLimit = Duration(seconds: 45);
   static const recentlyAlive = Duration(minutes: 2);
-  static const responsiveConnectTimeout = Duration(seconds: 12);
   static const minDrain = 16 << 10;
   static const replyTypes = {'message', 'message_copy'};
   static const contentTypes = {
@@ -241,6 +242,8 @@ class PeerTransport implements RealtimeTransport {
   final Duration probeTimeout;
   final Duration watchEvery;
   final Duration connectTimeout;
+  final Duration responsiveConnectTimeout;
+  final Duration fallbackAfter;
   final Duration quietBase;
   final Duration quietMax;
   final Duration quietMaxIdle;
@@ -260,6 +263,7 @@ class PeerTransport implements RealtimeTransport {
   final Map<String, (DateTime, List<String>)> _pendingCandidates = {};
   final Map<String, (int, DateTime)> _quiet = {};
   final Map<String, DateTime> _unreachable = {};
+  final Map<String, Timer> _givingUp = {};
   var _relayedSecond = 0;
   var _relayedCount = 0;
   Timer? _watchdog;
@@ -351,6 +355,10 @@ class PeerTransport implements RealtimeTransport {
       final since = link.awaitingSince;
       if (since == null || !link.isOpen) continue;
       waiting = true;
+      if (!link.fellBack && _struggling(link)) {
+        link.fellBack = true;
+        if (!_events.isClosed) _events.add(RealtimeEvent(type: fallbackType, senderId: link.userId, senderDeviceId: link.deviceId));
+      }
       if (now.difference(since) >= silentLimit) {
         unawaited(_replace(link));
         continue;
@@ -611,9 +619,25 @@ class PeerTransport implements RealtimeTransport {
     final key = _key(user, device);
     final now = DateTime.now();
     final failed = _unreachable[key];
-    if (failed != null && now.difference(failed) < fallbackFor) return true;
-    final link = _links[key];
-    return link != null && link.responsive && !link.isOpen && now.difference(link.startedAt) >= fallbackAfter;
+    return failed != null && now.difference(failed) < fallbackFor;
+  }
+
+  void _answering(_Link link) {
+    link.responsive = true;
+    final key = _key(link.userId, link.deviceId);
+    _givingUp.putIfAbsent(
+      key,
+      () => Timer(fallbackAfter, () {
+        _givingUp.remove(key);
+        if (!_disposed && !linkOpen(link.userId, link.deviceId)) _unreachableNow(key, link.userId, link.deviceId);
+      }),
+    );
+  }
+
+  bool _struggling(_Link link) {
+    final since = link.awaitingSince;
+    if (!_relay.isConnected || since == null) return false;
+    return (link.channel!.stalled || link.channel!.bufferedAmount == 0) && DateTime.now().difference(since) >= fallbackAfter;
   }
 
   void _unreachableNow(String key, String user, String device) {
@@ -716,6 +740,7 @@ class PeerTransport implements RealtimeTransport {
     }
     final link = _links[_key(targetId, targetDeviceId)];
     if (link != null && link.isOpen) {
+      if (relayableTypes.contains(type) && _struggling(link) && _relayAllowed()) unawaited(_sendRelayed(targetId, targetDeviceId, frame));
       link.lastActive = DateTime.now();
       link.channel!.sendText(frame);
       if (replyTypes.contains(type)) _expectReply(link);
@@ -844,6 +869,7 @@ class PeerTransport implements RealtimeTransport {
     }
     _quiet.remove(_key(link.userId, link.deviceId));
     _unreachable.remove(_key(link.userId, link.deviceId));
+    _givingUp.remove(_key(link.userId, link.deviceId))?.cancel();
     if (_links[_key(link.userId, link.deviceId)] != link || _disposed) {
       await link.session.close();
       return;
@@ -920,6 +946,7 @@ class PeerTransport implements RealtimeTransport {
     link.awaitingSince = null;
     link.probedAt = null;
     link.answered = false;
+    link.fellBack = false;
     link.keptAt = DateTime.now();
     _aliveAt[_key(link.userId, link.deviceId)] = DateTime.now();
     if (frame is Uint8List) {
@@ -1044,7 +1071,7 @@ class PeerTransport implements RealtimeTransport {
         if (existing != null) await _drop(existing);
         final link = await _start(user, device, sessionId);
         if (link == null) return;
-        link.responsive = true;
+        _answering(link);
         _adoptPending(link);
         try {
           final fast = trickle && (body['trickle'] == true || body['tr'] == 1);
@@ -1058,7 +1085,7 @@ class PeerTransport implements RealtimeTransport {
         final sdp = body['sdp'];
         final link = _links[key];
         if (link == null || link.isOpen || sdp is! String || body['sid'] != link.sessionId) return;
-        link.responsive = true;
+        _answering(link);
         try {
           await link.session.acceptAnswer(sdp);
         } on Exception {
@@ -1133,6 +1160,10 @@ class PeerTransport implements RealtimeTransport {
     _idleSweep?.cancel();
     _watchdog?.cancel();
     _watchdog = null;
+    for (final timer in _givingUp.values) {
+      timer.cancel();
+    }
+    _givingUp.clear();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
