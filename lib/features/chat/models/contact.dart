@@ -43,4 +43,16 @@ class Contact {
         friend.uniqueName.toLowerCase().contains(lower) ||
         note.toLowerCase().contains(lower);
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Contact &&
+      identical(other.friend, friend) &&
+      identical(other.profile, profile) &&
+      other.presence == presence &&
+      other.nickname == nickname &&
+      identical(other.mute, mute);
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(friend), identityHashCode(profile), presence, nickname, identityHashCode(mute));
 }

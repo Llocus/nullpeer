@@ -1029,18 +1029,35 @@ final chatControllerProvider = NotifierProvider<ChatController, ChatState>(ChatC
 
 final contactsProvider = Provider<List<Contact>>((ref) {
   final friends = ref.watch(friendsProvider.select((state) => state.accepted));
-  final chat = ref.watch(chatControllerProvider);
-  return [
-    for (final friend in friends)
-      Contact(
-        friend: friend,
-        profile: chat.profileOf(friend.id),
-        presence: chat.presenceOf(friend.id),
-        nickname: chat.nicknames[friend.id] ?? '',
-        mute: chat.mutes[friend.id],
-      ),
-  ];
+  return ref
+      .watch(
+        chatControllerProvider.select(
+          (chat) => _Contacts([
+            for (final friend in friends)
+              Contact(
+                friend: friend,
+                profile: chat.profileOf(friend.id),
+                presence: chat.presenceOf(friend.id),
+                nickname: chat.nicknames[friend.id] ?? '',
+                mute: chat.mutes[friend.id],
+              ),
+          ]),
+        ),
+      )
+      .list;
 });
+
+class _Contacts {
+  const _Contacts(this.list);
+
+  final List<Contact> list;
+
+  @override
+  bool operator ==(Object other) => other is _Contacts && listEquals(other.list, list);
+
+  @override
+  int get hashCode => Object.hashAll(list);
+}
 
 final contactProvider = Provider.family<Contact?, String>((ref, id) => ref.watch(contactsProvider).where((contact) => contact.id == id).firstOrNull);
 

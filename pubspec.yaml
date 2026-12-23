@@ -112,6 +112,8 @@ flutter:
         - asset: assets/fonts/Hack-Regular.ttf
 
 dependency_overrides:
+  audioplayers_linux:
+    path: packages/audioplayers_linux
   flutter_webrtc:
     path: packages/flutter_webrtc
   media_kit_video:

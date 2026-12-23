@@ -419,7 +419,7 @@ public class MethodCallHandlerImpl implements MethodCallHandler, StateProvider {
     final AnyThreadResult result = new AnyThreadResult(notSafeResult);
     switch (call.method) {
       case "initialize": {
-        int networkIgnoreMask = Options.ADAPTER_TYPE_UNKNOWN;
+        int networkIgnoreMask = Options.ADAPTER_TYPE_LOOPBACK;
         Map<String, Object> options = call.argument("options");
         ConstraintsMap constraintsMap = new ConstraintsMap(options);
         if (constraintsMap.hasKey("networkIgnoreMask")
@@ -429,22 +429,22 @@ public class MethodCallHandlerImpl implements MethodCallHandler, StateProvider {
             for (Object adapter : ignoredAdapters.toArrayList()) {
               switch (adapter.toString()) {
                 case "adapterTypeEthernet":
-                  networkIgnoreMask += Options.ADAPTER_TYPE_ETHERNET;
+                  networkIgnoreMask |= Options.ADAPTER_TYPE_ETHERNET;
                   break;
                 case "adapterTypeWifi":
-                  networkIgnoreMask += Options.ADAPTER_TYPE_WIFI;
+                  networkIgnoreMask |= Options.ADAPTER_TYPE_WIFI;
                   break;
                 case "adapterTypeCellular":
-                  networkIgnoreMask += Options.ADAPTER_TYPE_CELLULAR;
+                  networkIgnoreMask |= Options.ADAPTER_TYPE_CELLULAR;
                   break;
                 case "adapterTypeVpn":
-                  networkIgnoreMask += Options.ADAPTER_TYPE_VPN;
+                  networkIgnoreMask |= Options.ADAPTER_TYPE_VPN;
                   break;
                 case "adapterTypeLoopback":
-                  networkIgnoreMask += Options.ADAPTER_TYPE_LOOPBACK;
+                  networkIgnoreMask |= Options.ADAPTER_TYPE_LOOPBACK;
                   break;
                 case "adapterTypeAny":
-                  networkIgnoreMask += Options.ADAPTER_TYPE_ANY;
+                  networkIgnoreMask |= Options.ADAPTER_TYPE_ANY;
                   break;
               }
             }
