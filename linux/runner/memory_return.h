@@ -12,7 +12,8 @@ inline gpointer return_free_memory(gpointer) {
 }
 
 inline gboolean schedule_memory_return(gpointer) {
-  g_autoptr(GThread) thread = g_thread_try_new("memory-return", return_free_memory, nullptr, nullptr);
+  GThread* thread = g_thread_try_new("memory-return", return_free_memory, nullptr, nullptr);
+  if (thread != nullptr) g_thread_unref(thread);
   return G_SOURCE_CONTINUE;
 }
 
