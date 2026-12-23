@@ -12,13 +12,14 @@ import 'builtin_stickers.dart';
 String stickerLabel() => tx(en: 'Sticker', pt: 'Figurinha', es: 'Sticker');
 
 class StickerMessage extends ConsumerWidget {
-  const StickerMessage({super.key, required this.content, required this.attachment, this.onSave});
+  const StickerMessage({super.key, required this.content, required this.attachment, this.onSave, this.size = StickerMessage.defaultSize});
 
+  final double size;
   final StickerContent content;
   final Attachment? attachment;
   final VoidCallback? onSave;
 
-  static const size = 170.0;
+  static const defaultSize = 170.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,7 +30,7 @@ class StickerMessage extends ConsumerWidget {
     } else if (attachment != null) {
       art = BlobImage(attachment: attachment!, width: size, height: size, fit: BoxFit.contain);
     } else {
-      art = const _Missing(size: size);
+      art = _Missing(size: size);
     }
     return Semantics(
       label: builtin?.name ?? stickerLabel(),

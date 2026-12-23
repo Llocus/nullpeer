@@ -459,6 +459,9 @@ class MediaService {
       mime: file.mime,
       size: size,
       kind: file.kind,
+      width: file.width,
+      height: file.height,
+      preview: file.preview,
       durationMs: file.durationMs,
       streamed: true,
     );

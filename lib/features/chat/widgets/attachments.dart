@@ -39,6 +39,8 @@ String formatBytes(int bytes) {
   return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
 }
 
+const maxPickedMedia = 30;
+
 String mediaError(Object error) => switch (error) {
   ApiException(errorCode: final code) => txError(code),
   MediaException(code: 'ERR_FILE_TOO_LARGE') => tx(
@@ -51,6 +53,12 @@ String mediaError(Object error) => switch (error) {
     pt: 'Disponível quando quem enviou estiver online.',
     es: 'Disponible cuando quien lo envió esté en línea.',
   ),
+  MediaException(code: 'ERR_SEND_FAILED') => tx(
+    en: 'It could not be sent. Try again.',
+    pt: 'Não foi possível enviar. Tente de novo.',
+    es: 'No se pudo enviar. Inténtalo de nuevo.',
+  ),
+  MediaException(code: 'ERR_SEND_INTERRUPTED') => tx(en: 'Sending was interrupted.', pt: 'O envio foi interrompido.', es: 'El envío se interrumpió.'),
   MediaException(code: 'ERR_MEDIA_CANCELLED') => tx(en: 'Download cancelled.', pt: 'Download cancelado.', es: 'Descarga cancelada.'),
   MediaException() => tx(
     en: 'The file failed the integrity check and was discarded.',
@@ -212,7 +220,7 @@ Future<List<PreparedFile>> pickAttachments(BuildContext context, AttachmentSourc
 
 Future<List<PreparedFile>> prepareAttachments(List<XFile> files, {AttachmentSource source = AttachmentSource.gallery}) async {
   final prepared = <PreparedFile>[];
-  for (final file in files.take(10)) {
+  for (final file in files) {
     if (await file.length() > Attachment.limit) throw const MediaException('ERR_FILE_TOO_LARGE');
     final candidate = file.path.isNotEmpty && supportsDiskStreaming
         ? await PreparedFile.preparePath(file.path, file.name, asImage: source != AttachmentSource.document)
@@ -334,10 +342,10 @@ XTypeGroup get _photosAndVideos => XTypeGroup(
 Future<List<XFile>> _pickGallery(BuildContext context) async {
   final source = SystemGallerySource();
   if (!source.available) return openFiles(acceptedTypeGroups: [_photosAndVideos]);
-  if (await source.requestAccess() == GalleryAccess.denied || !context.mounted) return ImagePicker().pickMultipleMedia(limit: 10);
-  final result = await MediaGallery.open(context, source: source);
+  if (await source.requestAccess() == GalleryAccess.denied || !context.mounted) return ImagePicker().pickMultipleMedia(limit: maxPickedMedia);
+  final result = await MediaGallery.open(context, source: source, maxSelected: maxPickedMedia);
   if (result == null) return const [];
-  if (result.openSystemPicker) return ImagePicker().pickMultipleMedia(limit: 10);
+  if (result.openSystemPicker) return ImagePicker().pickMultipleMedia(limit: maxPickedMedia);
   return result.files.map((f) => XFile(f.path)).toList();
 }
 
@@ -698,7 +706,11 @@ Future<void> showImageViewer(BuildContext context, Attachment attachment, Uint8L
       child: Stack(
         children: [
           Positioned.fill(
-            child: TapAwayImage(bytes: bytes, onDismiss: () => Navigator.of(dialogContext).pop()),
+            child: TapAwayImage(
+              bytes: bytes,
+              padding: MediaQuery.paddingOf(context) + const EdgeInsets.only(top: FullScreenMediaViewer.barHeight),
+              onDismiss: () => Navigator.of(dialogContext).pop(),
+            ),
           ),
           Positioned(
             top: 0,

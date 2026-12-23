@@ -53,6 +53,7 @@ import '../models/contact_settings.dart';
 import '../models/message_content.dart';
 import '../models/presence.dart';
 import '../../media/services/transfer_profile.dart';
+import 'outgoing_media.dart';
 import '../services/blob_exchange.dart';
 import '../services/chat_history.dart';
 import '../services/chat_service.dart';
@@ -432,6 +433,7 @@ class ChatController extends Notifier<ChatState> {
         }),
       );
     await service.start();
+    unawaited(ref.read(outgoingMediaProvider.notifier).resume(session.userId, EncryptedJsonStore('outgoing', session.userId)));
     await stories.start();
     _stories = stories;
     if (!_storyServices.isClosed) _storyServices.add(stories);
@@ -776,7 +778,8 @@ class ChatController extends Notifier<ChatState> {
 
   Future<void> sendFile(String peerId, PreparedFile file, {String caption = '', ReplyReference? replyTo, bool viewOnce = false}) async {
     final attachment = await ref.read(mediaServiceProvider).upload(file, allowStreaming: !viewOnce);
-    await send(peerId, caption, attachment: attachment, replyTo: replyTo, viewOnce: viewOnce);
+    final sent = await _service?.send(peerId, caption, attachment: attachment, replyTo: replyTo, viewOnce: viewOnce);
+    if (sent == null) throw const MediaException('ERR_SEND_FAILED');
   }
 
   Future<void> retry(String peerId, String messageId) async => _service?.retry(peerId, messageId);

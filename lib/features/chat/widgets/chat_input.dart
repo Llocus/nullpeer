@@ -224,6 +224,9 @@ class _ChatInputState extends ConsumerState<ChatInput> {
 
   Future<void> _attach() async {
     if (widget.onSendFiles == null || _uploading) return;
+    final sendPicked = widget.onSendPicked;
+    final quality = _quality;
+    final once = _viewOnce;
     final AttachmentSource? source;
     if (attachSheetPreferred) {
       final pick = await AttachSheet.open(
@@ -235,8 +238,14 @@ class _ChatInputState extends ConsumerState<ChatInput> {
         hd: _hdOffer,
         onSelected: widget.onSendPicked == null || widget.onWarm == null ? null : (file) => widget.onWarm!(XFile(file.path), _quality),
       );
-      widget.onKeepWarm?.call([...?pick?.files.map((file) => file.path)], _quality);
-      if (pick == null || !mounted) return;
+      widget.onKeepWarm?.call([...?pick?.files.map((file) => file.path)], mounted ? _quality : quality);
+      if (pick == null) return;
+      if (!mounted) {
+        if (pick.files.isNotEmpty) {
+          sendPicked?.call([for (final file in pick.files) XFile(file.path)], document: false, caption: '', viewOnce: once, quality: quality);
+        }
+        return;
+      }
       if (pick.files.isNotEmpty) {
         await _sendPicked([for (final file in pick.files) XFile(file.path)]);
         return;
@@ -269,8 +278,13 @@ class _ChatInputState extends ConsumerState<ChatInput> {
     }
     if (widget.onSendPicked != null) {
       final picked = await pickAttachmentFiles(context, source);
-      if (picked.isEmpty || !mounted) return;
-      _dispatch(picked, document: source == AttachmentSource.document);
+      if (picked.isEmpty) return;
+      final document = source == AttachmentSource.document;
+      if (mounted) {
+        _dispatch(picked, document: document);
+      } else {
+        sendPicked?.call(picked, document: document, caption: '', viewOnce: once, quality: quality);
+      }
       return;
     }
     final messenger = ScaffoldMessenger.of(context);

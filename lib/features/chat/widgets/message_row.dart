@@ -8,6 +8,7 @@ import '../../../core/i18n/translations.dart';
 import '../../../core/theme.dart';
 import '../../../core/ui/app_avatar.dart';
 import '../models/chat_message.dart';
+import '../models/photo_grouping.dart';
 import '../models/message_content.dart';
 import '../utils/chat_time.dart';
 import 'attachments.dart';
@@ -97,6 +98,29 @@ Future<void> showFullEmojiPicker(BuildContext context, ValueChanged<String> onPi
   );
 }
 
+class DateHeader extends StatelessWidget {
+  const DateHeader({super.key, required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 8),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.dialogBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(
+        ChatTime.dateHeader(date),
+        style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
+}
+
 class MessageRow extends StatefulWidget {
   const MessageRow({
     super.key,
@@ -116,6 +140,7 @@ class MessageRow extends StatefulWidget {
     this.spacing = 12.0,
     this.avatar = true,
     this.compact = false,
+    this.stickerSize = StickerMessage.defaultSize,
   });
 
   final ChatMessage message;
@@ -133,6 +158,7 @@ class MessageRow extends StatefulWidget {
   final List<ChatMessage>? photos;
   final bool avatar;
   final bool compact;
+  final double stickerSize;
   final double spacing;
 
   static const _nameColors = [
@@ -565,23 +591,7 @@ class _MessageRowState extends State<MessageRow> {
   Widget build(BuildContext context) {
     final message = widget.message;
     final mine = widget.mine;
-    final dateHeader = widget.showDate
-        ? Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.dialogBackground,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Text(
-                ChatTime.dateHeader(message.date),
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-            ),
-          )
-        : null;
+    final dateHeader = widget.showDate ? DateHeader(date: message.date) : null;
     if (message.deleted) return dateHeader ?? const SizedBox.shrink();
     final maxWidth = (MediaQuery.sizeOf(context).width * 0.45).clamp(280.0, 520.0);
     final content = Column(
@@ -619,7 +629,7 @@ class _MessageRowState extends State<MessageRow> {
         else if (message.content case final StickerContent sticker)
           BlobHolders(
             ids: widget.holders,
-            child: StickerMessage(content: sticker, attachment: message.attachment, onSave: _actions.onSaveSticker),
+            child: StickerMessage(content: sticker, attachment: message.attachment, onSave: _actions.onSaveSticker, size: widget.stickerSize),
           )
         else if (message.content case final GifContent gif)
           BlobHolders(
@@ -655,7 +665,7 @@ class _MessageRowState extends State<MessageRow> {
               const SizedBox(width: 6),
             ],
             Text(ChatTime.clock(message.sentAt), style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-            if (widget.showStatus) ...[const SizedBox(width: 4), _StatusIcon(status: message.status)],
+            if (widget.showStatus) ...[const SizedBox(width: 4), _StatusIcon(status: widget.photos == null ? message.status : groupStatus(widget.photos!))],
           ],
         ),
       ],
@@ -667,9 +677,24 @@ class _MessageRowState extends State<MessageRow> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!mine && widget.avatar) ...[AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16), const SizedBox(width: 8)],
-        if (mine) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
-        Flexible(child: content),
-        if (!mine) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
+        if (mine && !widget.compact) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
+        Flexible(
+          child: widget.compact
+              ? Stack(
+                  children: [
+                    content,
+                    if (!_touch)
+                      Positioned(
+                        top: 0,
+                        left: mine ? 0 : null,
+                        right: mine ? null : 0,
+                        child: Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
+                      ),
+                  ],
+                )
+              : content,
+        ),
+        if (!mine && !widget.compact) Visibility.maintain(visible: hoverVisible, child: _hoverActions()),
         if (mine && widget.avatar) ...[
           const SizedBox(width: 8),
           AppAvatar(photo: widget.senderPhoto, name: widget.senderName, radius: 16, backgroundColor: AppColors.neonCyan),

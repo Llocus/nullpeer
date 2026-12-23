@@ -21,7 +21,7 @@ class AttachPick {
 }
 
 class AttachSheet extends StatefulWidget {
-  const AttachSheet({super.key, required this.source, required this.actions, this.camera = true, this.maxSelected = 10, this.onSelected});
+  const AttachSheet({super.key, required this.source, required this.actions, this.camera = true, this.maxSelected = maxPickedMedia, this.onSelected});
 
   final GallerySource source;
   final ValueChanged<File>? onSelected;

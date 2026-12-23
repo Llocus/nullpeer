@@ -44,6 +44,7 @@ import 'chat_backdrop.dart';
 import 'conversation_gallery.dart';
 import 'desktop_drop_zone.dart';
 import 'emoji_mix_bar.dart';
+import 'expressive_messages.dart';
 import 'expressive_panel.dart';
 import 'forward_dialog.dart';
 import 'friend_profile_dialog.dart';
@@ -83,6 +84,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
   final Map<String, GlobalKey> _rowKeys = {};
   List<ChatMessage> _shown = const [];
   Map<int, PhotoGroup> _photoGroups = const {};
+  Map<int, int> _stickerLeaders = const {};
+  late final OutgoingMediaController _outgoing;
   bool _showResults = false;
   late final ChatController _chat = ref.read(chatControllerProvider.notifier);
   bool _searching = false;
@@ -96,6 +99,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
   @override
   void initState() {
     super.initState();
+    _outgoing = ref.read(outgoingMediaProvider.notifier);
     if (!_notes) _chat.openConversation(widget.peerId);
     PendingShare.instance.deliveries.addListener(_deliverShared);
     WidgetsBinding.instance.addPostFrameCallback((_) => _deliverShared());
@@ -157,7 +161,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
   bool _scrollTo(String messageId, {Duration duration = const Duration(milliseconds: 250)}) {
     final index = _shown.indexWhere((message) => message.id == messageId);
     if (index < 0 || !_items.isAttached) return false;
-    final leader = _photoGroups[index]?.leader ?? index;
+    final leader = _photoGroups[index]?.leader ?? _stickerLeaders[index] ?? index;
     final target = _shown.length - 1 - leader;
     final visible = _positions.itemPositions.value.any((position) => position.index == target);
     if (visible) {
@@ -245,16 +249,14 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     }
   }
 
-  void _warm(XFile file, MediaQuality quality) => ref.read(outgoingMediaProvider.notifier).warm(file, quality: quality);
+  void _warm(XFile file, MediaQuality quality) => _outgoing.warm(file, quality: quality);
 
-  void _keepWarm(Iterable<String> paths, MediaQuality quality) => ref.read(outgoingMediaProvider.notifier).keepWarm(paths, quality: quality);
+  void _keepWarm(Iterable<String> paths, MediaQuality quality) => _outgoing.keepWarm(paths, quality: quality);
 
   void _sendPicked(List<XFile> files, {required bool document, required String caption, required bool viewOnce, required MediaQuality quality}) {
     final reply = _takeReply();
     if (mounted) setState(() {});
-    ref
-        .read(outgoingMediaProvider.notifier)
-        .send(widget.peerId, files, document: document, caption: caption, replyTo: reply, viewOnce: viewOnce, quality: quality);
+    _outgoing.send(widget.peerId, files, document: document, caption: caption, replyTo: reply, viewOnce: viewOnce, quality: quality);
   }
 
   Future<void> _sendFiles(List<PreparedFile> files, String caption, bool viewOnce) async {
@@ -719,10 +721,11 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
     final own = ref.watch(ownIdentityProvider);
     final current = _hits.isEmpty ? null : _hits[_hit];
     final groups = groupConsecutivePhotos(messages);
-    final pairs = pairConsecutiveStickers(messages)..removeWhere((first, _) => first == 0 || !ChatTime.sameDay(messages[first - 1].date, messages[first].date));
+    final pairs = pairConsecutiveStickers(messages);
     final paired = pairs.values.toSet();
     _shown = messages;
     _photoGroups = groups;
+    _stickerLeaders = {for (final MapEntry(key: first, value: second) in pairs.entries) second: first};
     final ids = {for (final message in messages) message.id};
     _rowKeys.removeWhere((id, _) => !ids.contains(id));
     Widget keep(String id, Widget child) => KeyedSubtree(
@@ -767,7 +770,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
                   _group &&
                   (index == 0 || messages[index - 1].senderId != message.senderId || index == 0 || !ChatTime.sameDay(messages[index - 1].date, message.date)),
               replyName: null,
-              showStatus: false,
+              showStatus: message.isMine(userId) && !_notes,
               callbacks: _callbacks(message, message.isMine(userId)),
               holders: _holders(message),
               photos: groupMessages,
@@ -776,7 +779,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
           );
         }
         if (paired.contains(index)) return const SizedBox.shrink();
-        Widget row(int at, {bool avatar = true, bool compact = false, bool named = true}) {
+        Widget row(int at, {bool avatar = true, double? sticker, bool named = true}) {
           final message = messages[at];
           final mine = message.isMine(userId);
           final showDate = at == 0 || !ChatTime.sameDay(messages[at - 1].date, message.date);
@@ -784,7 +787,7 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
             key: ValueKey('row_${message.id}'),
             message: message,
             mine: mine,
-            showDate: showDate,
+            showDate: showDate && sticker == null,
             userId: userId,
             highlighted: message.id == current,
             senderName: mine ? own.name : (_group ? ref.watch(groupMemberProvider(message.senderId)).name : contact?.name ?? ''),
@@ -796,7 +799,8 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
             holders: _holders(message),
             spacing: spacing,
             avatar: avatar,
-            compact: compact,
+            compact: sticker != null,
+            stickerSize: sticker ?? StickerMessage.defaultSize,
           );
         }
 
@@ -805,14 +809,34 @@ class _ChatAreaState extends ConsumerState<ChatArea> {
           final mine = message.isMine(userId);
           return keep(
             message.id,
-            Row(
-              key: ValueKey('sticker_pair_${message.id}'),
-              mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Flexible(child: row(index, avatar: !mine, compact: true)),
-                Flexible(child: row(partner, avatar: mine, compact: true, named: false)),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const avatarWidth = 40.0;
+                const around = 28.0;
+                final side = ((constraints.maxWidth - avatarWidth - around * 2) / 2).clamp(48.0, StickerMessage.defaultSize).floorToDouble();
+                final plain = (side + around).ceil();
+                final withAvatar = plain + avatarWidth.toInt();
+                return Column(
+                  children: [
+                    if (index == 0 || !ChatTime.sameDay(messages[index - 1].date, message.date)) DateHeader(date: message.date),
+                    Row(
+                      key: ValueKey('sticker_pair_${message.id}'),
+                      mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          flex: mine ? plain : withAvatar,
+                          child: row(index, avatar: !mine, sticker: side),
+                        ),
+                        Flexible(
+                          flex: mine ? withAvatar : plain,
+                          child: row(partner, avatar: mine, sticker: side, named: false),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           );
         }
