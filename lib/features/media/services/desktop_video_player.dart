@@ -31,7 +31,11 @@ class DesktopVideoPlayer extends VideoPlayerPlatform {
   Future<void> dispose(int playerId) => _inner.dispose(playerId);
 
   @override
-  Future<int?> createWithOptions(VideoCreationOptions options) => _inner.createWithOptions(options);
+  Future<int?> createWithOptions(VideoCreationOptions options) {
+    final created = _inner.createWithOptions(options);
+    WidgetsBinding.instance.scheduleFrame();
+    return created;
+  }
 
   @override
   Stream<VideoEvent> videoEventsFor(int playerId) =>
