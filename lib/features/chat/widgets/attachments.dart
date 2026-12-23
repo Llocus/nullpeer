@@ -475,17 +475,14 @@ class _ImageAttachment extends ConsumerWidget {
         ],
       ),
     };
-    return Container(
+    final card = Container(
       key: ValueKey('attachment_${attachment.blobId}'),
       width: width + look.padding.horizontal,
       decoration: look.frame,
       padding: look.padding,
       child: Stack(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(look.radius),
-            child: CopyImage(bytes: () async => bytes.hasValue ? bytes.value : null, child: image),
-          ),
+          ClipRRect(borderRadius: BorderRadius.circular(look.radius), child: image),
           Positioned.fill(
             child: Material(
               color: Colors.transparent,
@@ -512,6 +509,8 @@ class _ImageAttachment extends ConsumerWidget {
         ],
       ),
     );
+    if (!bytes.hasValue) return card;
+    return CopyImage(bytes: () async => bytes.value, child: card);
   }
 }
 
@@ -706,11 +705,20 @@ Future<void> showImageViewer(BuildContext context, Attachment attachment, Uint8L
       child: Stack(
         children: [
           Positioned.fill(
-            child: TapAwayImage(
-              bytes: bytes,
-              padding: MediaQuery.paddingOf(context) + const EdgeInsets.only(top: FullScreenMediaViewer.barHeight),
-              onDismiss: () => Navigator.of(dialogContext).pop(),
-            ),
+            child: allowSave
+                ? CopyImage(
+                    bytes: () async => bytes,
+                    child: TapAwayImage(
+                      bytes: bytes,
+                      padding: MediaQuery.paddingOf(context) + const EdgeInsets.only(top: FullScreenMediaViewer.barHeight),
+                      onDismiss: () => Navigator.of(dialogContext).pop(),
+                    ),
+                  )
+                : TapAwayImage(
+                    bytes: bytes,
+                    padding: MediaQuery.paddingOf(context) + const EdgeInsets.only(top: FullScreenMediaViewer.barHeight),
+                    onDismiss: () => Navigator.of(dialogContext).pop(),
+                  ),
           ),
           Positioned(
             top: 0,

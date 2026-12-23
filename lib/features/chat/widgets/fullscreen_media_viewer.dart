@@ -10,6 +10,7 @@ import '../../../core/theme.dart';
 import '../models/attachment.dart';
 import '../providers/chat_providers.dart';
 import 'attachments.dart';
+import 'copy_image.dart';
 import 'media_player_card.dart';
 import 'tap_away_image.dart';
 
@@ -402,7 +403,10 @@ class _PhotoPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = ref.watch(attachmentBytesProvider(BlobRequest(attachment, BlobHolders.of(context))));
     return bytes.when(
-      data: (b) => TapAwayImage(bytes: b, padding: clear, onDismiss: () => Navigator.of(context).pop()),
+      data: (b) => CopyImage(
+        bytes: () async => b,
+        child: TapAwayImage(bytes: b, padding: clear, onDismiss: () => Navigator.of(context).pop()),
+      ),
       loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
       error: (e, _) => const Center(child: Icon(Icons.broken_image_rounded, color: Colors.white70, size: 64)),
     );

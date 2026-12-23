@@ -9,6 +9,7 @@ import '../models/photo_grouping.dart';
 import '../providers/chat_providers.dart';
 import 'attachments.dart';
 import 'conversation_gallery.dart';
+import 'copy_image.dart';
 import 'fullscreen_media_viewer.dart';
 
 class PhotoGrid extends ConsumerWidget {
@@ -127,7 +128,8 @@ class _PhotoTile extends ConsumerWidget {
       AsyncError() => Icon(Icons.broken_image_rounded, color: AppColors.ink(0.38), size: 40),
       _ => preview != null ? Image.memory(preview, fit: BoxFit.cover) : Center(child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.neonCyan)),
     };
-    return _frame(bytes.hasValue ? () => _openFrom(context, allMessages, index) : null, image);
+    if (!bytes.hasValue) return _frame(null, image);
+    return CopyImage(bytes: () async => bytes.value, child: _frame(() => _openFrom(context, allMessages, index), image));
   }
 
   static Widget _frame(VoidCallback? onTap, Widget child) => ClipRRect(

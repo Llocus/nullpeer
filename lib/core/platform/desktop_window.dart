@@ -62,6 +62,15 @@ class DesktopWindow {
     } catch (_) {}
   }
 
+  static Future<bool> copyImage(Uint8List png) async {
+    if (!isSupported || !Platform.isLinux) return false;
+    try {
+      return await _channel.invokeMethod<bool>('copyImage', png) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static String badgeLabel(int count) => count <= 0 ? '' : (count > 9 ? '9+' : '$count');
 
   static void setBadge(int count) {
