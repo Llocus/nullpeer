@@ -85,7 +85,7 @@ void main() {
     });
   });
 
-  testWidgets('the emoji mix bar stays after sending a mix, so several can go in a row, until something new is typed', (tester) async {
+  testWidgets('the emoji mix bar closes after sending a mix and comes back with the next emoji', (tester) async {
     final sent = <StickerPick>[];
     await pump(tester, onSticker: (pick) async => sent.add(pick));
     final input = find.byKey(const ValueKey('chat_input'));
@@ -94,12 +94,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('emoji_mix_0')));
     await tester.pump();
     expect(tester.widget<TextField>(input).controller?.text, isEmpty);
-    await tester.tap(find.byKey(const ValueKey('emoji_mix_1')));
-    await tester.pump();
-    expect(sent, hasLength(2));
-    await tester.enterText(input, 'oi');
-    await tester.pump();
+    expect(sent, hasLength(1));
     expect(find.byKey(const ValueKey('emoji_mix_bar')), findsNothing);
+    await tester.enterText(input, '🔥');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('emoji_mix_bar')), findsOneWidget);
   });
 
   test('stickers sent one after another pair up two per row', () {
