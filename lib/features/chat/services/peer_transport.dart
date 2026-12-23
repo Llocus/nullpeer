@@ -46,7 +46,8 @@ class _Link {
   DateTime? awaitingSince;
   DateTime? probedAt;
   int lastBuffered = 0;
-  Duration? rtt;
+  final _pings = <DateTime>[];
+  final _delays = <Duration>[];
   PeerChannel? channel;
   StreamSubscription<Object>? subscription;
   StreamSubscription<void>? stalls;
@@ -67,7 +68,28 @@ class _Link {
   bool responsive = false;
   bool fellBack = false;
 
+  static const _delaysKept = 5;
+
   bool get isOpen => channel?.isOpen ?? false;
+
+  bool get measuring => _pings.isNotEmpty;
+
+  Duration? get rtt {
+    if (_delays.isEmpty) return null;
+    final sorted = [..._delays]..sort();
+    return sorted[(sorted.length - 1) ~/ 2];
+  }
+
+  void ping(String frame) {
+    _pings.add(DateTime.now());
+    channel?.sendText(frame);
+  }
+
+  void ponged() {
+    if (_pings.isEmpty) return;
+    _delays.add(DateTime.now().difference(_pings.removeAt(0)));
+    if (_delays.length > _delaysKept) _delays.removeAt(0);
+  }
 }
 
 class PeerTransport implements RealtimeTransport {
@@ -93,7 +115,8 @@ class PeerTransport implements RealtimeTransport {
     this.backgroundCache = const Duration(minutes: 3),
     this.foregroundIdle = const Duration(minutes: 15),
     this.keepAlive = const Duration(seconds: 25),
-    this.routeChecks = const [Duration(seconds: 6), Duration(seconds: 30), Duration(minutes: 2)],
+    this.routeChecks = const [Duration(seconds: 6), Duration(seconds: 15), Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2)],
+    this.routeEvery = const Duration(minutes: 5),
     this.refreshRelay,
   }) {
     _subscriptions
@@ -254,6 +277,7 @@ class PeerTransport implements RealtimeTransport {
   final Duration foregroundIdle;
   final Duration keepAlive;
   final List<Duration> routeChecks;
+  final Duration routeEvery;
   final void Function()? refreshRelay;
   DateTime? _refreshedAt;
   final Set<String> _trickles = {};
@@ -292,7 +316,9 @@ class PeerTransport implements RealtimeTransport {
     final latest = DateTime.now().add(quietMax);
     _quiet.updateAll((_, entry) => entry.$2.isAfter(latest) ? (entry.$1, latest) : entry);
     for (final link in _links.values.toList()) {
-      if (link.isOpen) _probe(link);
+      if (!link.isOpen) continue;
+      _probe(link);
+      if (link.relayed) _watchRoute(link, 0);
     }
     for (final user in _wanted.toList()) {
       reach(user);
@@ -339,8 +365,17 @@ class PeerTransport implements RealtimeTransport {
     if (fresh && link.probedAt != null) return;
     link.awaitingSince ??= DateTime.now();
     link.probedAt = DateTime.now();
-    channel.sendText(jsonEncode({'type': pingType}));
+    link.ping(_pingFrame);
     _watch();
+  }
+
+  static final _pingFrame = jsonEncode({'type': pingType});
+
+  void measureDelays() {
+    if (_disposed) return;
+    for (final link in _links.values) {
+      if (link.isOpen && !link.channel!.stalled && !link.measuring) link.ping(_pingFrame);
+    }
   }
 
   void _watch() {
@@ -885,7 +920,6 @@ class PeerTransport implements RealtimeTransport {
     if (!_events.isClosed) _events.add(RealtimeEvent(type: readyType, senderId: link.userId, senderDeviceId: link.deviceId));
   }
 
-  static const routeEvery = Duration(minutes: 5);
   static const routeSettle = Duration(seconds: 3);
 
   void _watchRoute(_Link link, int attempt) {
@@ -897,7 +931,7 @@ class PeerTransport implements RealtimeTransport {
     final relayed = await link.channel?.relayed();
     if (_disposed || !link.isOpen || _links[_key(link.userId, link.deviceId)] != link) return;
     link.relayed = relayed ?? link.relayed;
-    if (link.relayed && attempt < routeChecks.length && !_background && _canRestart(link)) {
+    if (link.relayed && !_background && _canRestart(link)) {
       if (!_offers(link.userId, link.deviceId)) await Future<void>.delayed(routeSettle);
       if (_disposed || !link.isOpen) return;
       final restarted = link.restartedAt;
@@ -941,8 +975,6 @@ class PeerTransport implements RealtimeTransport {
   }
 
   void _onFrame(_Link link, Object frame) {
-    final probed = link.probedAt;
-    if (probed != null) link.rtt = DateTime.now().difference(probed);
     link.awaitingSince = null;
     link.probedAt = null;
     link.answered = false;
@@ -968,7 +1000,10 @@ class PeerTransport implements RealtimeTransport {
       link.channel?.sendText(jsonEncode({'type': pongType}));
       return;
     }
-    if (type == pongType) return;
+    if (type == pongType) {
+      link.ponged();
+      return;
+    }
     link.lastActive = DateTime.now();
     final payload = decoded['payload'];
     if (type.startsWith(controlPrefix)) {
